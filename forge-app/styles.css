@@ -1282,3 +1282,13 @@ a.set-row { text-decoration: none; }
 .lucid-q { font: 700 16px var(--display); line-height: 1.4; margin-bottom: 6px; }
 .lucid-score { font: 800 40px var(--display); color: var(--gold); }
 .lucid .options { margin: 10px 0; }
+
+/* ----- Images dans les lignes, jeu du souffle ----- */
+.shot { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; margin-bottom: 10px; border: 1px solid var(--line); background: var(--panel); }
+.art .shot { margin-top: 10px; aspect-ratio: 16 / 10; }
+.breath-stage { min-height: 76vh; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.breath-stage .moon { animation: none; transform: scale(.8); opacity: .55; }
+.breath-stage #sl-line { min-height: 0; font: 800 30px var(--display); opacity: 1; }
+.sleep-score .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; text-align: center; }
+.sleep-score .stat-row b { display: block; font: 800 20px var(--display); color: var(--gold); }
+.sleep-score .stat-row small { font-size: 11.5px; color: var(--muted); }

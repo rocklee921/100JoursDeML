@@ -168,6 +168,7 @@ const EX_GEAR = {
   "pike push-ups": "Aucun matériel. Plus dur : pieds sur un banc.",
 };
 const exGear = (e) => EX_GEAR[e.replace(/\s+(\d|×).*$/, "").toLowerCase()] || "";
+const exArt = (e) => { const k = e.replace(/\s+(\d|×).*$/, "").toLowerCase(); return EX_HOW[k] ? "ex-" + k.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : ""; };
 const exHow = (e) => EX_HOW[e.replace(/\s+(\d|×).*$/, "").toLowerCase()] || "";
 
 // ---------- Recettes : étapes détaillées et visuel ----------

@@ -1506,7 +1506,7 @@ function viewSport() {
     return `<div class="tool-view left"><button class="back-link" data-action="session" data-v="">${BACK} ${esc(name)}</button>
       ${banner}<div class="sys-tag">[SYSTÈME] SÉANCE</div><h2 class="big-title">${esc(title)}</h2>
       <p class="sub small">Repos : 60 à 90 s entre les séries, 2 min sur les exercices lourds. Douleur vive = on arrête.</p>
-      <div class="checklist">${ex.map((e, k) => `<button class="chk ${done.includes(k) ? "on" : ""}" data-action="exdone" data-v="${k}"><span class="q-check">${CHECK}</span><span class="chk-body">${esc(e)}${exGear(e) ? `<small class="gear">${esc(exGear(e))}</small>` : ""}${exHow(e) ? `<small>${esc(exHow(e))}</small>` : ""}</span></button>`).join("")}</div>
+      <div class="checklist">${ex.map((e, k) => `<button class="chk ${done.includes(k) ? "on" : ""}" data-action="exdone" data-v="${k}"><span class="q-check">${CHECK}</span><span class="chk-body">${shot(exArt(e))}${esc(e)}${exGear(e) ? `<small class="gear">${esc(exGear(e))}</small>` : ""}${exHow(e) ? `<small>${esc(exHow(e))}</small>` : ""}</span></button>`).join("")}</div>
       <button class="btn primary" data-action="sessiondone" ${done.length < ex.length ? "disabled" : ""}>Séance terminée (+30 XP)</button></div>`;
   }
   return `<div class="tool-view left">${banner}<div class="sys-tag">[SYSTÈME] SPORT</div><h2 class="big-title">${esc(name)}</h2>

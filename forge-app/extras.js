@@ -8,7 +8,9 @@ const BOOK_SHOPS = [["Fnac", "https://www.fnac.com/SearchResult/ResultList.aspx?
 const whereToFind = (sites, q, label) => `<div class="where"><small>${label}</small>${sites.map(([n, u]) => `<a href="${u}${encodeURIComponent(q)}" target="_blank" rel="noopener">${n}</a>`).join("")}</div>`;
 const cover = (key, alt) => `<span class="cover"><i>${esc(alt[0])}</i>${COVERS[key] ? `<img loading="lazy" src="${COVERS[key]}" alt="" onerror="this.remove()">` : ""}</span>`;
 // Le visuel généré s'affiche dès que le fichier existe. Sinon, on garde le bandeau illustré.
-const visual = (name, icon, cls = "") => `<div class="visual ${cls}"><span>${ico(icon)}</span><img src="assets/art/${name}.webp" alt="" onerror="this.remove()"></div>`;
+// Image d'illustration dans une ligne ; elle disparaît si le fichier n'existe pas.
+const shot = (name) => name ? `<img class="shot" src="assets/art/${name}.jpg" alt="" loading="lazy" onerror="this.remove()">` : "";
+const visual = (name, icon, cls = "") => `<div class="visual ${cls}"><span>${ico(icon)}</span><img src="assets/art/${name}.jpg" alt="" loading="lazy" onerror="this.remove()"></div>`;
 const shuffled = (a) => { const x = [...a]; for (let i = x.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [x[i], x[j]] = [x[j], x[i]]; } return x; };
 
 function pickerInput(capture) {
@@ -448,73 +450,154 @@ function noiseBed(type, level = 0.5) {
     if (lfo) lfo.stop(e + 2.1);
   };
 }
-function speakSoft(text) {
-  return new Promise((done) => {
-    const fallback = setTimeout(done, text.length * 95 + 2500);
-    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "fr-FR"; u.rate = 0.72; u.pitch = 0.85; u.volume = 0.9;
-    const v = speechSynthesis.getVoices().find((x) => x.lang.startsWith("fr"));
-    if (v) u.voice = v;
-    u.onend = () => { clearTimeout(fallback); done(); };
-    speechSynthesis.speak(u);
-  });
+// Voix enregistrée (assets/voice) : jouée par le moteur audio, donc audible les yeux fermés.
+const voiceCache = {};
+async function sayClip(name, token) {
+  if (!audioInit()) return;
+  try {
+    const c = snd.ctx;
+    const buf = voiceCache[name] || (voiceCache[name] = await c.decodeAudioData(await (await fetch(`assets/voice/${name}.${name.startsWith("word") ? "m4a" : "mp3"}`)).arrayBuffer()));
+    if (token !== sleepRun.token) return;
+    const src = c.createBufferSource(), g = c.createGain();
+    src.buffer = buf; g.gain.value = 1.4;
+    src.connect(g).connect(snd.master);
+    sleepRun.voice = src;
+    await new Promise((done) => { src.onended = done; src.start(); });
+  } catch {}
+}
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && navigator.wakeLock) wakeLock = await navigator.wakeLock.request("screen");
+    if (!on && wakeLock) { wakeLock.release(); wakeLock = null; }
+  } catch {}
 }
 function stopSleep() {
   if (!sleepRun.kind) return;
   sleepRun.kind = null;
   sleepRun.token++;
-  if (window.speechSynthesis) speechSynthesis.cancel();
+  try { if (sleepRun.voice) sleepRun.voice.stop(); } catch {}
+  sleepRun.voice = null;
   if (sleepRun.stopAudio) sleepRun.stopAudio();
   sleepRun.stopAudio = null;
+  keepAwake(false);
 }
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const sleepLine = (t) => { const el = document.getElementById("sl-line"); if (el) el.textContent = t; };
 async function runHypnosis(token) {
-  for (const line of SLEEP_SCRIPT) {
+  await pause(2500);
+  for (let i = 0; i < SLEEP_SCRIPT.length; i++) {
     if (token !== sleepRun.token) return;
-    sleepLine(line);
-    await pause(line.length * 90 + 4500);
+    sleepLine(SLEEP_SCRIPT[i]);
+    await sayClip("sleep-" + i, token);
+    await pause(4500);
   }
+  if (token !== sleepRun.token) return;
+  sleepLine("Dors bien.");
+  await pause(10 * 60000);
   if (token === sleepRun.token) { stopSleep(); render(); }
 }
 async function runShuffle(token) {
-  for (const word of shuffled(SLEEP_WORDS)) {
+  await pause(2500);
+  for (const i of shuffled(SLEEP_WORDS.map((_, k) => k))) {
     if (token !== sleepRun.token) return;
-    sleepLine(word);
-    await pause(14000);
+    sleepLine(SLEEP_WORDS[i]);
+    await sayClip("word-" + i, token);
+    await pause(11000);
   }
   if (token === sleepRun.token) { stopSleep(); render(); }
 }
+
+// Le Souffle : un jeu qui se joue les yeux fermés. Le son monte, tu poses le pouce et tu inspires.
+// Le son descend, tu relâches et tu expires. Quand tu ne réponds plus, le Système note que tu dors.
+const breath = { down: false, moves: 0, good: 0, idle: 0, cycles: 0, start: 0 };
+document.addEventListener("pointerdown", (e) => { if (sleepRun.kind === "breath" && e.target.closest("#breath-pad") && !e.target.closest("button")) { breath.down = true; breath.moves++; } });
+["pointerup", "pointercancel"].forEach((ev) => document.addEventListener(ev, () => { if (breath.down) { breath.down = false; breath.moves++; } }));
+function breathTone(up, dur) {
+  const c = snd.ctx, t = c.currentTime, o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
+  const [a, b] = up ? [146.8, 220] : [220, 146.8];
+  [o, o2].forEach((x, k) => { x.type = "sine"; x.frequency.setValueAtTime(a * (k + 1), t); x.frequency.linearRampToValueAtTime(b * (k + 1), t + dur); });
+  const o2g = c.createGain(); o2g.gain.value = 0.25;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + dur * 0.35); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); o2.connect(o2g).connect(g); g.connect(snd.master);
+  [o, o2].forEach((x) => { x.start(t); x.stop(t + dur + 0.1); });
+}
+function breathShow(label, hint, grow, dur) {
+  sleepLine(label);
+  const h = document.getElementById("breath-hint"), m = document.querySelector("#breath-pad .moon"), n = document.getElementById("breath-count");
+  if (h) h.textContent = hint;
+  if (m) { m.style.transition = `transform ${dur}s ease-in-out, opacity ${dur}s`; m.style.transform = `scale(${grow ? 1.35 : 0.8})`; m.style.opacity = grow ? 1 : 0.55; }
+  if (n) n.textContent = breath.good ? `${breath.good} respiration${breath.good > 1 ? "s" : ""} en rythme` : "";
+}
+function breathEnd(asleep) {
+  const idleMs = asleep ? 3 * 12000 : 0, min = Math.max(1, Math.round((Date.now() - breath.start - idleMs) / 60000));
+  if (breath.good >= 3) {
+    state.sleepLog = [...(state.sleepLog || []), { d: today(), min, good: breath.good, asleep }].slice(-30);
+    awardExtra("breath", 15, "ENE", 1);
+    save();
+  }
+  stopSleep(); render();
+}
+async function runBreath(token) {
+  Object.assign(breath, { down: false, moves: 0, good: 0, idle: 0, cycles: 0, start: Date.now() });
+  await pause(1500);
+  while (token === sleepRun.token) {
+    const k = Math.min(breath.cycles / 30, 1), inh = 4 + k * 1.5, exh = 6 + k * 3, moves = breath.moves;
+    breathShow("Inspire", "Pose ton pouce sur l'écran et garde-le", true, inh); breathTone(true, inh);
+    await pause(inh * 650); const held = breath.down; await pause(inh * 350);
+    if (token !== sleepRun.token) return;
+    breathShow("Expire", "Relâche ton pouce", false, exh); breathTone(false, exh);
+    await pause(exh * 650); const released = !breath.down; await pause(exh * 350);
+    if (token !== sleepRun.token) return;
+    breath.cycles++;
+    if (held && released) breath.good++;
+    breath.idle = breath.moves === moves ? breath.idle + 1 : 0;
+    if (breath.idle >= 3 || Date.now() - breath.start > 45 * 60000) return breathEnd(breath.idle >= 3);
+  }
+}
+const sleepBest = () => Math.min(...(state.sleepLog || []).filter((x) => x.asleep).map((x) => x.min));
 actions.sleeptab = (el) => { ui.sleepTab = el.dataset.v; render(); };
 actions.sleepmin = (el) => { ui.sleepMin = Number(el.dataset.v); render(); };
 actions.sleepstart = (el) => {
   stopSleep();
-  const kind = el.dataset.v, token = ++sleepRun.token;
+  audioInit();
+  const kind = el.dataset.v, token = ++sleepRun.token, guided = ["hypno", "shuffle", "breath"].includes(kind);
   sleepRun.kind = kind;
-  if (kind === "hypno" || kind === "shuffle") sleepRun.stopAudio = noiseBed("brown", 0.22);
+  if (guided) sleepRun.stopAudio = noiseBed("brown", kind === "breath" ? 0.12 : 0.18);
   else {
     sleepRun.stopAudio = noiseBed(kind, 0.55);
     setTimeout(() => { if (token === sleepRun.token) { stopSleep(); render(); } }, (ui.sleepMin || 30) * 60000);
   }
+  keepAwake(true);
   awardExtra("sleep", 10, "ENE", 1);
   render();
   if (kind === "hypno") runHypnosis(token);
   if (kind === "shuffle") runShuffle(token);
+  if (kind === "breath") runBreath(token);
 };
-actions.sleepstop = () => { stopSleep(); render(); };
+actions.sleepstop = () => { if (sleepRun.kind === "breath") return breathEnd(false); stopSleep(); render(); };
 function viewSleep() {
+  if (sleepRun.kind === "breath") return `<div class="tool-view sleep-stage breath-stage" id="breath-pad"><div class="moon"></div><small>Le Souffle</small>
+      <p id="sl-line">Prépare-toi…</p><p class="sub" id="breath-hint">Le son monte : pose le pouce et inspire. Le son descend : relâche et expire.</p><p class="sub small" id="breath-count"></p>
+      <p class="sub small">Ferme les yeux et suis le son. Quand tu ne réponds plus, le jeu s'arrête tout seul et note ton temps.</p>
+      <button class="link" data-action="sleepstop">Arrêter</button></div>`;
   if (sleepRun.kind) {
     const name = { hypno: "Hypnose", shuffle: "Mélange d'images" }[sleepRun.kind] || SLEEP_SOUNDS.find(([k]) => k === sleepRun.kind)[1];
+    const guided = sleepRun.kind === "hypno" || sleepRun.kind === "shuffle";
     return `<div class="tool-view sleep-stage"><div class="moon"></div><small>${esc(name)}</small>
-      <p id="sl-line">${sleepRun.kind === "hypno" || sleepRun.kind === "shuffle" ? "Installe-toi…" : "Ferme les yeux. Le son s'arrêtera tout seul."}</p>
-      ${sleepRun.kind === "shuffle" ? `<p class="sub small">Imagine ce mot en détail, les yeux fermés : sa couleur, sa forme, où il se trouve. Quand le mot change, passe au suivant. Ces images sans lien empêchent les pensées de tourner et t'endorment.</p>` : ""}
-      <button class="btn ghost" data-action="sleepstop">Arrêter</button><p class="sub small">Garde l'appli ouverte et baisse la luminosité.</p></div>`;
+      <p id="sl-line">${guided ? "Ferme les yeux. La voix te guide." : "Ferme les yeux. Le son s'arrêtera tout seul."}</p>
+      ${sleepRun.kind === "shuffle" ? `<p class="sub small">La voix dit un mot. Imagine-le en détail : sa couleur, sa forme, où il se trouve. Au mot suivant, change d'image. Ces images sans lien empêchent les pensées de tourner.</p>` : ""}
+      <button class="btn ghost" data-action="sleepstop">Arrêter</button><p class="sub small">Garde l'appli ouverte, écran vers le bas ou luminosité au minimum.</p></div>`;
   }
-  const tab = ui.sleepTab || "hypno";
+  const tab = ui.sleepTab || "hypno", log = state.sleepLog || [], last = log[log.length - 1], best = sleepBest();
   const body = {
-    hypno: `<section class="card"><h3>Hypnose du soir · 6 min</h3><p class="sub">Les phrases apparaissent lentement, une à une, sur un fond sonore doux. Lis-les sans te presser, puis ferme les yeux et laisse-toi guider.</p></section><button class="btn primary" data-action="sleepstart" data-v="hypno">Commencer</button>`,
-    shuffle: `<section class="card"><h3>Le jeu du sommeil</h3><p class="sub">Un mot toutes les 14 secondes. Imagine-le en détail : sa couleur, sa forme, l'endroit où il se trouve. Ces images sans lien occupent l'esprit et empêchent les pensées de tourner.</p></section><button class="btn primary" data-action="sleepstart" data-v="shuffle">Jouer</button>`,
+    hypno: `<section class="card"><h3>Hypnose du soir · 6 min</h3><p class="sub">Une voix calme te guide phrase par phrase : relâchement du corps, puis descente de dix marches. Lance-la, pose le téléphone et ferme les yeux tout de suite.</p></section><button class="btn primary" data-action="sleepstart" data-v="hypno">Commencer</button>`,
+    shuffle: `${last ? `<section class="card sleep-score"><h3>Ta dernière partie</h3><div class="stat-row"><div><b>${last.asleep ? last.min + " min" : "Arrêtée"}</b><small>${last.asleep ? "pour t'endormir" : "à la main"}</small></div><div><b>${last.good}</b><small>respirations en rythme</small></div><div><b>${isFinite(best) ? best + " min" : "–"}</b><small>ton record</small></div></div></section>` : ""}
+      <section class="card"><h3>Le Souffle</h3><p class="sub">Un jeu qui se joue les yeux fermés. Quand le son monte, pose ton pouce sur l'écran et inspire. Quand il descend, relâche et expire. Le rythme ralentit peu à peu, ton cœur suit.</p>
+      <p class="sub small">Quand tu ne réponds plus, le Système comprend que tu dors : il coupe le son et note en combien de minutes tu t'es endormi. But du jeu : battre ton record. +15 XP d'Énergie.</p></section>
+      <button class="btn primary" data-action="sleepstart" data-v="breath">Jouer</button>
+      <section class="card"><h3>Mélange d'images</h3><p class="sub">La voix dit un mot toutes les 15 secondes. Tu l'imagines en détail, puis tu passes au suivant. Idéal quand les pensées tournent en boucle.</p></section>
+      <button class="btn ghost" data-action="sleepstart" data-v="shuffle">Lancer la voix</button>`,
     sound: `<div class="seg wide">${[15, 30, 60].map((n) => `<button class="${(ui.sleepMin || 30) === n ? "on" : ""}" data-action="sleepmin" data-v="${n}">${n} min</button>`).join("")}</div>
       <div class="sessions">${SLEEP_SOUNDS.map(([k, n]) => `<button class="session" data-action="sleepstart" data-v="${k}"><b>${n}</b><small>S'arrête en douceur après ${ui.sleepMin || 30} minutes</small></button>`).join("")}</div>`,
   }[tab];
@@ -611,9 +694,9 @@ function viewLook() {
   const done = state.look && state.look.date === today() ? state.look.done : [];
   return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] LOOK</div><h2 class="big-title">Soigne ton image.</h2>
     <p class="sub">5 gestes simples chaque jour pour une peau nette, une meilleure posture et une allure soignée. Coche-les au fil de la journée : les 5 faits rapportent 15 XP de Lien.</p>
-    <section class="card"><h3>Routine du jour · ${done.length}/${LOOK_DAILY.length}</h3><div class="checklist">${LOOK_DAILY.map(([t, how], k) => `<button class="chk ${done.includes(k) ? "on" : ""}" data-action="lookdo" data-v="${k}"><span class="q-check">${CHECK}</span><span class="chk-body">${esc(t)}<small>${esc(how)}</small></span></button>`).join("")}</div></section>
+    <section class="card"><h3>Routine du jour · ${done.length}/${LOOK_DAILY.length}</h3><div class="checklist">${LOOK_DAILY.map(([t, how], k) => `<button class="chk ${done.includes(k) ? "on" : ""}" data-action="lookdo" data-v="${k}"><span class="q-check">${CHECK}</span><span class="chk-body">${shot(`look-day-${k}`)}${esc(t)}<small>${esc(how)}</small></span></button>`).join("")}</div></section>
     <h3 class="j-past-title">Les conseils par thème</h3>
-    <div class="arts">${LOOK_AREAS.map(([e, n, tips]) => `<details class="art"><summary>${ico(e)} ${esc(n)}</summary><ul class="plain">${tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>`).join("")}</div>
+    <div class="arts">${LOOK_AREAS.map(([e, n, tips], k) => `<details class="art"><summary>${ico(e)} ${esc(n)}</summary>${shot(`look-area-${k}`)}<ul class="plain">${tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>`).join("")}</div>
     <p class="sub small">Le but : te sentir bien, pas ressembler à quelqu'un d'autre. Pas de régime extrême, de produit dopant ni de technique douloureuse pour changer ton visage. Si ton apparence te fait souffrir, parles-en à un médecin.</p></div>`;
 }
 
