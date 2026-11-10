@@ -370,12 +370,14 @@ function viewFaith() {
 // ---------- Ta voie : entraînement ----------
 const artRank = (n) => [...ART_RANKS].reverse().find(([min]) => n >= min);
 const artNextRank = (n) => ART_RANKS.find(([min]) => min > n);
-const artCount = (name) => ((state.arts || {})[name] || {}).n || 0;
+const artRaw = (name) => ((state.arts || {})[name] || {}).n || 0;
+const artExam = (name) => ((state.arts || {})[name] || {}).exam || 0;
+// Les rangs D et B demandent de réussir une épreuve : sans elle, les défis comptent mais le rang reste bloqué.
+const artCount = (name) => Math.min(artRaw(name), artExam(name) < 1 ? 2 : artExam(name) < 2 ? 9 : 99);
+const artGate = (name) => (artRaw(name) > artCount(name) && ART_TRIALS[name] ? artExam(name) : -1);
 const artTier = (n) => (n >= 10 ? 2 : n >= 3 ? 1 : 0);
-const artDrill = (cur, [name, , guard], n = artCount(name)) => {
-  const t = artTier(n);
-  return t && ART_DRILLS_UP[name] ? ART_DRILLS_UP[name][t - 1] : cur === "shadow" ? SHADOW_DRILLS[name] : guard;
-};
+const artDrillAt = (cur, [name, , guard], t) => (t && ART_DRILLS_UP[name] ? ART_DRILLS_UP[name][t - 1] : cur === "shadow" ? SHADOW_DRILLS[name] : guard);
+const artDrill = (cur, art) => artDrillAt(cur, art, artTier(artCount(art[0])));
 // Les 3 premiers arts sont ouverts ; chaque art monté au rang D en débloque un autre.
 const artsOpen = (cur) => Math.min(ARTS[cur].length, 3 + ARTS[cur].filter(([n]) => artCount(n) >= 3).length);
 // Le rang de la Voie est celui que la moitié de tes arts a atteint.
@@ -395,7 +397,47 @@ function artToday(cur) {
   return pick;
 }
 const curPath = () => state.answers.path || recommendedPath(state.answers) || "light";
-actions.artfocus = (el) => { ui.artFocus = el.dataset.v; ui.artNote = null; render(); const c = document.querySelector(".art-day"); if (c) c.scrollIntoView({ block: "start", behavior: "smooth" }); };
+// Écran plein de montée de rang, comme un passage de niveau.
+function artRankUp(name, rank, unlocked) {
+  vibrate([40, 60, 40, 60, 120]); play("system");
+  const el = document.createElement("div");
+  el.className = "levelup rankup";
+  el.style.setProperty("--rc", ART_RANK_COLORS[rank[1]]);
+  el.innerHTML = `<div class="speedlines"></div><div class="lu-inner frame"><div class="sys-tag">[SYSTÈME] MAÎTRISE</div>
+    <img class="ru-img" src="assets/art/${artSlug(name)}.jpg" alt=""><div class="ru-letter">${rank[1]}</div>
+    <div class="lu-title">${esc(name)}</div><div class="lu-rank">Nouveau rang : <b>${rank[2]}</b></div>
+    ${unlocked ? `<div class="ru-unlock">${ico("lock")} Nouvel art débloqué : <b>${esc(unlocked)}</b></div>` : ""}
+    <small>Touchez pour continuer</small></div>`;
+  el.addEventListener("click", () => el.remove());
+  document.body.appendChild(el);
+}
+// Applique un changement de progression et fête le rang ou l'art gagné.
+function artProgress(name, change) {
+  const cur = curPath(), before = artRank(artCount(name)), openBefore = artsOpen(cur);
+  change();
+  const after = artRank(artCount(name)), opened = artsOpen(cur) > openBefore ? ARTS[cur][artsOpen(cur) - 1][0] : "";
+  if (after[1] !== before[1]) setTimeout(() => artRankUp(name, after, opened), 700);
+  else if (artGate(name) >= 0) setTimeout(() => toast(`Épreuve de rang ${artGate(name) ? "B" : "D"} disponible · ${esc(name)}`), 1600);
+}
+actions.noop = () => {};
+actions.artopen = (el) => { ui.artOpen = el.dataset.v; ui.artTrial = null; play("select"); render(); };
+actions.artclose = () => { ui.artOpen = null; ui.artTrial = null; render(); };
+actions.artfocus = (el) => { ui.artFocus = el.dataset.v; ui.artNote = null; ui.artOpen = null; render(); const c = document.querySelector(".art-day"); if (c) c.scrollIntoView({ block: "start", behavior: "smooth" }); };
+actions.arttrial = (el) => {
+  const name = el.dataset.v, k = artGate(name);
+  if (k < 0) return;
+  const [q, opts, why] = ART_TRIALS[name][k];
+  ui.artTrial = { name, k, q, why, good: opts[0], opts: shuffled(opts), pick: null }; render();
+};
+actions.arttrialpick = (el) => {
+  const T = ui.artTrial; if (!T || T.pick !== null) return;
+  T.pick = el.dataset.v;
+  state.arts = state.arts || {};
+  const a = (state.arts[T.name] = state.arts[T.name] || { n: 0, last: "" });
+  if (T.pick === T.good) artProgress(T.name, () => { a.exam = T.k + 1; awardExtra("trial", 30, curPath() === "shadow" ? "MEN" : "SOC", 3); });
+  else { a.examDay = today(); play("error"); }
+  save(); render();
+};
 actions.artdone = (el) => {
   const name = el.dataset.k, a = (state.arts || {})[name];
   if (a && a.last === today()) return;
@@ -413,15 +455,14 @@ actions.artsave = () => {
   state.arts = state.arts || {};
   const a = (state.arts[N.name] = state.arts[N.name] || { n: 0, last: "" });
   if (a.last === d) return;
-  const before = artRank(a.n), openBefore = artsOpen(cur), tier = artTier(a.n);
-  a.last = d; a.n++;
-  a.log = [{ d, t: note, tier, hard: N.v === "hard" }, ...(a.log || [])].slice(0, 12);
+  const tier = artTier(artCount(N.name));
+  artProgress(N.name, () => {
+    a.last = d; a.n++;
+    a.log = [{ d, t: note, tier, hard: N.v === "hard" }, ...(a.log || [])].slice(0, 12);
+  });
   const s = (state.artStreak = state.artStreak || { n: 0, last: "" });
   if (s.last !== d) { s.n = s.last === ymd(new Date(Date.now() - 864e5)) ? s.n + 1 : 1; s.last = d; }
   awardExtra("art", (N.v === "hard" ? 25 : 20) + tier * 10 + (note.length >= 15 ? 5 : 0), cur === "shadow" ? "MEN" : "SOC", 3);
-  const after = artRank(a.n);
-  if (after[1] !== before[1]) setTimeout(() => toast(`Rang ${after[1]} atteint · ${esc(N.name)}`), 1600);
-  if (artsOpen(cur) > openBefore) setTimeout(() => toast(`Nouvel art débloqué · ${esc(ARTS[cur][artsOpen(cur) - 1][0])}`), 3200);
   play("system"); ui.artNote = null; ui.artFocus = null; save(); render();
 };
 actions.artcancel = () => { ui.artNote = null; render(); };
@@ -451,38 +492,67 @@ function lucidView() {
     <div class="options">${L.opts.map((o) => `<button class="opt ${L.pick === null ? "" : o === answer ? "right" : o === L.pick ? "wrong" : ""}" data-action="lucidpick" data-v="${esc(o)}"><span>${esc(o)}</span></button>`).join("")}</div>
     ${L.pick !== null ? `<p class="sub small"><b>Comment te protéger :</b> ${esc(guardOf(answer))}</p><button class="btn primary" data-action="lucidnext">${L.i + 1 === L.items.length ? "Voir mon score" : "Situation suivante"}</button>` : ""}</section>`;
 }
+// Fiche d'un art : s'ouvre en touchant son médaillon sur la carte.
+function artSheet(cur, name) {
+  const arts = ARTS[cur], i = arts.findIndex(([n]) => n === name), art = arts[i];
+  if (!art) return "";
+  const st = state.arts || {}, a = st[name] || {}, c = artCount(name), raw = artRaw(name), lv = artRank(c), nxt = artNextRank(c), tier = artTier(c), gate = artGate(name), log = a.log || [];
+  const locked = i >= artsOpen(cur), T = ui.artTrial && ui.artTrial.name === name ? ui.artTrial : null;
+  const head = `<div class="sk-hero ${locked ? "locked" : ""}" style="--rc:${ART_RANK_COLORS[lv[1]]}"><img src="assets/art/${artSlug(name)}.jpg" alt=""><span class="rank-badge">${locked ? ico("lock") : lv[1]}</span>
+      <div><small>${locked ? "ART VERROUILLÉ" : lv[2].toUpperCase()}</small><b>${esc(name)}</b></div><button class="sk-x" data-action="artclose" aria-label="Fermer">×</button></div>`;
+  let body;
+  if (locked) body = `<p class="sub">Cet art est encore scellé. Monte n'importe quel art ouvert au <b>rang D</b> pour briser le sceau.</p><p class="sub small"><b>Aperçu :</b> ${esc(art[1])}</p>`;
+  else if (T) body = `<div class="sk-trial"><small>ÉPREUVE DE RANG ${T.k ? "B" : "D"}</small><p class="lucid-q">${esc(T.q)}</p>
+      <div class="options">${T.opts.map((o) => `<button class="opt ${T.pick === null ? "" : o === T.good ? "right" : o === T.pick ? "wrong" : ""}" data-action="arttrialpick" data-v="${esc(o)}"><span>${esc(o)}</span></button>`).join("")}</div>
+      ${T.pick !== null ? `<p class="sub small"><b>${T.pick === T.good ? "Épreuve réussie." : "Épreuve manquée. Tu pourras la retenter demain."}</b> ${esc(T.why)}</p><button class="btn primary" data-action="artclose">Continuer</button>` : `<p class="sub small">Une seule tentative par jour. Choisis comme tu agirais vraiment.</p>`}</div>`;
+  else body = `<div class="sk-prog"><i class="pg-bar"><em style="width:${nxt ? Math.min(100, Math.round((raw / nxt[0]) * 100)) : 100}%"></em></i><small>${nxt ? `${Math.min(raw, nxt[0])}/${nxt[0]} défis vers le rang ${nxt[1]}` : "Rang maximal"}</small></div>
+      ${gate >= 0 ? (a.examDay === today() ? `<p class="sk-gate off">${ico("lock")} Épreuve manquée aujourd'hui. Nouvelle tentative demain.</p>` : `<button class="btn primary sk-gate" data-action="arttrial" data-v="${esc(name)}">Passer l'épreuve de rang ${gate ? "B" : "D"}</button>`) : ""}
+      <div class="sk-tiers">${[0, 1, 2].map((t) => `<div class="sk-tier ${t < tier ? "done" : t === tier ? "cur" : "lock"}"><i>${t < tier ? ico("check") : t === tier ? t + 1 : ico("lock")}</i><span><small>PALIER ${t + 1}${t === tier ? " · EN COURS" : t > tier ? ` · RANG ${t === 1 ? "D" : "B"}` : " · MAÎTRISÉ"}</small>${t <= tier ? esc(artDrillAt(cur, art, t)) : "Défi secret. Monte en rang pour le révéler."}</span></div>`).join("")}</div>
+      <p class="sub small"><b>Le principe :</b> ${esc(art[1])}</p>${cur === "shadow" ? `<p class="sub small"><b>Te protéger :</b> ${esc(art[2])}</p>` : ""}
+      ${log.length ? `<div class="art-log"><small>TON CARNET DE TERRAIN</small>${log.slice(0, 6).map((l) => `<p><i>${l.d.slice(8)}/${l.d.slice(5, 7)}</i>${l.t ? esc(l.t) : "Défi réussi"}${l.hard ? " · dur" : ""}</p>`).join("")}</div>` : `<p class="sub small">Ton carnet est vide. Chaque défi validé y laisse une trace.</p>`}
+      ${a.last === today() ? `<p class="art-done">${ico("check")} Déjà travaillé aujourd'hui.</p>` : `<button class="btn ${gate >= 0 ? "ghost" : "primary"}" data-action="artfocus" data-v="${esc(name)}">M'entraîner sur cet art</button>`}`;
+  return `<div class="modal" data-action="artclose"><div class="sheet sk-sheet" data-action="noop">${head}${body}</div></div>`;
+}
+// Carte de maîtrise : un chemin de médaillons, comme une carte de niveaux.
+function artMap(cur, todayName) {
+  const arts = ARTS[cur], open = artsOpen(cur), st = state.arts || {}, ROW = 136, X = [50, 22, 50, 78];
+  const pt = (i) => [X[i % 4], i * ROW + 50];
+  const links = arts.slice(1).map((_, k) => { const [x1, y1] = pt(k), [x2, y2] = pt(k + 1), m = (y1 + y2) / 2; return `<path class="${k + 1 < open ? "on" : ""}" d="M${x1} ${y1} C${x1} ${m} ${x2} ${m} ${x2} ${y2}"/>`; }).join("");
+  const nodes = arts.map(([n], i) => {
+    const c = artCount(n), raw = artRaw(n), lv = artRank(c), nxt = artNextRank(c), locked = i >= open, gate = !locked && artGate(n) >= 0;
+    const p = nxt ? Math.min(100, Math.round((raw / nxt[0]) * 100)) : 100, done = st[n] && st[n].last === today();
+    return `<button class="sk-node ${locked ? "locked" : ""} ${n === todayName && !done && !locked ? "today" : ""} ${gate ? "gate" : ""}" data-action="artopen" data-v="${esc(n)}" style="left:${X[i % 4]}%;top:${i * ROW}px;--rc:${ART_RANK_COLORS[lv[1]]};--p:${locked ? 0 : p}">
+      <span class="sk-ring"><span class="sk-img"><img src="assets/art/${artSlug(n)}.jpg" alt="" loading="lazy"></span></span>
+      <i class="sk-rank">${locked ? ico("lock") : lv[1]}</i>${gate ? `<em class="sk-flag">ÉPREUVE</em>` : n === todayName && !done && !locked ? `<em class="sk-flag">DÉFI</em>` : ""}
+      <b>${esc(n)}</b><small>${locked ? "Scellé" : gate ? "Épreuve prête" : nxt ? `${Math.min(raw, nxt[0])}/${nxt[0]}` : "Légende"}</small></button>`;
+  }).join("");
+  return `<div class="skill-map" style="height:${arts.length * ROW + 20}px"><svg viewBox="0 0 100 ${arts.length * ROW}" preserveAspectRatio="none" aria-hidden="true">${links}</svg>${nodes}</div>`;
+}
 function pathTraining(cur) {
   const arts = ARTS[cur], st = state.arts || {}, open = artsOpen(cur), name = artToday(cur), art = arts.find(([n]) => n === name);
-  const n = artCount(name), rk = artRank(n), nx = artNextRank(n), doneToday = st[name] && st[name].last === today(), tier = artTier(n);
+  const n = artCount(name), raw = artRaw(name), rk = artRank(n), nx = artNextRank(n), doneToday = st[name] && st[name].last === today(), tier = artTier(n);
   const P = pathRank(cur), streak = state.artStreak && diffDays(state.artStreak.last, today()) <= 1 ? state.artStreak.n : 0;
-  const total = arts.reduce((s, [x]) => s + artCount(x), 0), N = ui.artNote && ui.artNote.name === name ? ui.artNote : null;
-  return `<section class="card path-rank"><span class="rank-badge">${P.rank[1]}</span><div><small>RANG DE TA VOIE</small><b>${P.rank[2]}</b>
+  const total = arts.reduce((s, [x]) => s + artRaw(x), 0), N = ui.artNote && ui.artNote.name === name ? ui.artNote : null;
+  const left = nx ? Math.max(0, nx[0] - raw) : 0, goal = !nx ? "" : left ? `Encore ${left} défi${left > 1 ? "s" : ""} pour le rang ${nx[1]}.` : `Épreuve de rang ${nx[1]} à passer.`;
+  return `<section class="card path-rank" style="--rc:${ART_RANK_COLORS[P.rank[1]]}"><span class="rank-badge">${P.rank[1]}</span><div><small>RANG DE TA VOIE</small><b>${P.rank[2]}</b>
       <i class="pg-bar"><em style="width:${P.next ? Math.round((P.have / P.need) * 100) : 100}%"></em></i>
       <small class="pr-next">${P.next ? `${P.have}/${P.need} arts au rang ${P.next[1]} pour passer ${P.next[2]}` : "Rang maximal atteint"}</small></div>
       <div class="stat-row"><span><b>${total}</b>défis réussis</span><span><b>${streak}</b>jours de suite</span><span><b>${open}/${arts.length}</b>arts ouverts</span></div></section>
     <section class="card art-day"><h3>${ui.artFocus === name ? "Entraînement choisi" : "Entraînement du jour"}</h3>
-      <div class="art-head"><span class="rank-badge sm">${rk[1]}</span><b class="art-name">${esc(name)}</b></div>
-      <p class="sub small"><b>Le principe :</b> ${esc(art[1])}</p>
+      <button class="art-head" data-action="artopen" data-v="${esc(name)}" style="--rc:${ART_RANK_COLORS[rk[1]]}"><img src="assets/art/${artSlug(name)}.jpg" alt=""><span><b class="art-name">${esc(name)}</b><small>Rang ${rk[1]} · ${rk[2]}</small></span><i class="chev">›</i></button>
       <div class="drill"><small>TON DÉFI · PALIER ${tier + 1}/3</small><p>${esc(artDrill(cur, art))}</p></div>
-      ${doneToday ? `<p class="art-done">${ico("check")} Défi traité aujourd'hui. ${nx ? `Encore ${nx[0] - n} pour le rang ${nx[1]}.` : ""}</p>`
+      ${doneToday ? `<p class="art-done">${ico("check")} Défi traité aujourd'hui. ${goal}</p>`
         : N ? `<label class="art-note"><small>CARNET DE TERRAIN</small><textarea id="art-note" maxlength="240" rows="3" placeholder="Qu'as-tu observé ? Une phrase suffit. Ex. : il a baissé les yeux au bout de 3 secondes."></textarea></label>
       <p class="sub small">Ta note reste dans ton carnet : c'est ta preuve de progression. +5 XP si tu écris.</p>
       <div class="art-btns"><button class="btn primary" data-action="artsave">Valider le défi</button><button class="link" data-action="artcancel">Annuler</button></div>`
-        : `<p class="sub small">Fais-le dans la journée, puis reviens le valider. ${nx ? `Encore ${nx[0] - n} défi${nx[0] - n > 1 ? "s" : ""} pour le rang ${nx[1]}.` : ""}</p>
+        : `<p class="sub small">Fais-le dans la journée, puis reviens le valider. ${goal}</p>
       <div class="art-btns"><button class="btn primary" data-action="artdone" data-k="${esc(name)}" data-v="ok">Réussi</button><button class="btn ghost" data-action="artdone" data-k="${esc(name)}" data-v="hard">Réussi, mais dur</button><button class="link" data-action="artdone" data-k="${esc(name)}" data-v="skip">Pas fait aujourd'hui</button></div>`}
     </section>
     ${cur === "shadow" ? (ui.lucid ? lucidView() : `<button class="program lucid-cta" data-action="lucid"><span class="pg-ico">${ico("eye")}</span><b>Test de lucidité</b><small>5 situations réelles : repère la technique utilisée contre toi.</small></button>`) : ""}
-    <h3 class="j-past-title">Ton arbre de maîtrise</h3>
-    <div class="arts">${arts.map((a, i) => {
-      const [an, use2, guard2] = a, c = artCount(an), lv = artRank(c), nxt = artNextRank(c), log = (st[an] && st[an].log) || [];
-      if (i >= open) return `<div class="art locked"><span class="rank-badge sm">${ico("lock")}</span><span class="art-sum"><b>${esc(an)}</b><small>Monte un art au rang D pour le débloquer</small></span></div>`;
-      return `<details class="art r-${lv[1] === "F" ? "0" : lv[1]}"><summary><span class="rank-badge sm">${lv[1]}</span><span class="art-sum"><b>${esc(an)}</b><small>${lv[2]}${nxt ? ` · ${c}/${nxt[0]} vers ${nxt[1]}` : ""}</small><i class="pg-bar"><em style="width:${nxt ? Math.round(((c - lv[0]) / (nxt[0] - lv[0])) * 100) : 100}%"></em></i></span></summary>
-        <p><b>Le principe :</b> ${esc(use2)}</p>${cur === "shadow" ? `<p><b>Te protéger :</b> ${esc(guard2)}</p>` : ""}
-        <p><b>Ton défi actuel (palier ${artTier(c) + 1}/3) :</b> ${esc(artDrill(cur, a))}</p>
-        ${artTier(c) < 2 ? `<p class="next-tier">${ico("lock")} Palier suivant au rang ${artTier(c) ? "B" : "D"}.</p>` : ""}
-        ${log.length ? `<div class="art-log"><small>TON CARNET</small>${log.slice(0, 5).map((l) => `<p><i>${l.d.slice(8)}/${l.d.slice(5, 7)}</i>${l.t ? esc(l.t) : "Défi réussi"}${l.hard ? " · dur" : ""}</p>`).join("")}</div>` : ""}
-        ${st[an] && st[an].last === today() ? "" : `<button class="btn ghost small" data-action="artfocus" data-v="${esc(an)}">M'entraîner sur cet art</button>`}</details>`;
-    }).join("")}</div>`;
+    <h3 class="j-past-title">Ta carte de maîtrise</h3>
+    <p class="sub small">Touche un médaillon pour ouvrir sa fiche. Chaque art monté au rang D brise le sceau du suivant.</p>
+    ${artMap(cur, name)}
+    ${ui.artOpen ? artSheet(cur, ui.artOpen) : ""}`;
 }
 
 // ---------- Écoute ----------

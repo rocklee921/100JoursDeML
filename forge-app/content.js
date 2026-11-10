@@ -324,6 +324,67 @@ const ART_DRILLS_UP = {
   "La vulnérabilité": ["Dis « je ne sais pas » ou « j'ai eu tort » dans une conversation qui compte.", "Demande de l'aide à quelqu'un sur un vrai point faible, sans plaisanter pour te protéger."],
   "La générosité": ["Donne une heure de ton temps à quelqu'un, sans rien attendre et sans le raconter.", "Aide quelqu'un qui ne pourra jamais te le rendre, et garde-le pour toi."],
 };
+const ART_RANK_COLORS = { F: "#64748b", E: "#94a3b8", D: "#4ade80", C: "#38bdf8", B: "#a78bfa", A: "#fbbf24", S: "#f43f5e" };
+const artSlug = (n) => "skill-" + n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// Épreuves de rang : [situation, [bonne réponse, mauvaise, mauvaise], pourquoi]. La 1re ouvre le rang D, la 2e le rang B.
+const ART_TRIALS = {
+  "Le regard": [
+    ["En entretien, le recruteur te fixe en silence après ta réponse. Que fais-tu ?", ["Je soutiens son regard calmement, puis je détourne lentement", "Je baisse les yeux et j'ajoute des détails", "Je le fixe sans cligner jusqu'à ce qu'il cède"], "Un regard stable puis relâché montre de l'assurance. Fuir trahit le doute, défier crée un bras de fer inutile."],
+    ["Quelqu'un te fixe pour t'intimider avant une négociation. Ta meilleure réponse ?", ["Je respire, je regarde entre ses sourcils et je reste neutre", "Je regarde mon téléphone pour montrer que je m'en moque", "Je lui demande sèchement ce qu'il regarde"], "Le point entre les sourcils donne l'effet du contact visuel sans la pression. Fuir ou attaquer lui donne ce qu'il cherche."],
+  ],
+  "Le silence": [
+    ["Tu viens d'annoncer ton prix. Le client ne dit rien pendant 6 secondes. Que fais-tu ?", ["Je me tais et j'attends sa réponse", "Je propose une remise pour débloquer", "Je réexplique pourquoi c'est un bon prix"], "Celui qui comble le silence fait la concession. Attendre laisse l'autre se positionner."],
+    ["Tu poses une question délicate à un ami. Il hésite longtemps. Que fais-tu ?", ["Je garde le silence et je le laisse chercher ses mots", "Je reformule aussitôt pour l'aider", "Je change de sujet pour le soulager"], "Le silence donne la place de dire le vrai. Reformuler trop vite lui offre une porte de sortie."],
+  ],
+  "La rareté": [
+    ["On te propose une sortie pour la troisième fois de la semaine, la veille d'une échéance. Que fais-tu ?", ["Je refuse simplement et je propose un autre jour", "J'accepte pour ne pas décevoir", "J'invente une excuse compliquée"], "Un non clair, sans justification en trop, rend ton oui plus précieux. L'excuse inventée te met en dette."],
+    ["Un vendeur te dit : « C'est la dernière, une autre personne la veut. » Que fais-tu ?", ["Je prends 24 heures avant de décider", "J'achète tout de suite pour ne pas la perdre", "Je négocie le prix sur-le-champ, dans l'urgence"], "L'urgence est le levier. Reprendre du temps le désamorce, négocier sous pression te garde dans son jeu."],
+  ],
+  "La réciprocité": [
+    ["Tu veux te rapprocher d'un collègue influent. Par quoi commences-tu ?", ["Je lui rends un service utile sans rien demander", "Je lui demande un petit service pour créer le lien", "Je le complimente devant tout le monde"], "Donner en premier, sans condition, installe la relation. Le compliment public sonne comme de la flatterie."],
+    ["Un commercial t'offre un cadeau, puis sort le contrat. Que fais-tu ?", ["Je remercie pour le cadeau et je décide comme s'il n'existait pas", "Je signe, ce serait impoli de refuser", "Je rends le cadeau avec agacement"], "Un cadeau n'est pas une dette. Tu peux remercier et refuser, sans te fâcher."],
+  ],
+  "L'ancrage": [
+    ["Tu vends ton vélo. Tu en veux 300 €. Quel premier prix annonces-tu ?", ["380 €, avec deux raisons précises", "300 €, pour être honnête", "Je demande à l'acheteur de proposer d'abord"], "Le premier chiffre oriente la discussion. Ancrer plus haut, en le justifiant, te laisse de la marge."],
+    ["Le garagiste annonce 900 € de réparations. Que fais-tu d'abord ?", ["Je cherche le prix habituel ailleurs avant de répondre", "Je propose 800 € pour montrer que je négocie", "J'accepte, il s'y connaît mieux que moi"], "Proposer 800 €, c'est déjà négocier autour de son ancre. Le vrai repère se trouve ailleurs."],
+  ],
+  "Le cadrage": [
+    ["Tu demandes un délai à ton chef. Quelle phrase choisis-tu ?", ["« Avec deux jours de plus, je vous livre un travail sans erreur. »", "« Je n'aurai pas fini à temps. »", "« C'est impossible de tenir ce délai. »"], "Le même fait, présenté comme un gain, est accepté plus facilement que présenté comme un échec."],
+    ["Une offre annonce : « 95 % de clients satisfaits. » Quel réflexe as-tu ?", ["Je la retourne : 1 client sur 20 est mécontent, pourquoi ?", "Je me dis que c'est un excellent score", "Je compare avec le slogan d'un concurrent"], "Reformuler dans l'autre sens révèle ce que le cadre voulait cacher."],
+  ],
+  "Lire les corps": [
+    ["Ton interlocuteur croise les bras pendant que tu parles. Que conclus-tu ?", ["Rien encore : je cherche d'autres signaux qui vont dans le même sens", "Il est fermé à mon idée", "Il me ment"], "Un seul signe ne veut rien dire : il a peut-être froid. Ce sont les groupes de signaux qui parlent."],
+    ["Il dit « oui, bonne idée » mais recule, pieds vers la porte, sourire figé. Que fais-tu ?", ["Je m'arrête et je lui demande ce qui le gêne dans l'idée", "Je continue, il a dit oui", "Je lui fais remarquer qu'il ment"], "Trois signaux contredisent ses mots. Ouvrir la porte à l'objection vaut mieux que l'accuser."],
+  ],
+  "Le contrôle émotionnel": [
+    ["En réunion, un collègue te coupe et se moque de ton idée. Ta première action ?", ["Je respire, je laisse passer 3 secondes, puis je reprends d'une voix lente", "Je réponds du tac au tac pour ne pas perdre la face", "Je me tais jusqu'à la fin de la réunion"], "Ralentir te rend le contrôle. La riposte immédiate lui donne le rythme, le retrait lui donne le terrain."],
+    ["Quelqu'un hausse le ton exprès pour te faire craquer. Que fais-tu ?", ["Je baisse la voix et je ralentis encore mon débit", "Je monte d'un ton pour me faire respecter", "Je quitte la pièce en claquant la porte"], "Il veut ta réaction. Une voix plus basse le force à s'ajuster ou à paraître hors de contrôle."],
+  ],
+  "Repérer la manipulation": [
+    ["« Si tu tenais vraiment à moi, tu le ferais. » Quel levier est utilisé ?", ["La culpabilisation", "La rareté", "L'ancrage"], "Lier ton affection à une obéissance, c'est de la culpabilisation. Ta valeur ne dépend pas de ta réponse."],
+    ["Un proche te flatte soudainement, puis demande un gros service urgent. Que réponds-tu ?", ["« Je sens de la pression, je te réponds demain. »", "« D'accord, puisque c'est urgent. »", "« Tu essaies de me manipuler ! »"], "Nommer calmement la pression et reprendre du temps casse le levier. L'accusation ouvre un conflit."],
+  ],
+  "L'écoute": [
+    ["Un ami te raconte un problème au travail. Ta première réponse ?", ["Je pose une question sur ce qu'il vient de dire", "Je lui raconte une histoire semblable qui m'est arrivée", "Je lui donne tout de suite la solution"], "Une deuxième question montre que tu écoutes pour comprendre. Parler de toi ou résoudre trop vite ferme la conversation."],
+    ["Quelqu'un défend un avis opposé au tien. Que fais-tu en premier ?", ["Je reformule son avis jusqu'à ce qu'il dise « exactement »", "Je prépare mes arguments pendant qu'il parle", "Je le coupe pour corriger une erreur"], "On n'écoute vraiment que si on peut redire l'idée de l'autre aussi bien que lui."],
+  ],
+  "La gratitude": [
+    ["Un collègue t'a aidé à finir un dossier. Quel remerciement choisis-tu ?", ["« Ta relecture a trouvé l'erreur du tableau 3, ça m'a évité un refus. »", "« Merci pour tout, t'es le meilleur. »", "Un pouce levé dans la messagerie"], "Un merci précis dit ce qui a été fait et ce que ça a changé. C'est lui qui crée le lien."],
+    ["Quelqu'un avec qui c'est tendu t'a rendu un vrai service. Que fais-tu ?", ["Je le remercie en face, pour ce fait précis, sans rien ajouter", "Je ne dis rien, il me doit bien ça", "Je le remercie en glissant un reproche"], "Remercier pour un fait vrai, sans arrière-pensée, détend plus qu'une longue discussion."],
+  ],
+  "L'exemple": [
+    ["Tu veux que ton équipe arrive à l'heure. Par quoi commences-tu ?", ["J'arrive le premier chaque jour, sans le faire remarquer", "J'envoie un rappel des règles à tous", "Je fais une remarque aux retardataires"], "On suit ce que tu fais, pas ce que tu dis. L'exemple silencieux pèse plus que la règle."],
+    ["Une tâche pénible traîne et personne ne la prend. Que fais-tu ?", ["Je la fais, sans l'annoncer", "Je désigne quelqu'un", "Je la fais en soulignant que c'est encore moi"], "Faire sans le crier construit ton autorité. Le souligner transforme le geste en reproche."],
+  ],
+  "La vulnérabilité": [
+    ["Tu as fait une erreur visible dans un projet. Que dis-tu à l'équipe ?", ["« C'est mon erreur. Voilà ce que je corrige et ce que j'en retiens. »", "« Les consignes n'étaient pas claires. »", "Rien, j'espère que ça passera"], "Avouer avec calme, et dire ce que tu en fais, inspire confiance. L'excuse ou le silence la détruisent."],
+    ["Tu bloques sur un point que tu es censé maîtriser. Que fais-tu ?", ["Je demande de l'aide en disant clairement ce que je ne sais pas", "Je fais semblant et je cherche seul en cachette", "Je plaisante sur mon niveau pour éviter la question"], "Demander de l'aide sans te cacher derrière l'humour montre de la solidité, pas de la faiblesse."],
+  ],
+  "La générosité": [
+    ["Tu as une heure libre et un ami déménage. Que fais-tu ?", ["J'y vais une heure, sans rien attendre en retour", "Je lui propose mon aide contre un service plus tard", "Je l'encourage par message"], "Donner de ton temps sans compter attire les bonnes personnes. Le troc n'est pas de la générosité."],
+    ["Tu as aidé quelqu'un qui ne pourra jamais te le rendre. Que fais-tu ensuite ?", ["Je le garde pour moi", "Je le raconte pour inspirer les autres", "Je le lui rappelle quand j'ai besoin de lui"], "Un don raconté devient une publicité. Le garder pour toi le laisse entier."],
+  ],
+};
 // Situations du test : [ce qui se passe, technique utilisée].
 const LUCID_CASES = [
   ["Un vendeur te dit : « Il ne reste que 2 exemplaires, et une autre cliente hésite. »", "La rareté"],
