@@ -33,18 +33,29 @@ const vibrate = (p) => {
   } else if (navigator.vibrate) navigator.vibrate(p);
 };
 
-// Rappels quotidiens (notifications locales, sans serveur).
+// Programme du Système : réveil, séance, défi, coucher et bilan (notifications locales, sans serveur).
+const REMINDER_IDS = [1, 2, 10, 11, 12, 20, 21, 22];
+const hm = (t, fallback) => (t || fallback).split(":").map(Number);
+const shiftTime = (t, min) => { const [h, m] = hm(t, "07:00"), x = (((h * 60 + m + min) % 1440) + 1440) % 1440; return `${pad(Math.floor(x / 60))}:${pad(x % 60)}`; };
+const bedTime = () => shiftTime(state.answers.wake || "07:00", -8 * 60);
 async function scheduleReminders() {
   const N = plugin("LocalNotifications");
   if (!N || !state) return;
-  await N.cancel({ notifications: [{ id: 1 }, { id: 2 }] }).catch(() => {});
-  if (!state.reminders || !state.reminders.on) return;
-  const [mh, mm] = (state.answers.wake || "07:00").split(":").map(Number);
-  const [eh, em] = (state.reminders.evening || "20:30").split(":").map(Number);
-  await N.schedule({ notifications: [
-    { id: 1, title: "[SYSTÈME] Nouvelle journée", body: "Tes quêtes du jour sont disponibles. Lève-toi, chasseur.", schedule: { on: { hour: mh, minute: mm }, allowWhileIdle: true } },
-    { id: 2, title: "[SYSTÈME] Rappel", body: "Valide tes quêtes avant minuit pour garder ta série.", schedule: { on: { hour: eh, minute: em }, allowWhileIdle: true } },
-  ] });
+  await N.cancel({ notifications: REMINDER_IDS.map((id) => ({ id })) }).catch(() => {});
+  const R = state.reminders;
+  if (!R || !R.on) return;
+  const off = R.off || {}, wake = state.answers.wake || "07:00", list = [];
+  const at = (id, t, title, body) => { const [hour, minute] = hm(t, "07:00"); list.push({ id, title, body, sound: "default", schedule: { on: { hour, minute }, allowWhileIdle: true } }); };
+  if (!off.wake) {
+    at(10, wake, "[SYSTÈME] Réveil", "Debout au premier réveil : +20 XP de Discipline. Tes quêtes du jour sont prêtes.");
+    at(11, shiftTime(wake, 3), "[SYSTÈME] Toujours au lit ?", "Pose les pieds par terre. La quête du lever expire bientôt.");
+    at(12, shiftTime(wake, 7), "[SYSTÈME] Dernier appel", "Lève-toi maintenant, chasseur. Chaque minute compte.");
+  }
+  if (!off.art) at(21, R.art || "12:30", "[SYSTÈME] Défi de ta Voie", "Ton défi du jour t'attend. Deux minutes pour le lire, la journée pour le réussir.");
+  if (!off.sport) at(20, R.sport || "18:00", "[SYSTÈME] Séance", "C'est l'heure de ta séance. Ouvre ton programme et lance le chrono.");
+  if (!off.evening) at(2, R.evening || "20:30", "[SYSTÈME] Bilan du soir", "Valide tes quêtes avant minuit pour garder ta série.");
+  if (!off.bed) at(22, shiftTime(bedTime(), -30), "[SYSTÈME] Coucher dans 30 minutes", `Écrans éteints. Au lit à ${bedTime().replace(":", "h")} pour tenir ton réveil. Lance le Souffle si le sommeil tarde.`);
+  if (list.length) await N.schedule({ notifications: list }).catch(() => {});
 }
 
 function load() {

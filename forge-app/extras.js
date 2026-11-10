@@ -77,13 +77,35 @@ const THEME_LOOK = { forge: ["#2563ff", "#38d6ff"], zen: ["#4c8f6a", "#c9e4b4"],
 const setRow = (icon, label, sub, right, attrs) => `<button class="set-row" ${attrs}><span class="set-ico">${icon}</span><span class="set-txt"><b>${label}</b>${sub ? `<small>${sub}</small>` : ""}</span>${right}</button>`;
 const toggle = (on) => `<i class="switch ${on ? "on" : ""}"></i>`;
 const chevron = `<i class="chev">›</i>`;
+// Lignes du programme : [clé, nom, heure, modifiable (clé de l'heure) ou non].
+function planRows() {
+  const R = state.reminders, off = R.off || {};
+  const rows = [["wake", "Réveil", state.answers.wake || "07:00", "wake"], ["art", "Défi de ta Voie", R.art || "12:30", "art"], ["sport", "Séance", R.sport || "18:00", "sport"],
+    ["evening", "Bilan du soir", R.evening || "20:30", "evening"], ["bed", "Coucher", shiftTime(bedTime(), -30), ""]];
+  return `<div class="plan-rows">${rows.map(([k, name, t, edit]) => `<div class="plan-row ${off[k] ? "off" : ""}"><button class="plan-tgl" data-action="plantoggle" data-v="${k}">${toggle(!off[k])}</button><b>${name}</b>
+    ${edit ? `<input type="time" class="time-set" data-k="${edit}" value="${t}">` : `<span class="plan-auto">${t.replace(":", "h")}</span>`}</div>`).join("")}
+    <p class="sub small">Le coucher est calculé pour te laisser 8 heures de sommeil avant ton réveil. Le réveil sonne 3 fois en 7 minutes.</p></div>`;
+}
+actions.plantoggle = async (el) => {
+  const R = state.reminders; R.off = R.off || {};
+  R.off[el.dataset.v] = !R.off[el.dataset.v];
+  save(); await scheduleReminders(); render();
+};
+$app.addEventListener("change", async (e) => {
+  const el = e.target;
+  if (!el.classList.contains("time-set") || !/^\d\d:\d\d$/.test(el.value)) return;
+  if (el.dataset.k === "wake") state.answers.wake = el.value; else state.reminders[el.dataset.k] = el.value;
+  save(); await scheduleReminders(); render();
+  toast("Programme mis à jour");
+});
 function viewSettings() {
   const rem = state.reminders && state.reminders.on, sound = typeof snd !== "undefined";
   return `<h3 class="set-title">Apparence</h3>
     <div class="theme-tiles">${Object.entries(THEMES).map(([k, n]) => `<button class="theme-tile ${(state.theme || "forge") === k ? "on" : ""}" data-action="theme" data-v="${k}" style="--t1:${THEME_LOOK[k][0]};--t2:${THEME_LOOK[k][1]}"><i></i><b>${n}</b></button>`).join("")}</div>
     <h3 class="set-title">Son et rappels</h3>
     <div class="set-group">
-      ${NATIVE ? setRow(ico("bolt"), "Rappels quotidiens", "Une notification pour ne pas casser ta série", toggle(rem), 'data-action="reminders"') : ""}
+      ${NATIVE ? setRow(ico("bolt"), "Programme du Système", "Réveil, séance, défi, coucher : le Système te prévient à l'heure", toggle(rem), 'data-action="reminders"') : ""}
+      ${NATIVE && rem ? planRows() : ""}
       ${sound ? setRow(ico("wind"), "Musique d'ambiance", "Fond sonore selon ton interface", toggle(snd.prefs.music), 'data-action="sound" data-v="music"') + setRow(ico("bolt"), "Bruitages du Système", "Notifications, quêtes, montées de niveau", toggle(snd.prefs.sfx), 'data-action="sound" data-v="sfx"') : ""}
     </div>
     <h3 class="set-title">Aide</h3>
@@ -346,18 +368,63 @@ function viewFaith() {
 }
 
 // ---------- Ta voie : entraînement ----------
-const artLevel = (n) => [...ART_LEVELS].reverse().find(([min]) => n >= min);
-const artNext = (n) => ART_LEVELS.find(([min]) => min > n);
-actions.artdone = (el) => {
-  const cur = state.answers.path || recommendedPath(state.answers) || "light", [name] = ARTS[cur][Number(el.dataset.k)], d = today();
-  state.arts = state.arts || {};
-  const a = (state.arts[name] = state.arts[name] || { n: 0, last: "" });
-  if (a.last === d) return;
-  a.last = d;
-  if (el.dataset.v !== "skip") { a.n++; awardExtra("art", el.dataset.v === "hard" ? 25 : 20, cur === "shadow" ? "MEN" : "SOC", 1); play("system"); }
-  else toast("Pas de souci. Le défi revient bientôt.");
-  save(); render();
+const artRank = (n) => [...ART_RANKS].reverse().find(([min]) => n >= min);
+const artNextRank = (n) => ART_RANKS.find(([min]) => min > n);
+const artCount = (name) => ((state.arts || {})[name] || {}).n || 0;
+const artTier = (n) => (n >= 10 ? 2 : n >= 3 ? 1 : 0);
+const artDrill = (cur, [name, , guard], n = artCount(name)) => {
+  const t = artTier(n);
+  return t && ART_DRILLS_UP[name] ? ART_DRILLS_UP[name][t - 1] : cur === "shadow" ? SHADOW_DRILLS[name] : guard;
 };
+// Les 3 premiers arts sont ouverts ; chaque art monté au rang D en débloque un autre.
+const artsOpen = (cur) => Math.min(ARTS[cur].length, 3 + ARTS[cur].filter(([n]) => artCount(n) >= 3).length);
+// Le rang de la Voie est celui que la moitié de tes arts a atteint.
+function pathRank(cur) {
+  const ns = ARTS[cur].map(([n]) => artCount(n)).sort((x, y) => y - x), need = Math.ceil(ns.length / 2);
+  const rank = artRank(ns[need - 1]), next = artNextRank(ns[need - 1]);
+  return { rank, next, need, have: next ? ns.filter((n) => n >= next[0]).length : need };
+}
+// Défi du jour : l'art ouvert le moins travaillé récemment, fixé pour la journée.
+function artToday(cur) {
+  const arts = ARTS[cur], open = arts.slice(0, artsOpen(cur)), st = state.arts || {}, d = today();
+  if (ui.artFocus && open.some(([n]) => n === ui.artFocus)) return ui.artFocus;
+  const fixed = state.artDay && state.artDay.d === d && state.artDay.p === cur && state.artDay.n;
+  if (fixed && open.some(([n]) => n === fixed)) return fixed;
+  const pick = [...open].sort((x, y) => ((st[x[0]] || {}).last || "").localeCompare((st[y[0]] || {}).last || ""))[0][0];
+  state.artDay = { d, p: cur, n: pick };
+  return pick;
+}
+const curPath = () => state.answers.path || recommendedPath(state.answers) || "light";
+actions.artfocus = (el) => { ui.artFocus = el.dataset.v; ui.artNote = null; render(); const c = document.querySelector(".art-day"); if (c) c.scrollIntoView({ block: "start", behavior: "smooth" }); };
+actions.artdone = (el) => {
+  const name = el.dataset.k, a = (state.arts || {})[name];
+  if (a && a.last === today()) return;
+  if (el.dataset.v === "skip") {
+    state.arts = state.arts || {};
+    (state.arts[name] = state.arts[name] || { n: 0, last: "" }).last = today();
+    ui.artFocus = null; toast("Pas de souci. Le défi revient bientôt."); save(); render(); return;
+  }
+  ui.artNote = { name, v: el.dataset.v }; render();
+  const t = document.getElementById("art-note"); if (t) t.focus();
+};
+actions.artsave = () => {
+  const N = ui.artNote; if (!N) return;
+  const cur = curPath(), d = today(), el = document.getElementById("art-note"), note = el ? el.value.trim().slice(0, 240) : "";
+  state.arts = state.arts || {};
+  const a = (state.arts[N.name] = state.arts[N.name] || { n: 0, last: "" });
+  if (a.last === d) return;
+  const before = artRank(a.n), openBefore = artsOpen(cur), tier = artTier(a.n);
+  a.last = d; a.n++;
+  a.log = [{ d, t: note, tier, hard: N.v === "hard" }, ...(a.log || [])].slice(0, 12);
+  const s = (state.artStreak = state.artStreak || { n: 0, last: "" });
+  if (s.last !== d) { s.n = s.last === ymd(new Date(Date.now() - 864e5)) ? s.n + 1 : 1; s.last = d; }
+  awardExtra("art", (N.v === "hard" ? 25 : 20) + tier * 10 + (note.length >= 15 ? 5 : 0), cur === "shadow" ? "MEN" : "SOC", 3);
+  const after = artRank(a.n);
+  if (after[1] !== before[1]) setTimeout(() => toast(`Rang ${after[1]} atteint · ${esc(N.name)}`), 1600);
+  if (artsOpen(cur) > openBefore) setTimeout(() => toast(`Nouvel art débloqué · ${esc(ARTS[cur][artsOpen(cur) - 1][0])}`), 3200);
+  play("system"); ui.artNote = null; ui.artFocus = null; save(); render();
+};
+actions.artcancel = () => { ui.artNote = null; render(); };
 actions.lucid = () => { ui.lucid = { items: shuffled(LUCID_CASES).slice(0, 5), i: 0, score: 0, pick: null }; render(); };
 actions.lucidpick = (el) => {
   const L = ui.lucid;
@@ -385,21 +452,36 @@ function lucidView() {
     ${L.pick !== null ? `<p class="sub small"><b>Comment te protéger :</b> ${esc(guardOf(answer))}</p><button class="btn primary" data-action="lucidnext">${L.i + 1 === L.items.length ? "Voir mon score" : "Situation suivante"}</button>` : ""}</section>`;
 }
 function pathTraining(cur) {
-  const arts = ARTS[cur], st = state.arts || {}, k = (dayNumber() * 3) % arts.length, [name, use, guard] = arts[k];
-  const drill = cur === "shadow" ? SHADOW_DRILLS[name] : guard, doneToday = st[name] && st[name].last === today();
-  return `<section class="card art-day"><h3>Entraînement du jour</h3><b class="art-name">${esc(name)}</b>
-      <p class="sub small"><b>Le principe :</b> ${esc(use)}</p>
-      <div class="drill"><small>TON DÉFI AUJOURD'HUI</small><p>${esc(drill)}</p></div>
-      ${doneToday ? `<p class="art-done">${ico("check")} Défi traité aujourd'hui. Reviens demain pour le suivant.</p>`
-        : `<p class="sub small">Fais-le dans la journée, puis dis au Système comment ça s'est passé.</p>
-      <div class="art-btns"><button class="btn primary" data-action="artdone" data-k="${k}" data-v="ok">Réussi</button><button class="btn ghost" data-action="artdone" data-k="${k}" data-v="hard">Réussi, mais dur</button><button class="link" data-action="artdone" data-k="${k}" data-v="skip">Pas fait aujourd'hui</button></div>`}
+  const arts = ARTS[cur], st = state.arts || {}, open = artsOpen(cur), name = artToday(cur), art = arts.find(([n]) => n === name);
+  const n = artCount(name), rk = artRank(n), nx = artNextRank(n), doneToday = st[name] && st[name].last === today(), tier = artTier(n);
+  const P = pathRank(cur), streak = state.artStreak && diffDays(state.artStreak.last, today()) <= 1 ? state.artStreak.n : 0;
+  const total = arts.reduce((s, [x]) => s + artCount(x), 0), N = ui.artNote && ui.artNote.name === name ? ui.artNote : null;
+  return `<section class="card path-rank"><span class="rank-badge">${P.rank[1]}</span><div><small>RANG DE TA VOIE</small><b>${P.rank[2]}</b>
+      <i class="pg-bar"><em style="width:${P.next ? Math.round((P.have / P.need) * 100) : 100}%"></em></i>
+      <small class="pr-next">${P.next ? `${P.have}/${P.need} arts au rang ${P.next[1]} pour passer ${P.next[2]}` : "Rang maximal atteint"}</small></div>
+      <div class="stat-row"><span><b>${total}</b>défis réussis</span><span><b>${streak}</b>jours de suite</span><span><b>${open}/${arts.length}</b>arts ouverts</span></div></section>
+    <section class="card art-day"><h3>${ui.artFocus === name ? "Entraînement choisi" : "Entraînement du jour"}</h3>
+      <div class="art-head"><span class="rank-badge sm">${rk[1]}</span><b class="art-name">${esc(name)}</b></div>
+      <p class="sub small"><b>Le principe :</b> ${esc(art[1])}</p>
+      <div class="drill"><small>TON DÉFI · PALIER ${tier + 1}/3</small><p>${esc(artDrill(cur, art))}</p></div>
+      ${doneToday ? `<p class="art-done">${ico("check")} Défi traité aujourd'hui. ${nx ? `Encore ${nx[0] - n} pour le rang ${nx[1]}.` : ""}</p>`
+        : N ? `<label class="art-note"><small>CARNET DE TERRAIN</small><textarea id="art-note" maxlength="240" rows="3" placeholder="Qu'as-tu observé ? Une phrase suffit. Ex. : il a baissé les yeux au bout de 3 secondes."></textarea></label>
+      <p class="sub small">Ta note reste dans ton carnet : c'est ta preuve de progression. +5 XP si tu écris.</p>
+      <div class="art-btns"><button class="btn primary" data-action="artsave">Valider le défi</button><button class="link" data-action="artcancel">Annuler</button></div>`
+        : `<p class="sub small">Fais-le dans la journée, puis reviens le valider. ${nx ? `Encore ${nx[0] - n} défi${nx[0] - n > 1 ? "s" : ""} pour le rang ${nx[1]}.` : ""}</p>
+      <div class="art-btns"><button class="btn primary" data-action="artdone" data-k="${esc(name)}" data-v="ok">Réussi</button><button class="btn ghost" data-action="artdone" data-k="${esc(name)}" data-v="hard">Réussi, mais dur</button><button class="link" data-action="artdone" data-k="${esc(name)}" data-v="skip">Pas fait aujourd'hui</button></div>`}
     </section>
     ${cur === "shadow" ? (ui.lucid ? lucidView() : `<button class="program lucid-cta" data-action="lucid"><span class="pg-ico">${ico("eye")}</span><b>Test de lucidité</b><small>5 situations réelles : repère la technique utilisée contre toi.</small></button>`) : ""}
-    <h3 class="j-past-title">Ta maîtrise</h3>
-    <div class="arts">${arts.map(([n, use2, guard2]) => {
-      const c = (st[n] && st[n].n) || 0, lv = artLevel(c), nx = artNext(c);
-      return `<details class="art"><summary><span class="art-sum"><b>${esc(n)}</b><small>${lv[1]}${nx ? ` · ${c}/${nx[0]} défis` : ""}</small></span><i class="pg-bar"><em style="width:${nx ? Math.round((c / nx[0]) * 100) : 100}%"></em></i></summary>
-        <p><b>Le principe :</b> ${esc(use2)}</p><p><b>${cur === "shadow" ? "Te protéger" : "Le défi"} :</b> ${esc(guard2)}</p>${cur === "shadow" && SHADOW_DRILLS[n] ? `<p><b>L'entraîner :</b> ${esc(SHADOW_DRILLS[n])}</p>` : ""}</details>`;
+    <h3 class="j-past-title">Ton arbre de maîtrise</h3>
+    <div class="arts">${arts.map((a, i) => {
+      const [an, use2, guard2] = a, c = artCount(an), lv = artRank(c), nxt = artNextRank(c), log = (st[an] && st[an].log) || [];
+      if (i >= open) return `<div class="art locked"><span class="rank-badge sm">${ico("lock")}</span><span class="art-sum"><b>${esc(an)}</b><small>Monte un art au rang D pour le débloquer</small></span></div>`;
+      return `<details class="art r-${lv[1] === "F" ? "0" : lv[1]}"><summary><span class="rank-badge sm">${lv[1]}</span><span class="art-sum"><b>${esc(an)}</b><small>${lv[2]}${nxt ? ` · ${c}/${nxt[0]} vers ${nxt[1]}` : ""}</small><i class="pg-bar"><em style="width:${nxt ? Math.round(((c - lv[0]) / (nxt[0] - lv[0])) * 100) : 100}%"></em></i></span></summary>
+        <p><b>Le principe :</b> ${esc(use2)}</p>${cur === "shadow" ? `<p><b>Te protéger :</b> ${esc(guard2)}</p>` : ""}
+        <p><b>Ton défi actuel (palier ${artTier(c) + 1}/3) :</b> ${esc(artDrill(cur, a))}</p>
+        ${artTier(c) < 2 ? `<p class="next-tier">${ico("lock")} Palier suivant au rang ${artTier(c) ? "B" : "D"}.</p>` : ""}
+        ${log.length ? `<div class="art-log"><small>TON CARNET</small>${log.slice(0, 5).map((l) => `<p><i>${l.d.slice(8)}/${l.d.slice(5, 7)}</i>${l.t ? esc(l.t) : "Défi réussi"}${l.hard ? " · dur" : ""}</p>`).join("")}</div>` : ""}
+        ${st[an] && st[an].last === today() ? "" : `<button class="btn ghost small" data-action="artfocus" data-v="${esc(an)}">M'entraîner sur cet art</button>`}</details>`;
     }).join("")}</div>`;
 }
 

@@ -305,7 +305,25 @@ const SHADOW_DRILLS = {
   "Le contrôle émotionnel": "La prochaine fois que tu es agacé, respire 4 secondes avant de répondre, et parle plus lentement.",
   "Repérer la manipulation": "Repère une technique de pression aujourd'hui (publicité, vendeur, message) et nomme-la à voix haute.",
 };
-const ART_LEVELS = [[0, "Non commencé"], [1, "Initié"], [3, "Adepte"], [6, "Expert"], [10, "Maître"]];
+// Rangs d'un art : [défis réussis nécessaires, lettre, titre].
+const ART_RANKS = [[0, "F", "Non classé"], [1, "E", "Initié"], [3, "D", "Apprenti"], [6, "C", "Adepte"], [10, "B", "Expert"], [15, "A", "Maître"], [21, "S", "Légende"]];
+// Défis plus durs, débloqués au rang D puis au rang B : [palier 2, palier 3].
+const ART_DRILLS_UP = {
+  "Le regard": ["Tiens le regard d'une personne qui t'intimide pendant toute une phrase, sans sourire nerveux.", "Dans un désaccord, garde un regard calme et stable pendant que l'autre parle, sans détourner en premier."],
+  "Le silence": ["Dans une discussion tendue, laisse 3 silences de 5 secondes et note ce que l'autre ajoute de lui-même.", "Dans une négociation réelle (prix, salaire, délai), annonce ta demande puis tais-toi jusqu'à ce que l'autre réponde."],
+  "La rareté": ["Bloque 2 heures injoignables aujourd'hui et tiens-les, même si quelqu'un insiste.", "Dis non à une demande d'une personne importante pour toi, sans te justifier plus d'une phrase."],
+  "La réciprocité": ["Aide une personne dont tu auras besoin plus tard, sans rien demander pendant une semaine.", "Refuse calmement une demande faite juste après un cadeau ou un service, en remerciant quand même."],
+  "L'ancrage": ["Dans ta prochaine négociation, annonce le premier chiffre, plus ambitieux que ton objectif, et justifie-le.", "Face à un prix annoncé, propose un contre-chiffre préparé à l'avance et tiens-le sur deux relances."],
+  "Le cadrage": ["Réécris un message important de trois façons (gain, perte, urgence) et envoie la plus juste.", "Devant une offre, reformule à voix haute ce qu'elle te coûte vraiment avant de répondre."],
+  "Lire les corps": ["Pendant une conversation, repère le moment exact où l'autre se ferme, et change de sujet pour vérifier.", "Avant une réunion ou un repas, prédis par écrit qui est tendu et qui est à l'aise, puis vérifie après."],
+  "Le contrôle émotionnel": ["Reste calme face à une provocation réelle : voix basse, débit lent, aucune réponse dans les 5 premières secondes.", "Reprends une discussion qui t'avait fait perdre ton calme, et mène-la jusqu'au bout sans hausser le ton."],
+  "Repérer la manipulation": ["Repère 3 leviers de pression dans ta journée et écris pour chacun ce qu'on voulait obtenir de toi.", "Dis calmement à quelqu'un : « Je sens de la pression, je vais réfléchir », puis tiens ta position."],
+  "L'écoute": ["Tiens une conversation de 10 minutes où tu parles moins de 30 % du temps.", "Écoute quelqu'un avec qui tu es en désaccord, et reformule son avis jusqu'à ce qu'il dise « exactement »."],
+  "La gratitude": ["Écris à une personne qui t'a aidé il y a longtemps, en disant précisément ce que ça a changé.", "Remercie en face une personne avec qui c'est compliqué, pour une chose vraie qu'elle a faite."],
+  "L'exemple": ["Fais aujourd'hui, sans le dire, la tâche que tout le monde évite.", "Tiens pendant 7 jours une habitude que tu demandes aux autres, sans en parler."],
+  "La vulnérabilité": ["Dis « je ne sais pas » ou « j'ai eu tort » dans une conversation qui compte.", "Demande de l'aide à quelqu'un sur un vrai point faible, sans plaisanter pour te protéger."],
+  "La générosité": ["Donne une heure de ton temps à quelqu'un, sans rien attendre et sans le raconter.", "Aide quelqu'un qui ne pourra jamais te le rendre, et garde-le pour toi."],
+};
 // Situations du test : [ce qui se passe, technique utilisée].
 const LUCID_CASES = [
   ["Un vendeur te dit : « Il ne reste que 2 exemplaires, et une autre cliente hésite. »", "La rareté"],
