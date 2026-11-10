@@ -42,11 +42,16 @@ async function scheduleReminders() {
   const N = plugin("LocalNotifications");
   if (!N || !state) return;
   await N.cancel({ notifications: REMINDER_IDS.map((id) => ({ id })) }).catch(() => {});
-  const R = state.reminders;
+  const R = state.reminders, wakeOn = R && R.on && !(R.off || {}).wake;
+  // Vrai réveil (sonne en silencieux) quand l'iPhone le permet ; sinon les 3 notifications prennent le relais.
+  const alarm = (m, o = {}) => (window.Capacitor && window.Capacitor.nativePromise ? window.Capacitor.nativePromise("SystemAlarm", m, o).catch(() => ({ ok: false })) : Promise.resolve({ ok: false }));
+  const [wh, wm] = hm(state.answers.wake, "07:00");
+  const real = wakeOn ? await alarm("set", { hour: wh, minute: wm, title: "Réveil du Système" }) : await alarm("clear");
+  if (R) { const was = R.realAlarm; R.realAlarm = !!(wakeOn && real && real.ok); if (was !== R.realAlarm) { save(); if (ui.tab === "profile") render(); } }
   if (!R || !R.on) return;
   const off = R.off || {}, wake = state.answers.wake || "07:00", list = [];
   const at = (id, t, title, body) => { const [hour, minute] = hm(t, "07:00"); list.push({ id, title, body, sound: "default", schedule: { on: { hour, minute }, allowWhileIdle: true } }); };
-  if (!off.wake) {
+  if (!off.wake && !R.realAlarm) {
     at(10, wake, "[SYSTÈME] Réveil", "Debout au premier réveil : +20 XP de Discipline. Tes quêtes du jour sont prêtes.");
     at(11, shiftTime(wake, 3), "[SYSTÈME] Toujours au lit ?", "Pose les pieds par terre. La quête du lever expire bientôt.");
     at(12, shiftTime(wake, 7), "[SYSTÈME] Dernier appel", "Lève-toi maintenant, chasseur. Chaque minute compte.");
