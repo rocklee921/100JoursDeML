@@ -158,23 +158,79 @@ function checkSecret() {
   const won = m.test({ validated: dayValidated(d), hour: new Date().getHours(), all: all.length > 0 && all.every((q) => doneOn(d).includes(q.id)), has: (k) => extras.some((e) => e.kind.startsWith(k)) });
   if (won && awardExtra("secret", 40, m.stat, 1)) { play("levelup"); toast(`◆ Mission secrète accomplie : ${esc(m.title)}`); setTimeout(render, 50); }
 }
+// ---------- Boss du jour : chaque quête validée lui retire un point de vie ----------
+const bossIndex = (d = today()) => parseYmd(d).getDay();
+function bossState(d = today()) {
+  const max = needed(d), hits = Math.min(max, doneOn(d).filter((id) => !id.startsWith("ev")).length), all = questsFor(d);
+  return { max, hits, dead: hits >= max, perfect: all.length > 0 && all.every((q) => doneOn(d).includes(q.id)) };
+}
+const bossKills = (i) => Object.keys(state.log || {}).filter((d) => parseYmd(d).getDay() === i && dayValidated(d)).length;
+const lootDone = (k) => (state.extra || []).some((e) => e.kind === "loot-" + k && e.date === today());
+const CHEST = `<svg class="chest" viewBox="0 0 64 56" aria-hidden="true"><path class="lid" d="M6 26V18a12 12 0 0 1 12-12h28a12 12 0 0 1 12 12v8z"/><path class="box" d="M6 26h52v22a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z"/><path class="lock" d="M27 22h10v12H27z"/><path class="band" d="M18 6v46M46 6v46"/></svg>`;
+const bossHp = (B) => `<div class="boss-hp">${Array.from({ length: B.max }, (_, i) => `<i class="${i < B.max - B.hits ? "on" : ""}"></i>`).join("")}</div>`;
 function dayProgress() {
-  const d = today(), all = questsFor(d), done = all.filter((q) => doneOn(d).includes(q.id)).length, pct = all.length ? Math.round((done / all.length) * 100) : 0;
+  const d = today(), i = bossIndex(d), [name, what, taunt, low, beaten] = BOSSES[i], B = bossState(d);
   const end = new Date(); end.setHours(24, 0, 0, 0);
-  const min = Math.floor((end - Date.now()) / 60000), validated = dayValidated(d), streakNow = globalStreak();
-  const left = Math.max(0, needed(d) - doneOn(d).filter((id) => !id.startsWith("ev")).length);
-  const xpLeft = all.filter((q) => !doneOn(d).includes(q.id)).reduce((n, q) => n + q.xp, 0) + (validated ? 0 : DAY_BONUS);
-  const R = 34, C = 2 * Math.PI * R;
-  const headline = validated ? (pct === 100 ? "Journée parfaite. Le Système est impressionné." : "Journée validée. Va chercher le 100 %.")
-    : `Encore ${left} mission${left > 1 ? "s" : ""} pour valider la journée`;
-  const risk = !validated && streakNow > 0 && new Date().getHours() >= 18;
-  return `<section class="day-run ${validated ? "won" : ""}">
-    <svg class="dr-ring" viewBox="0 0 80 80"><circle cx="40" cy="40" r="${R}" class="bg"/><circle cx="40" cy="40" r="${R}" class="fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct / 100)}"/><text x="40" y="46">${pct}%</text></svg>
-    <div class="dr-txt"><small>AVANCÉE DU JOUR</small><b>${headline}</b>
-      <em>${xpLeft ? `+${xpLeft} XP encore à prendre · ` : ""}fin du jour dans ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}</em>
-      ${risk ? `<span class="dr-risk">${ico("flame")} Ta série de ${streakNow} jour${streakNow > 1 ? "s" : ""} tombe à minuit</span>` : streakNow ? `<span class="dr-streak">${ico("flame")} Série de ${streakNow} jour${streakNow > 1 ? "s" : ""}${validated ? "" : ", garde-la"}</span>` : ""}</div>
+  const min = Math.floor((end - Date.now()) / 60000), streakNow = globalStreak(), left = B.max - B.hits;
+  const risk = !B.dead && streakNow > 0 && new Date().getHours() >= 18;
+  const say = B.dead ? beaten : left <= Math.ceil(B.max / 3) ? low : taunt;
+  const chests = B.dead ? `<div class="boss-loot">${lootDone("win") ? `<span class="loot-got">${ico("check")} Coffre ouvert</span>` : `<button class="btn primary loot-btn" data-action="loot" data-v="win">${CHEST} Ouvrir le coffre</button>`}
+      ${B.perfect ? (lootDone("perfect") ? `<span class="loot-got">${ico("check")} Coffre légendaire ouvert</span>` : `<button class="btn loot-btn gold" data-action="loot" data-v="perfect">${CHEST} Coffre légendaire</button>`) : `<span class="loot-hint">${ico("lock")} Termine toutes les quêtes pour le coffre légendaire</span>`}</div>` : "";
+  return `<section class="boss ${B.dead ? "dead" : ""}" id="boss">
+    <div class="boss-art"><img src="assets/art/boss-${i}.jpg" alt=""><span class="boss-tag">BOSS DU JOUR</span>${B.dead ? `<span class="boss-ko">VAINCU</span>` : ""}</div>
+    <div class="boss-info"><b>${esc(name)}</b><small>${esc(what)}</small>
+      <div class="boss-hpline">${bossHp(B)}<em>${B.dead ? "0" : left} PV</em></div>
+      <p class="boss-say">« ${esc(say)} »</p>
+      <p class="boss-meta">${B.dead ? (B.perfect ? "Journée parfaite." : "Journée validée. Achève les quêtes restantes pour le coffre légendaire.") : `Chaque quête validée lui retire 1 PV · fin du combat dans ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`}</p>
+      ${risk ? `<span class="dr-risk">${ico("flame")} Ta série de ${streakNow} jour${streakNow > 1 ? "s" : ""} tombe à minuit s'il survit</span>` : streakNow ? `<span class="dr-streak">${ico("flame")} Série de ${streakNow} jour${streakNow > 1 ? "s" : ""}</span>` : ""}
+      ${chests}</div>
+    <div class="bestiary"><small>BESTIAIRE</small>${BOSSES.map(([bn], k) => { const kills = bossKills(k); return `<button class="${kills ? "" : "unseen"} ${k === i ? "cur" : ""}" data-action="bestiary" data-v="${k}"><img src="assets/art/boss-${k}.jpg" alt="" loading="lazy">${kills ? `<i>${kills}</i>` : ""}</button>`; }).join("")}</div>
   </section>`;
 }
+actions.bestiary = (el) => { const k = Number(el.dataset.v), n = bossKills(k), day = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"][k]; toast(n ? `${esc(BOSSES[k][0])} · vaincu ${n} fois · revient chaque ${day}` : `Inconnu · apparaît le ${day}. Valide cette journée pour le vaincre.`); };
+// Bandeau de coup porté, visible même si l'arène est hors de l'écran.
+function bossHit(xp) {
+  const i = bossIndex(), B = bossState(), el = document.createElement("div");
+  el.className = "boss-pop";
+  el.innerHTML = `<img src="assets/art/boss-${i}.jpg" alt=""><div><b>${B.dead ? "COUP FATAL" : "TOUCHÉ"} · ${esc(BOSSES[i][0])}</b>${bossHp(B)}</div><em>-1 PV</em>`;
+  document.body.appendChild(el);
+  impactFrame();
+  const arena = document.getElementById("boss"); if (arena) { arena.classList.remove("hit"); void arena.offsetWidth; arena.classList.add("hit"); }
+  setTimeout(() => el.remove(), 1500);
+}
+function bossDown() {
+  const i = bossIndex(), [name, , , , beaten] = BOSSES[i];
+  vibrate([40, 60, 40, 60, 160]); play("levelup");
+  const el = document.createElement("div");
+  el.className = "levelup bossdown";
+  el.innerHTML = `<div class="speedlines"></div><div class="lu-inner frame"><div class="sys-tag">[SYSTÈME] COMBAT TERMINÉ</div>
+    <div class="bd-art"><img src="assets/art/boss-${i}.jpg" alt=""><span>VAINCU</span></div>
+    <div class="lu-title">${esc(name)}</div><p class="sub">« ${esc(beaten)} »</p>
+    <div class="lu-rank">Journée validée · <b>+${DAY_BONUS} XP</b></div>
+    <button class="btn primary loot-btn">${CHEST} Ouvrir le coffre</button></div>`;
+  el.addEventListener("click", (e) => { const open = e.target.closest(".loot-btn"); el.remove(); if (open) openLoot("win"); });
+  document.body.appendChild(el);
+}
+function openLoot(kind) {
+  if (lootDone(kind)) return;
+  const table = LOOT[kind], total = table.reduce((s, [, w]) => s + w, 0);
+  let r = Math.random() * total, xp = table[0][0];
+  for (const [x, w] of table) { if ((r -= w) < 0) { xp = x; break; } }
+  const keys = Object.keys(STATS), stat = keys[Math.floor(Math.random() * keys.length)], best = xp === table[table.length - 1][0];
+  state.extra = state.extra || [];
+  state.extra.push({ kind: "loot-" + kind, xp, stat, date: today() });
+  save(); vibrate([30, 40, 90]); play("system");
+  const el = document.createElement("div");
+  el.className = `levelup lootup ${kind}`;
+  el.innerHTML = `<div class="speedlines"></div><div class="lu-inner frame"><div class="sys-tag">[SYSTÈME] ${kind === "perfect" ? "BUTIN LÉGENDAIRE" : "BUTIN"}</div>
+    <div class="chest-open">${CHEST}<span class="rays"></span></div>
+    <div class="loot-xp">+${xp} XP</div><div class="lu-rank">${sIco(stat)} <b>${STATS[stat].label}</b></div>
+    <p class="sub">${best ? "Le meilleur butin possible. Le Système s'incline." : kind === "perfect" ? "Récompense d'une journée sans faute." : "Le butin change à chaque coffre. Reviens demain."}</p>
+    <small>Touchez pour continuer</small></div>`;
+  el.addEventListener("click", () => { el.remove(); render(); checkLevelUp(); });
+  document.body.appendChild(el);
+}
+actions.loot = (el) => openLoot(el.dataset.v);
 const mainMissionOf = (list) => [...list].sort((a, b) => b.xp - a.xp || String(a.id).localeCompare(String(b.id)))[0];
 function missionBoard(todo) {
   const main = mainMissionOf(questsFor(today()));

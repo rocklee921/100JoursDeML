@@ -292,6 +292,20 @@ const FAITH_PACKS = {
 };
 FAITH_PACKS.other = FAITH_PACKS.none;
 
+// ---------- Boss du jour ----------
+// Un ennemi par jour de la semaine (0 = dimanche) : [nom, ce qu'il incarne, provocation, quand il faiblit, une fois vaincu].
+const BOSSES = [
+  ["Ton Ombre", "Celui que tu deviens quand tu abandonnes", "Je te connais par cœur. Tu lâcheras avant ce soir.", "Tu... tu tiens encore debout ?", "Cette semaine, c'est toi qui gagnes. Je reviendrai."],
+  ["Le Golem de Flemme", "Il rend chaque début plus lourd", "Reste couché. Tu commenceras demain.", "Arrête de bouger, tu me fatigues...", "Le lundi ne t'a pas eu. La semaine est lancée."],
+  ["Le Spectre du Doute", "Il murmure que tu n'y arriveras pas", "À quoi bon ? Tu n'as jamais tenu.", "Tes actes parlent plus fort que moi...", "Tu as répondu par des preuves. Je me tais."],
+  ["L'Hydre des Distractions", "Chaque tête veut ton attention", "Juste cinq minutes de vidéos, pour te détendre.", "Regarde-moi ! Regarde-moi encore !", "Tu as gardé le cap. Mes têtes n'ont rien pu faire."],
+  ["Le Marchand d'Excuses", "Il a toujours une bonne raison pour toi", "Aujourd'hui c'est spécial, tu as le droit de sauter.", "J'ai encore une excuse en stock, attends...", "Plus aucune excuse à te vendre. Bien joué."],
+  ["Le Colosse de Fatigue", "Il pèse sur tes épaules en fin de semaine", "Tu es épuisé. Personne ne t'en voudra.", "Tu avances encore, avec ce poids ?", "Fatigué mais debout. C'est ça, la discipline."],
+  ["Le Dragon du Chaos", "Il dévore les journées sans cadre", "C'est le week-end. Plus de règles, plus de plan.", "Ton plan tient... même aujourd'hui ?", "Même sans cadre, tu as tenu le tien."],
+];
+// Butin des coffres : [XP, poids]. Le coffre légendaire récompense la journée à 100 %.
+const LOOT = { win: [[15, 4], [20, 4], [25, 3], [30, 2], [40, 1]], perfect: [[40, 4], [50, 3], [60, 2], [80, 1]] };
+
 // ---------- Ta voie : défis concrets et test de lucidité ----------
 // Défi à faire dans la journée pour chaque art de l'Ombre (ceux de la Lumière sont déjà des défis).
 const SHADOW_DRILLS = {

@@ -1371,3 +1371,57 @@ a.set-row { text-decoration: none; }
 .rankup .ru-img { width: 150px; height: 150px; border-radius: 50%; margin: 10px auto 0; border: 4px solid var(--rc); box-shadow: 0 0 40px var(--rc); animation: hex-in .8s cubic-bezier(.2, 1.4, .4, 1) both; }
 .rankup .ru-letter { font: 800 76px var(--display); line-height: 1; color: var(--rc); text-shadow: 0 0 30px var(--rc); margin-top: -26px; position: relative; animation: hex-in .6s cubic-bezier(.2, 1.6, .4, 1) both .35s; }
 .rankup .ru-unlock { margin-top: 10px; font-size: 13.5px; display: flex; gap: 6px; align-items: center; justify-content: center; } .rankup .ru-unlock .ico { width: 14px; height: 14px; }
+
+/* ----- Boss du jour ----- */
+.boss { margin: 0 0 16px; border-radius: 16px; overflow: hidden; background: var(--card); border: 1px solid color-mix(in srgb, #ff5a36 45%, var(--line)); }
+.boss.dead { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); }
+.boss-art { position: relative; height: 168px; background: #000; overflow: hidden; }
+.boss-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; filter: grayscale(1) contrast(1.1); display: block; }
+.boss-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, var(--card) 2%, transparent 55%); }
+.boss.dead .boss-art img { filter: grayscale(1) brightness(.4); }
+.boss-tag { position: absolute; z-index: 1; top: 10px; left: 10px; font: 800 10px var(--mono); letter-spacing: .2em; padding: 4px 9px; border-radius: 8px; color: #fff; background: #d92d20; }
+.boss.dead .boss-tag { background: var(--card2); color: var(--muted); }
+.boss-ko { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; font: 800 44px var(--display); letter-spacing: .08em; color: var(--ok); text-shadow: 0 0 24px #000, 0 0 4px #000; transform: rotate(-8deg); }
+.boss-info { padding: 2px 16px 14px; position: relative; margin-top: -18px; }
+.boss-info > b { display: block; font: 800 23px var(--display); line-height: 1.1; }
+.boss-info > small { color: var(--muted); font-size: 12.5px; }
+.boss-hpline { display: flex; align-items: center; gap: 10px; margin: 10px 0 8px; }
+.boss-hpline em { font: 800 13px var(--mono); font-style: normal; color: #ff7a5c; white-space: nowrap; } .boss.dead .boss-hpline em { color: var(--ok); }
+.boss-hp { flex: 1; display: flex; gap: 4px; }
+.boss-hp i { flex: 1; height: 12px; border-radius: 3px; background: var(--card2); border: 1px solid var(--line); transform: skewX(-14deg); transition: background .4s; }
+.boss-hp i.on { background: linear-gradient(180deg, #ff7a5c, #d92d20); border-color: #ff9a80; box-shadow: 0 0 8px #d92d2088; }
+.boss-say { font-style: italic; font-size: 14.5px; line-height: 1.4; margin: 4px 0 6px; }
+.boss-meta { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.boss.hit .boss-art img { animation: boss-shake .45s; } .boss.hit .boss-art { animation: boss-flash .45s; }
+@keyframes boss-shake { 0%, 100% { transform: none; } 20% { transform: translate(-9px, 3px) scale(1.04); } 45% { transform: translate(8px, -3px) scale(1.04); } 70% { transform: translate(-5px, 2px); } }
+@keyframes boss-flash { 0%, 100% { filter: none; } 30% { filter: brightness(2.4) saturate(0); } }
+.boss-loot { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.loot-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; }
+.loot-btn.gold { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #1a1203; border: 0; box-shadow: 0 0 22px #fbbf2466; animation: sk-pulse 1.4s ease-in-out infinite; }
+.loot-got, .loot-hint { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); } .loot-got { color: var(--ok); } .loot-got .ico, .loot-hint .ico { width: 15px; height: 15px; }
+.chest { width: 30px; height: 26px; flex: none; }
+.chest path { fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linejoin: round; } .chest .lock { fill: currentColor; stroke: none; } .chest .band { stroke-width: 2; opacity: .6; }
+.bestiary { display: flex; align-items: center; gap: 6px; padding: 10px 14px 12px; border-top: 1px solid var(--line); overflow-x: auto; }
+.bestiary small { font: 600 9.5px var(--mono); letter-spacing: .16em; color: var(--muted); margin-right: 2px; }
+.bestiary button { position: relative; width: 31px; height: 31px; flex: none; padding: 0; border-radius: 50%; border: 2px solid var(--line); background: #000; overflow: visible; }
+.bestiary img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; filter: grayscale(1); display: block; }
+.bestiary .unseen img { filter: grayscale(1) brightness(.22) blur(1px); }
+.bestiary .cur { border-color: #ff7a5c; }
+.bestiary i { position: absolute; right: -5px; bottom: -4px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px; font: 800 9.5px var(--mono); font-style: normal; line-height: 16px; color: #05070d; background: var(--ok); }
+.boss-pop { position: fixed; z-index: 110; top: calc(var(--safe-t, 0px) + 10px); left: 12px; right: 12px; display: flex; align-items: center; gap: 12px; padding: 9px 14px 9px 9px; border-radius: 14px; background: #0b0d14f2; border: 1px solid #ff7a5c; box-shadow: 0 8px 30px #000a; animation: boss-pop 1.5s both; pointer-events: none; }
+.boss-pop img { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; filter: grayscale(1); animation: boss-shake .45s; }
+.boss-pop div { flex: 1; } .boss-pop b { display: block; font: 800 12.5px var(--display); margin-bottom: 5px; }
+.boss-pop em { font: 800 18px var(--display); font-style: normal; color: #ff7a5c; }
+@keyframes boss-pop { 0% { transform: translateY(-120%); } 12%, 82% { transform: none; opacity: 1; } 100% { transform: translateY(-120%); opacity: 0; } }
+.bd-art { position: relative; width: 230px; height: 130px; margin: 12px auto; border-radius: 12px; overflow: hidden; border: 2px solid var(--ok); }
+.bd-art img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) brightness(.45); }
+.bd-art span { position: absolute; inset: 0; display: grid; place-items: center; font: 800 34px var(--display); color: var(--ok); transform: rotate(-8deg); text-shadow: 0 0 20px #000; animation: hex-in .6s cubic-bezier(.2, 1.6, .4, 1) both .3s; }
+.bossdown .btn, .lootup .btn { margin-top: 6px; }
+.chest-open { position: relative; width: 120px; height: 110px; margin: 14px auto 4px; display: grid; place-items: center; color: var(--gold); }
+.chest-open .chest { width: 96px; height: 84px; position: relative; z-index: 1; animation: hex-in .7s cubic-bezier(.2, 1.5, .4, 1) both; }
+.chest-open .chest .lid { transform-origin: 50% 46%; animation: lid-open .5s ease-out both .5s; }
+@keyframes lid-open { to { transform: translateY(-9px) rotate(-7deg); } }
+.chest-open .rays { position: absolute; inset: -30px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--gold) 55%, transparent), transparent 62%); animation: fade .6s both .5s; }
+.lootup.perfect .chest-open { color: #fbbf24; } .lootup.perfect .chest-open .rays { background: radial-gradient(circle, #fbbf2499, transparent 62%); }
+.loot-xp { font: 800 54px var(--display); line-height: 1.1; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; animation: hex-in .6s cubic-bezier(.2, 1.6, .4, 1) both .8s; }
+.lootup.perfect .loot-xp { background: linear-gradient(135deg, #fde68a, #f59e0b); -webkit-background-clip: text; background-clip: text; }

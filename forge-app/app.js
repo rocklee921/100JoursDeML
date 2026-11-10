@@ -1908,9 +1908,12 @@ function completeQuest(el, q, photo) {
     floatXp(el, `+${q.xp} XP`);
     sfx(el);
   }
+  const wasPerfect = bossState(d).perfect;
+  if (!q.event && !wasValidated) bossHit(q.xp);
   setTimeout(() => {
     render();
-    if (!wasValidated && dayValidated(d)) toast(`✦ Journée validée · +${DAY_BONUS} XP`);
+    if (!wasValidated && dayValidated(d)) bossDown();
+    else if (!wasPerfect && bossState(d).perfect) toast("Exécution parfaite · coffre légendaire débloqué");
     checkLevelUp();
     if (q.event) checkTrophy(eventAt());
   }, 420);
