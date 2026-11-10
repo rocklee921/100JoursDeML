@@ -210,6 +210,20 @@ function profileScores(a) {
   if (quit.includes("junk")) s.ENE -= 10;
   s.DIS -= quit.length * 4;
   s.MEN += { today: 8, days: 4, weeks: 0, months: -6, forgot: -12 }[a.proud] ?? 0;
+  // Réponses concrètes de l'évaluation : elles priment sur les estimations ci-dessus.
+  const num = (v) => (v === undefined || v === null || v === "" || isNaN(Number(v)) ? null : Number(v));
+  const mean = (...v) => { const x = v.filter((n) => n !== null); return x.length ? x.reduce((n, m) => n + m, 0) / x.length : null; };
+  const force = mean(num(a.pushups), num(a.pullups), num(a.bench));
+  if (force !== null) s.FOR = force * 0.75 + (Math.min(steps, 12000) / 120) * 0.25 + ({ 0: -8, 2: 0, 4: 6, 6: 10 }[a.sessions] ?? 0);
+  const answered = ["logic1", "logic2", "logic3"].filter((k) => a[k]);
+  const logic = answered.length ? 20 + (answered.filter((k) => a[k] === "ok").length / answered.length) * 70 : null;
+  const savoir = mean(num(a.study), num(a.reading), logic, num(a.iq));
+  if (savoir !== null) s.SAV += savoir - 52;
+  const foi = mean(num(a.practice), num(a.meaning));
+  if (foi !== null) s.FOI = foi;
+  if (num(a.friends) !== null) s.SOC += num(a.friends) - 58;
+  if (num(a.fear) !== null) s.COU += num(a.fear) - 55;
+  if (num(a.kept) !== null) s.DIS = (s.DIS + num(a.kept)) / 2;
   for (const k in s) s[k] = clamp(s[k]);
   return s;
 }
@@ -724,6 +738,7 @@ function viewWelcome() {
 }
 
 // Case de manga en tête d'écran : image, trame, lignes de vitesse, encart narratif.
+// Chaque illustration revient recadrée ou retournée, pour éviter de revoir deux fois la même case.
 const PANELS = [
   { img: "art/system", pos: "50% 30%", text: "Le Système t'a choisi." },
   { img: "art/training", pos: "50% 40%", text: "Chaque rang se gagne." },
@@ -731,11 +746,22 @@ const PANELS = [
   { img: "art/rest", pos: "55% 45%", text: "La force naît du calme." },
   { img: "art/friends", pos: "50% 45%", text: "Tu n'avances pas seul." },
   { img: "art/summit", pos: "40% 35%", text: "Le sommet t'attend." },
+  { img: "art/awakening", pos: "50% 30%", text: "Quelque chose s'éveille." },
+  { img: "art/pact", pos: "50% 50%", text: "Un pacte avec toi-même." },
+  { img: "art/training", pos: "35% 25%", zoom: 1.7, flip: 1, text: "Encore une répétition." },
+  { img: "art/system", pos: "50% 22%", zoom: 2, text: "Le Système t'observe." },
+  { img: "art/friends", pos: "30% 40%", zoom: 1.8, flip: 1, text: "Trouve ta guilde." },
+  { img: "art/study", pos: "45% 30%", zoom: 1.8, text: "Une page de plus." },
+  { img: "art/summit", pos: "48% 40%", zoom: 1.9, flip: 1, text: "Plus haut." },
+  { img: "art/rest", pos: "60% 40%", zoom: 1.9, text: "Respire." },
+  { img: "art/awakening", pos: "50% 18%", zoom: 1.6, flip: 1, text: "Ton regard change." },
+  { img: "art/pact", pos: "58% 58%", zoom: 1.6, flip: 1, text: "Tu as donné ta parole." },
 ];
 function mangaPanel(k, label) {
   const p = PANELS[k % PANELS.length];
+  const fx = p.zoom ? `;transform:scale(${p.zoom}${p.flip ? `,${p.zoom}` : ""})${p.flip ? " scaleX(-1)" : ""}` : "";
   return `<figure class="mpanel ${p.img.startsWith("art/") ? "art" : p.img === "welcome-scene" ? "color" : ""} ${k % 2 ? "tilt-r" : "tilt-l"}">
-    <img src="assets/${p.img}.webp" alt="" style="object-position:${p.pos}">
+    <img src="assets/${p.img}.webp" alt="" style="object-position:${p.pos}${fx}">
     <div class="mp-lines"></div>
     <figcaption>${esc(label || p.text)}</figcaption>
   </figure>`;
@@ -1351,11 +1377,16 @@ const TOOLS = [
   { id: "revision", ico: "learn", name: "Révisions", sub: "Cartes mémoire" },
   { id: "project", ico: "target", name: "Projet", sub: "Étapes et prochaine action" },
   { id: "coach", ico: "people", name: "Coach IA", sub: "Pose tes questions" },
+  { id: "listen", ico: "mind", name: "Écoute", sub: "Parle de ce que tu vis" },
+  { id: "sleep", ico: "sleep", name: "Sommeil", sub: "Hypnose, jeu et sons" },
+  { id: "games", ico: "learn", name: "Jeux de l'esprit", sub: "Culture, éloquence, psycho" },
+  { id: "look", ico: "eye", name: "Look", sub: "Peau, style, posture" },
+  { id: "share", ico: "rise", name: "Partager", sub: "Ta carte pour les stories" },
   { id: "path", ico: "blade", name: "Ta voie", sub: "Lumière ou Ombre" },
 ];
 
 function viewTools() {
-  if (ui.tool) return `<button class="back-link" data-action="tool" data-v="">${BACK} Outils</button>` + { focus: viewFocus, breath: viewBreath, journal: viewJournal, library: viewLibrary, sport: viewSport, nutrition: viewNutrition, revision: viewRevision, project: viewProject, coach: viewCoach, path: viewPathTool }[ui.tool]();
+  if (ui.tool) return `<button class="back-link" data-action="tool" data-v="">${BACK} Outils</button>` + { focus: viewFocus, breath: viewBreath, journal: viewJournal, library: viewLibrary, sport: viewSport, nutrition: viewNutrition, revision: viewRevision, project: viewProject, coach: viewCoach, path: viewPathTool, listen: viewListen, sleep: viewSleep, games: viewGames, look: viewLook, share: viewShare }[ui.tool]();
   const m = metrics();
   return `${hud()}
     <h1 class="page-title">Outils</h1>
@@ -1428,10 +1459,12 @@ function viewLibrary() {
   if (ui.book) {
     const b = BOOKS.find((x) => x.id === ui.book);
     return `<div class="tool-view left">
+      <div class="book-head">${cover(b.id, b.title)}<div>
       <div class="sys-tag">${sIco(b.stat)} ${STATS[b.stat].label.toUpperCase()}</div>
-      <h2 class="big-title">${esc(b.title)}</h2><p class="sub">${esc(b.author)}</p>
+      <h2 class="big-title">${esc(b.title)}</h2><p class="sub">${esc(b.author)}</p></div></div>
       <ol class="ideas">${b.ideas.map((i) => `<li>${esc(i)}</li>`).join("")}</ol>
       <p class="sub small">Ces idées clés sont résumées avec nos mots. Pour aller plus loin, lis le livre !</p>
+      ${whereToFind(BOOK_SHOPS, b.title + " " + b.author, "Où le trouver")}
       ${read.has(b.id) ? `<button class="btn ghost" data-action="book" data-v="">✓ Déjà lu · retour</button>` : `<button class="btn primary" data-action="bookdone" data-v="${b.id}">J'ai lu ces idées (+20 XP)</button>`}
     </div>`;
   }
@@ -1440,35 +1473,42 @@ function viewLibrary() {
     const weak = weakestAxis(profileScores(state.answers));
     const list = MEDIA.filter((m) => m.kind === ui.libTab).sort((x, y) => (y.stat === weak) - (x.stat === weak));
     return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] À REGARDER</div><h2 class="big-title">Nourris ton mental.</h2>${tabs}
-      <div class="media">${list.map((m) => `<div class="medium" style="--sc:${STATS[m.stat].color}">
-        <div><b>${esc(m.title)}</b><small>${m.kind} · ${m.year} · ${STATS[m.stat].label}${m.stat === weak ? " · conseillé pour toi" : ""}</small><p>${esc(m.why)}</p></div></div>`).join("")}</div></div>`;
+      <div class="media">${list.map((m) => `<div class="medium with-cover" style="--sc:${STATS[m.stat].color}">${cover(m.title, m.title)}
+        <div><b>${esc(m.title)}</b><small>${m.kind} · ${m.year} · ${STATS[m.stat].label}${m.stat === weak ? " · conseillé pour toi" : ""}</small><p>${esc(m.why)}</p>
+        <a class="watch-main" href="https://www.justwatch.com/fr/recherche?q=${encodeURIComponent(m.title)}" target="_blank" rel="noopener">Voir où le regarder ›</a>
+        ${whereToFind(/^Anime/.test(m.why) ? [["Crunchyroll", "https://www.crunchyroll.com/fr/search?q="], ...WATCH_SITES] : WATCH_SITES, m.title, "Chercher sur")}</div></div>`).join("")}</div></div>`;
   }
   return `<div class="tool-view left">
     <div class="sys-tag">[SYSTÈME] BIBLIOTHÈQUE</div>
     <h2 class="big-title">3 idées, 3 minutes.</h2>${tabs}
     <div class="books">${BOOKS.map((b) => `<button class="book ${read.has(b.id) ? "read" : ""}" data-action="book" data-v="${b.id}" style="--sc:${STATS[b.stat].color}">
-      <b>${esc(b.title)}</b><small>${esc(b.author)}</small><em>${read.has(b.id) ? "✓ lu" : STATS[b.stat].label}</em></button>`).join("")}</div>
+      ${cover(b.id, b.title)}<b>${esc(b.title)}</b><small>${esc(b.author)}</small><em>${read.has(b.id) ? "✓ lu" : STATS[b.stat].label}</em></button>`).join("")}</div>
   </div>`;
 }
 
 // ---------- Sport ----------
 const coachBtn = (mode, label) => `<button class="btn ghost coach-link" data-action="tool" data-v="coach" data-mode="${mode}">${ico("people")} ${label}</button>`;
 function viewSport() {
+  const custom = (state.answers.customSports || []).map((x) => "c:" + x);
+  const sportName = (x) => (x.startsWith("c:") ? x.slice(2) : x === "other" && state.answers.sportOther ? state.answers.sportOther : SPORT_NAMES[x]);
   const mine = (state.answers.sports || []).filter((x) => SPORT_PLANS[x]);
-  const list = [...new Set([...mine, ...Object.keys(SPORT_PLANS).filter((x) => x !== "other")])];
+  const list = [...new Set([...mine, ...custom, ...Object.keys(SPORT_PLANS).filter((x) => x !== "other")])];
   const sp = (ui.sport = ui.sport || list[0]);
-  const name = sp === "other" && state.answers.sportOther ? state.answers.sportOther : SPORT_NAMES[sp];
-  const plan = SPORT_PLANS[sp];
+  const name = sportName(sp);
+  const plan = SPORT_PLANS[sp] || SPORT_PLANS.other;
+  const banner = visual(`sport-${sp.startsWith("c:") ? "other" : sp}`, SPORT_EMOJI[sp] || SPORT_EMOJI.other);
   if (ui.session != null) {
     const [title, ex] = plan[ui.session];
     const done = ui.exDone || [];
     return `<div class="tool-view left"><button class="back-link" data-action="session" data-v="">${BACK} ${esc(name)}</button>
-      <div class="sys-tag">[SYSTÈME] SÉANCE</div><h2 class="big-title">${esc(title)}</h2>
-      <div class="checklist">${ex.map((e, k) => `<button class="chk ${done.includes(k) ? "on" : ""}" data-action="exdone" data-v="${k}"><span class="q-check">${CHECK}</span>${esc(e)}</button>`).join("")}</div>
+      ${banner}<div class="sys-tag">[SYSTÈME] SÉANCE</div><h2 class="big-title">${esc(title)}</h2>
+      <p class="sub small">Repos : 60 à 90 s entre les séries, 2 min sur les exercices lourds. Douleur vive = on arrête.</p>
+      <div class="checklist">${ex.map((e, k) => `<button class="chk ${done.includes(k) ? "on" : ""}" data-action="exdone" data-v="${k}"><span class="q-check">${CHECK}</span><span class="chk-body">${esc(e)}${exHow(e) ? `<small>${esc(exHow(e))}</small>` : ""}</span></button>`).join("")}</div>
       <button class="btn primary" data-action="sessiondone" ${done.length < ex.length ? "disabled" : ""}>Séance terminée (+30 XP)</button></div>`;
   }
-  return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] SPORT</div><h2 class="big-title">${esc(name)}</h2>
-    <div class="sugg">${list.map((x) => `<button class="chip-s ${x === sp ? "on" : ""}" data-action="sportpick" data-v="${x}">${esc(x === "other" && state.answers.sportOther ? state.answers.sportOther : SPORT_NAMES[x])}${mine.includes(x) ? " ★" : ""}</button>`).join("")}</div>
+  return `<div class="tool-view left">${banner}<div class="sys-tag">[SYSTÈME] SPORT</div><h2 class="big-title">${esc(name)}</h2>
+    <div class="sugg sport-list">${list.map((x) => `<button class="chip-s ${x === sp ? "on" : ""}" data-action="sportpick" data-v="${esc(x)}">${esc(sportName(x))}${mine.includes(x) ? " ★" : ""}</button>`).join("")}</div>
+    <form class="g-add" id="sport-form"><label class="text-wrap">${ico("pen")}<input class="text-in" name="s" maxlength="30" placeholder="Ton sport n'y est pas ? Écris-le" autocomplete="off" required></label><button class="btn small" type="submit">Ajouter</button></form>
     <div class="sessions">${plan.map(([t, ex], k) => `<button class="session" data-action="session" data-v="${k}"><b>Séance ${k + 1} · ${esc(t)}</b><small>${ex.length} exercices · ${esc(ex.slice(0, 2).join(", "))}…</small></button>`).join("")}</div>
     <p class="sub small">★ = tes sports. Fais 2 à 4 séances par semaine, avec au moins un jour de repos entre deux séances intenses.</p>
     ${coachBtn("sport", "Une séance sur mesure avec le coach")}</div>`;
@@ -1481,10 +1521,12 @@ function viewNutrition() {
   if (ui.recipe != null) {
     const r = RECIPES[ui.recipe];
     return `<div class="tool-view left"><button class="back-link" data-action="recipe" data-v="">${BACK} Recettes</button>
+      ${visual(`recipe-${r.art}`, r.emoji)}
       <div class="sys-tag">${r.time} MIN · ${r.tags.join(" · ").toUpperCase()}</div><h2 class="big-title">${esc(r.name)}</h2>
       <section class="card"><h3>Ingrédients</h3><ul class="plain">${r.ing.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>
       <section class="card"><h3>Étapes</h3><ol class="ideas">${r.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>
-      <button class="btn primary" data-action="cooked">J'ai cuisiné ce plat (+20 XP)</button></div>`;
+      <button class="btn primary" data-action="dishphoto">${ico("eye")} Prendre mon plat en photo (+30 XP)</button>
+      <button class="btn ghost" data-action="cooked">Valider sans photo (+20 XP)</button></div>`;
   }
   const tags = ["Tout", ...new Set(RECIPES.flatMap((r) => r.tags))];
   const tag = ui.rtag || "Tout";
@@ -1494,7 +1536,8 @@ function viewNutrition() {
       <ol class="ideas">${NUTRI_TIPS[goal].map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>
     <h3 class="j-past-title">Recettes faciles</h3>
     <div class="sugg">${tags.map((t) => `<button class="chip-s ${t === tag ? "on" : ""}" data-action="rtag" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div>
-    <div class="media">${list.map(([r, k]) => `<button class="medium recipe" data-action="recipe" data-v="${k}" style="--sc:var(--gold)"><b>${esc(r.name)}</b><small>${r.time} min · ${esc(r.tags.join(" · "))}</small></button>`).join("")}</div>
+    <div class="media">${list.map(([r, k]) => `<button class="medium recipe with-cover" data-action="recipe" data-v="${k}" style="--sc:var(--gold)">${visual(`recipe-${r.art}`, r.emoji, "thumb")}<div><b>${esc(r.name)}</b><small>${r.time} min · ${esc(r.tags.join(" · "))}</small></div></button>`).join("")}</div>
+    ${(state.dishes || []).length ? `<h3 class="j-past-title">Tes plats</h3><div class="dishes">${state.dishes.map((d) => `<figure><img src="${d.photo}" alt=""><figcaption>${esc(d.name)}</figcaption></figure>`).join("")}</div>` : ""}
     ${coachBtn("nutrition", "Demander un menu au coach")}
     <p class="sub small">Conseils généraux, pas un avis médical. En cas de problème de santé, parles-en à un médecin.</p></div>`;
 }
@@ -1584,6 +1627,7 @@ function coachProfile() {
     `rang ${rankFor(levelInfo(totalXp()).lvl).letter}`].filter(Boolean).join(", ");
 }
 function viewCoach() {
+  if (ui.coachMode === "ecoute") ui.coachMode = "projet";
   const mode = ui.coachMode || "projet";
   const msgs = ((ui.chat = ui.chat || {})[mode] = ui.chat[mode] || []);
   if (!cloud.enabled || !cloud.user) return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] COACH IA</div>
@@ -2454,6 +2498,14 @@ $app.addEventListener("submit", async (e) => {
     state.projects[0].steps.push({ t: f0.t.value.trim(), done: false });
     save(); render(); return;
   }
+  if (f0.id === "sport-form") {
+    const name = f0.s.value.trim().slice(0, 30);
+    if (!name) return;
+    state.answers.customSports = [...new Set([...(state.answers.customSports || []), name])];
+    ui.sport = "c:" + name; ui.session = null;
+    save(); render();
+    return;
+  }
   if (f0.id === "coach-form") {
     const mode = ui.coachMode || "projet";
     const text = f0.m.value.trim();
@@ -2462,6 +2514,7 @@ $app.addEventListener("submit", async (e) => {
     ui.coachBusy = true; ui.coachError = ""; render();
     try {
       const r = await cloud.api.coach({ mode, profile: coachProfile(), messages: ui.chat[mode] });
+      if (mode === "ecoute" && r.mode !== "ecoute") throw new Error("L'espace d'écoute n'est pas encore activé sur le serveur.");
       ui.chat[mode].push({ role: "assistant", content: r.reply });
     } catch (err) { ui.coachError = err.message; ui.chat[mode].pop(); }
     ui.coachBusy = false; render();

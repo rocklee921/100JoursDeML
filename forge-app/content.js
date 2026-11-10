@@ -1,0 +1,230 @@
+// SOUL LEVELING — contenus complémentaires. Chargé juste après data.js.
+"use strict";
+
+// ---------- Évaluation : des questions concrètes pour mesurer chaque attribut ----------
+// La valeur d'une option est sa note sur 100 pour l'attribut mesuré.
+const ATTR_STEPS = [
+  { id: "sessions", type: "single", q: "Combien de séances de sport fais-tu par semaine ?", options: [
+    { v: 0, label: "Aucune" }, { v: 2, label: "1 ou 2" }, { v: 4, label: "3 ou 4" }, { v: 6, label: "5 ou plus" }] },
+  { id: "pushups", type: "single", q: "Combien de pompes d'affilée, sans tricher ?", sub: "Bien descendu, corps gainé. Si tu ne sais pas, essaie maintenant.", options: [
+    { v: 15, label: "Moins de 5" }, { v: 35, label: "5 à 15" }, { v: 55, label: "16 à 30" }, { v: 75, label: "31 à 50" }, { v: 90, label: "Plus de 50" }] },
+  { id: "pullups", type: "single", q: "Et combien de tractions strictes ?", options: [
+    { v: 10, label: "Aucune" }, { v: 35, label: "1 à 4" }, { v: 55, label: "5 à 10" }, { v: 75, label: "11 à 20" }, { v: 90, label: "Plus de 20" }] },
+  { id: "bench", type: "single", q: "Ton maximum au développé couché ?", sub: "Rapporté à ton poids de corps, pour une répétition.", showIf: (a) => (a.sports || []).includes("muscu"), options: [
+    { v: 25, label: "Moins de 0,75 × mon poids" }, { v: 50, label: "0,75 à 1 × mon poids" }, { v: 72, label: "1 à 1,5 × mon poids" }, { v: 90, label: "Plus de 1,5 × mon poids" }, { v: "na", label: "Je ne sais pas" }] },
+  { id: "study", type: "single", q: "Quel est ton niveau d'études ?", sub: "Le dernier diplôme obtenu ou la formation en cours.", showIf: (a) => !["u16", "16"].includes(a.age), options: [
+    { v: 30, label: "Sans diplôme" }, { v: 40, label: "Brevet, CAP ou BEP" }, { v: 52, label: "Baccalauréat" }, { v: 66, label: "Bac +2 ou +3" }, { v: 80, label: "Bac +5" }, { v: 90, label: "Doctorat" }] },
+  { id: "reading", type: "single", q: "Combien de livres lis-tu par an ?", options: [
+    { v: 15, label: "Aucun" }, { v: 40, label: "1 à 3" }, { v: 65, label: "4 à 12" }, { v: 88, label: "Plus de 12" }] },
+  { id: "iq", type: "single", q: "As-tu déjà passé un vrai test de QI ?", sub: "Un test fait par un psychologue. Sinon, le petit test qui suit donnera une première idée.", options: [
+    { v: "na", label: "Jamais, ou je ne sais plus" }, { v: 40, label: "Moins de 90" }, { v: 58, label: "90 à 109" }, { v: 78, label: "110 à 129" }, { v: 90, label: "130 ou plus" }] },
+  { id: "logic1", type: "single", q: "Logique 1/3 · Quel nombre continue la suite ?", sub: "2, 6, 12, 20, 30, …", options: [
+    { v: "x1", label: "36" }, { v: "ok", label: "42" }, { v: "x2", label: "40" }, { v: "x3", label: "48" }] },
+  { id: "logic2", type: "single", q: "Logique 2/3 · Une batte et une balle coûtent 1,10 € au total.", sub: "La batte coûte 1 € de plus que la balle. Combien coûte la balle ?", options: [
+    { v: "x1", label: "10 centimes" }, { v: "ok", label: "5 centimes" }, { v: "x2", label: "1 centime" }, { v: "x3", label: "15 centimes" }] },
+  { id: "logic3", type: "single", q: "Logique 3/3 · Tous les A sont des B. Certains B sont des C.", sub: "Que peut-on en conclure ?", options: [
+    { v: "x1", label: "Certains A sont des C" }, { v: "x2", label: "Tous les A sont des C" }, { v: "x3", label: "Aucun A n'est un C" }, { v: "ok", label: "Rien de certain sur A et C" }] },
+  { id: "practice", type: "single", q: "À quelle fréquence prends-tu un temps de foi ou de recueillement ?", sub: "Prière, méditation, lecture spirituelle, moment pour réfléchir à ce qui compte.", options: [
+    { v: 15, label: "Jamais" }, { v: 40, label: "De temps en temps" }, { v: 62, label: "Chaque semaine" }, { v: 88, label: "Chaque jour" }] },
+  { id: "meaning", type: "single", q: "As-tu le sentiment que ta vie a un sens ?", options: [
+    { v: 18, label: "Pas vraiment" }, { v: 42, label: "Par moments" }, { v: 65, label: "Plutôt oui" }, { v: 88, label: "Oui, clairement" }] },
+  { id: "friends", type: "single", q: "Combien de personnes peux-tu appeler en cas de coup dur ?", options: [
+    { v: 15, label: "Personne" }, { v: 38, label: "Une" }, { v: 62, label: "2 ou 3" }, { v: 85, label: "4 ou plus" }] },
+  { id: "fear", type: "single", q: "Quand as-tu fait pour la dernière fois une chose qui te faisait peur ?", options: [
+    { v: 85, label: "Cette semaine" }, { v: 62, label: "Ce mois-ci" }, { v: 40, label: "Cette année" }, { v: 18, label: "Je ne m'en souviens pas" }] },
+  { id: "kept", type: "single", q: "As-tu déjà tenu une résolution plus de 30 jours d'affilée ?", options: [
+    { v: 85, label: "Oui, plusieurs fois" }, { v: 58, label: "Oui, une fois" }, { v: 35, label: "Presque" }, { v: 15, label: "Jamais" }] },
+];
+QUIZ.splice(QUIZ.findIndex((s) => s.id === "sportOther") + 1, 0, ...ATTR_STEPS);
+
+// ---------- Tous les sports : ceux qui n'ont pas de programme dédié utilisent une famille ----------
+const SPORT_FAMILIES = {
+  team: [["Technique", ["Échauffement 10 min", "Gestes techniques de ton sport 20 min", "Travail du geste faible 10 min"]],
+    ["Physique", ["Sprints 10×20 m", "Changements de direction 6×", "Squats sautés 4×10", "Gainage 3×45 s"]],
+    ["Jeu", ["Échauffement 10 min", "Match ou opposition 30 min", "Note 1 chose réussie, 1 à améliorer"]]],
+  fight: [["Technique", ["Corde à sauter 3×3 min", "Répétition des techniques de base 20 min", "Travail avec partenaire 15 min"]],
+    ["Cardio", ["Burpees 5×10", "Enchaînements en continu 5×1 min", "Gainage 3×1 min"]],
+    ["Force", ["Pompes 4×15", "Squats sautés 4×12", "Tractions 4×max"]]],
+  endurance: [["Facile", ["Échauffement 10 min", "Effort léger 30 à 45 min (tu peux parler)", "Étirements 5 min"]],
+    ["Intensité", ["Échauffement 10 min", "8 × 1 min fort / 1 min facile", "Retour au calme 10 min"]],
+    ["Longue", ["Effort régulier 1 h à 1 h 30", "Boire toutes les 15 min", "Étirements 10 min"]]],
+  glide: [["Équilibre", ["Échauffement articulaire 5 min", "Gainage 3×45 s", "Équilibre sur une jambe 3×30 s", "Squats 4×15"]],
+    ["Technique", ["Échauffement 10 min", "Travail d'un geste précis 30 min", "Te filmer et corriger"]],
+    ["Session", ["Échauffement 10 min", "Session libre 45 min", "Étirements 10 min"]]],
+  precision: [["Geste", ["Échauffement 5 min", "Répétition lente du geste 20 min", "Noter ta réussite"]],
+    ["Concentration", ["Respiration 3 min", "Série courte sous pression 15 min", "Revoir tes erreurs"]],
+    ["Physique", ["Gainage 3×45 s", "Rotations de buste 3×15", "Fentes 3×12 par jambe"]]],
+  power: [["Force", ["Échauffement 5 min", "Squat 5×5", "Soulevé de terre roumain 4×8", "Gainage 3×45 s"]],
+    ["Explosivité", ["Sauts 5×8", "Burpees 5×10", "Sprints 8×20 m"]],
+    ["Métabolique", ["Circuit 5 tours : 10 pompes, 15 squats, 200 m", "Retour au calme 5 min"]]],
+};
+const MORE_SPORTS = {
+  rugby: ["Rugby", "team"], hand: ["Handball", "team"], volley: ["Volley-ball", "team"], hockey: ["Hockey", "team"], baseball: ["Baseball", "team"], americain: ["Football américain", "team"],
+  boxe: ["Boxe anglaise", "fight"], thai: ["Boxe thaï", "fight"], mma: ["MMA", "fight"], judo: ["Judo", "fight"], jjb: ["Jiu-jitsu brésilien", "fight"], karate: ["Karaté", "fight"], taekwondo: ["Taekwondo", "fight"], lutte: ["Lutte", "fight"], escrime: ["Escrime", "fight"],
+  triathlon: ["Triathlon", "endurance"], athle: ["Athlétisme", "endurance"], trail: ["Trail", "endurance"], aviron: ["Aviron", "endurance"], canoe: ["Canoë-kayak", "endurance"], rameur: ["Rameur et cardio", "endurance"],
+  ski: ["Ski", "glide"], snow: ["Snowboard", "glide"], surf: ["Surf", "glide"], skate: ["Skateboard", "glide"], roller: ["Roller", "glide"], patin: ["Patinage", "glide"], voile: ["Voile", "glide"], equit: ["Équitation", "glide"],
+  golf: ["Golf", "precision"], tir: ["Tir à l'arc", "precision"], petanque: ["Pétanque", "precision"], billard: ["Billard", "precision"], flechettes: ["Fléchettes", "precision"], ping: ["Tennis de table", "precision"],
+  crossfit: ["CrossFit", "power"], halte: ["Haltérophilie", "power"], power: ["Force athlétique", "power"], gym: ["Gymnastique", "power"], hyrox: ["Hyrox", "power"],
+};
+Object.entries(MORE_SPORTS).forEach(([id, [name, fam]]) => {
+  SPORT_NAMES[id] = name;
+  SPORT_PLANS[id] = SPORT_FAMILIES[fam];
+  SPORT_QUESTS[id] = { id: "sp-" + id, stat: "FOR", xp: 35, days: [1, 3, 5], t: (n) => `${n} min de ${name}`, sub: "Entraînement, match ou technique", amt: [20, 30, 45, 60] };
+});
+(function extendSportQuestion() {
+  const s = QUIZ.find((x) => x.id === "sports");
+  s.sub = "Jusqu'à 5. Ton sport n'y est pas ? Choisis « Un autre sport » tout en bas pour l'écrire.";
+  s.max = 5;
+  const last = s.options.pop();
+  s.options.push(...Object.entries(MORE_SPORTS).map(([v, [label]]) => ({ v, label })), last);
+  QUIZ.find((x) => x.id === "sportOther").suggestions = ["Parkour", "Paddle", "Ultimate", "Cheerleading", "Pole dance", "Plongée"];
+})();
+
+const SPORT_EMOJI = { muscu: "🏋️", calisth: "🤸", run: "🏃", walk: "🥾", foot: "⚽", basket: "🏀", combat: "🥊", swim: "🏊", bike: "🚴", racket: "🎾", climb: "🧗", yoga: "🧘", dance: "💃", home: "🏠", other: "🔥",
+  rugby: "🏉", hand: "🤾", volley: "🏐", hockey: "🏒", baseball: "⚾", americain: "🏈", boxe: "🥊", thai: "🥊", mma: "🥋", judo: "🥋", jjb: "🥋", karate: "🥋", taekwondo: "🥋", lutte: "🤼", escrime: "🤺", triathlon: "🏊", athle: "🏃", trail: "⛰️", aviron: "🚣", canoe: "🛶", rameur: "🚣", ski: "⛷️", snow: "🏂", surf: "🏄", skate: "🛹", roller: "🛼", patin: "⛸️", voile: "⛵", equit: "🏇", golf: "⛳", tir: "🏹", petanque: "🎯", billard: "🎱", flechettes: "🎯", ping: "🏓", crossfit: "🏋️", halte: "🏋️", power: "🏋️", gym: "🤸", hyrox: "🔥" };
+
+// Technique : la clé est le nom de l'exercice sans ses séries.
+const EX_HOW = {
+  "échauffement": "Mobilise chevilles, hanches et épaules, puis monte doucement le cardio jusqu'à être légèrement essoufflé.",
+  "développé couché": "Omoplates serrées, pieds au sol. Descends la barre au milieu de la poitrine en 2 s, pousse sans décoller les fesses.",
+  "rowing haltère": "Dos plat, un genou sur le banc. Tire le coude vers la hanche, garde 1 s en haut.",
+  "rowing": "Dos plat, buste penché. Tire vers le nombril en serrant les omoplates.",
+  "développé militaire": "Fessiers et abdos contractés. Pousse au-dessus de la tête sans cambrer.",
+  "tractions assistées": "Élastique ou machine. Pars bras tendus, menton au-dessus de la barre, descends en 3 s.",
+  "tractions": "Pars bras tendus, épaules basses. Monte menton au-dessus de la barre, sans balancer.",
+  "gainage": "Coudes sous les épaules, corps droit, fessiers serrés. Respire, ne laisse pas tomber le bassin.",
+  "gainage latéral": "Coude sous l'épaule, hanches hautes, corps aligné. Change de côté à chaque série.",
+  "squat": "Pieds largeur d'épaules. Descends hanches sous les genoux, dos droit, pousse dans les talons.",
+  "squats": "Pieds largeur d'épaules. Descends cuisses parallèles au sol, talons au sol, poitrine haute.",
+  "goblet squat": "Haltère contre la poitrine. Descends entre tes genoux, coudes à l'intérieur des cuisses.",
+  "soulevé de terre roumain": "Jambes presque tendues. Recule les fesses, barre près des cuisses, dos plat. Remonte en serrant les fessiers.",
+  "fentes": "Grand pas, genou arrière proche du sol, genou avant au-dessus de la cheville. Pousse dans le talon avant.",
+  "fentes sautées": "Depuis une fente, saute et inverse les jambes. Réceptionne en souplesse.",
+  "fentes latérales": "Grand pas sur le côté, fesses en arrière, jambe opposée tendue.",
+  "mollets": "Sur le bord d'une marche. Monte haut, garde 1 s, descends sous le niveau de la marche.",
+  "pompes": "Mains sous les épaules, corps gainé. Poitrine près du sol, coudes à 45°, pousse jusqu'aux bras tendus.",
+  "pompes diamant": "Mains jointes en losange sous la poitrine. Coudes le long du corps.",
+  "pike push-ups": "Fesses hautes en V. Descends la tête vers le sol entre tes mains, pousse avec les épaules.",
+  "hip thrust": "Haut du dos sur un banc, charge sur le bassin. Monte jusqu'à l'alignement et serre 1 s.",
+  "farmer walk": "Une charge lourde dans chaque main. Marche droit, épaules basses, abdos serrés.",
+  "suspension": "Accroche-toi à la barre, épaules actives (ne t'affaisse pas). Respire calmement.",
+  "australian rows": "Sous une barre basse, corps droit. Tire la poitrine vers la barre.",
+  "chin-ups négatives": "Monte en sautant, paumes vers toi, puis descends le plus lentement possible (5 s).",
+  "dips": "Buste légèrement penché. Descends jusqu'à 90° au coude, sans hausser les épaules.",
+  "hollow hold": "Sur le dos, bas du dos collé au sol. Jambes et épaules décollées, bras tendus.",
+  "l-sit": "Mains au sol ou sur des barres. Pousse fort, jambes tendues à l'horizontale.",
+  "burpees": "Mains au sol, saut en planche, pompe, retour pieds, saut bras en l'air.",
+  "jumping jacks": "Saute jambes écartées en levant les bras, reviens. Rythme régulier.",
+  "montées de genoux": "Sur place, genoux à hauteur de hanches. Bras actifs, reste sur l'avant du pied.",
+  "corde à sauter": "Sauts bas, coudes près du corps, les poignets font tourner la corde.",
+  "shadow": "Boxe dans le vide. Garde haute, bouge entre chaque enchaînement, respire à chaque frappe.",
+  "squats sautés": "Descends en squat, saute à fond, réceptionne en douceur sur l'avant du pied.",
+  "sauts": "Plie les genoux, saute avec les bras, réceptionne jambes fléchies.",
+  "sprints": "Échauffe-toi bien. Accélère à fond sur la distance, marche au retour.",
+  "salutation au soleil": "Enchaîne bras en l'air, flexion avant, planche, cobra, chien tête en bas, sur ta respiration.",
+  "chien tête en bas": "Mains et pieds au sol, fesses vers le ciel, dos long. Talons vers le sol sans forcer.",
+  "posture de l'enfant": "À genoux, fesses sur les talons, front au sol, bras devant. Respire lentement.",
+  "pince assise": "Assis jambes tendues, penche-toi depuis les hanches, dos long, sans tirer.",
+  "pigeon": "Tibia avant au sol, jambe arrière allongée, buste qui s'abaisse doucement.",
+  "torsions": "Assis ou au sol, tourne le buste sur l'expiration, épaules basses.",
+  "planche": "Bras tendus sous les épaules, corps droit, regard au sol.",
+  "guerrier ii": "Jambes écartées, genou avant à 90°, bras à l'horizontale, regard sur la main avant.",
+  "chaise": "Dos au mur ou bras en l'air, cuisses presque parallèles au sol, poids dans les talons.",
+};
+const exHow = (e) => EX_HOW[e.replace(/\s+(\d|×).*$/, "").toLowerCase()] || "";
+
+// ---------- Recettes : étapes détaillées et visuel ----------
+const RECIPE_DETAILS = {
+  "Omelette protéinée": ["🍳", "omelette", ["Casse les 3 œufs dans un bol, sale, poivre et bats 30 secondes à la fourchette.", "Émiette la feta et rince les épinards.", "Chauffe une poêle antiadhésive à feu moyen avec 1 c. à café d'huile.", "Fais tomber les épinards 1 minute en remuant, jusqu'à ce qu'ils réduisent.", "Verse les œufs. Pendant 1 minute, ramène les bords vers le centre avec une spatule.", "Ajoute la feta, passe à feu doux et laisse 1 à 2 minutes : le dessus doit rester crémeux.", "Plie l'omelette en deux et sers tout de suite."]],
+  "Bowl poulet riz légumes": ["🍚", "bowl", ["Rince le riz, puis cuis-le 10 à 12 minutes dans 2 fois son volume d'eau salée.", "Coupe le poulet en dés de 2 cm et la courgette en demi-rondelles.", "Chauffe 1 c. à soupe d'huile à feu vif et saisis le poulet 5 à 6 minutes jusqu'à ce qu'il soit doré.", "Ajoute la courgette, cuis 4 minutes en remuant.", "Verse 1 c. à soupe de sauce soja, mélange 30 secondes.", "Dresse le riz, ajoute le poulet et les légumes, puis un trait de citron."]],
+  "Overnight oats": ["🥣", "oats", ["Dans un bocal, mets les flocons d'avoine et le skyr.", "Ajoute du lait jusqu'à couvrir, environ 100 ml.", "Mélange bien et ferme le bocal.", "Laisse au frigo au moins 6 heures, ou toute la nuit.", "Le matin, remue. Si c'est trop épais, ajoute un peu de lait.", "Termine avec les fruits rouges."]],
+  "Dahl de lentilles corail": ["🍛", "dahl", ["Émince l'oignon et rince les lentilles jusqu'à ce que l'eau soit claire.", "Fais revenir l'oignon 4 minutes à feu moyen avec 1 c. à soupe d'huile.", "Ajoute 1 c. à café de curry et ½ de cumin, remue 30 secondes.", "Verse les lentilles, le lait de coco et 300 ml d'eau. Sale.", "Laisse mijoter 15 minutes à feu doux en remuant souvent.", "Goûte, ajuste le sel. Les lentilles doivent être fondantes."]],
+  "Salade de thon complète": ["🥗", "thon", ["Égoutte le thon et rince les pois chiches.", "Coupe les tomates en quartiers et le concombre en dés.", "Dans un saladier, mélange 2 c. à soupe d'huile d'olive, le jus d'½ citron, sel et poivre.", "Ajoute les pois chiches et les légumes, mélange.", "Émiette le thon par-dessus et mélange délicatement."]],
+  "Saumon au four et patate douce": ["🐟", "saumon", ["Préchauffe le four à 200 °C.", "Coupe la patate douce en cubes de 2 cm, mélange avec 1 c. à soupe d'huile, du paprika et du sel.", "Enfourne 15 minutes sur une plaque.", "Coupe le brocoli en petits bouquets.", "Ajoute le saumon et le brocoli sur la plaque, avec un filet d'huile et du sel.", "Enfourne encore 12 minutes : le saumon doit se détacher en lamelles."]],
+  "Wrap dinde avocat": ["🌯", "wrap", ["Écrase le demi-avocat à la fourchette avec un peu de sel.", "Étale-le sur la galette en laissant 2 cm sur les bords.", "Coupe la tomate en fines tranches.", "Dispose la salade, la dinde puis la tomate au centre.", "Replie les côtés puis roule bien serré. Coupe en deux."]],
+  "Shakshuka": ["🍅", "shakshuka", ["Coupe le poivron en lanières.", "Fais-le revenir 5 minutes à feu moyen avec 1 c. à soupe d'huile.", "Ajoute 1 c. à café de cumin et 1 de paprika, remue 30 secondes.", "Verse les tomates, sale et laisse réduire 8 minutes.", "Creuse 4 puits avec une cuillère et casse un œuf dans chacun.", "Couvre et cuis 5 minutes à feu doux : le blanc pris, le jaune encore coulant."]],
+  "Smoothie récup'": ["🥤", "smoothie", ["Coupe la banane en morceaux.", "Mets dans le blender le lait, la banane, le beurre de cacahuète et 2 c. à soupe de flocons.", "Mixe 45 secondes jusqu'à ce que ce soit lisse.", "Bois dans l'heure qui suit l'entraînement."]],
+  "Poêlée de légumes et œufs": ["🥘", "poelee", ["Coupe les légumes en morceaux de même taille et hache 1 gousse d'ail.", "Chauffe 1 c. à soupe d'huile à feu moyen-vif.", "Poêle les légumes 8 minutes en remuant de temps en temps.", "Ajoute l'ail et les herbes, remue 30 secondes.", "Casse les œufs dans la poêle et brouille-les 1 à 2 minutes.", "Sale, poivre et sers."]],
+};
+RECIPES.forEach((r) => { const d = RECIPE_DETAILS[r.name]; if (d) { [r.emoji, r.art, r.steps] = d; } });
+
+// ---------- Jeux de l'esprit ----------
+const GAME_QUIZ = {
+  culture: [
+    ["Quelle est la capitale de l'Australie ?", ["Sydney", "Canberra", "Melbourne", "Perth"], 1],
+    ["Qui a écrit Les Misérables ?", ["Zola", "Balzac", "Victor Hugo", "Flaubert"], 2],
+    ["Quelle planète est la plus proche du Soleil ?", ["Vénus", "Mars", "Mercure", "Terre"], 2],
+    ["En quelle année le mur de Berlin est-il tombé ?", ["1985", "1989", "1991", "1993"], 1],
+    ["Qui a peint La Joconde ?", ["Michel-Ange", "Raphaël", "Botticelli", "Léonard de Vinci"], 3],
+    ["Quel est le plus long fleuve de France ?", ["La Seine", "La Loire", "Le Rhône", "La Garonne"], 1],
+    ["Quel est le symbole chimique de l'or ?", ["Ag", "Or", "Au", "Fe"], 2],
+    ["Combien d'os compte le corps d'un adulte ?", ["186", "206", "226", "306"], 1],
+    ["Quelle scientifique a reçu deux prix Nobel dans deux sciences différentes ?", ["Marie Curie", "Rosalind Franklin", "Ada Lovelace", "Lise Meitner"], 0],
+    ["En quelle année commence la Révolution française ?", ["1789", "1776", "1804", "1815"], 0],
+    ["Quel est le plus grand océan ?", ["Atlantique", "Indien", "Arctique", "Pacifique"], 3],
+    ["Qui a écrit L'Étranger ?", ["Sartre", "Camus", "Malraux", "Céline"], 1],
+    ["Quelle est la vitesse de la lumière, environ ?", ["3 000 km/s", "30 000 km/s", "300 000 km/s", "3 millions de km/s"], 2],
+    ["Qui a développé l'imprimerie à caractères mobiles en Europe ?", ["Gutenberg", "Galilée", "Newton", "Pascal"], 0],
+    ["Quelle est la capitale du Canada ?", ["Toronto", "Montréal", "Ottawa", "Vancouver"], 2],
+    ["Gandhi a mené la lutte pour l'indépendance de quel pays ?", ["Pakistan", "Inde", "Sri Lanka", "Bangladesh"], 1],
+    ["Qui a composé la Neuvième Symphonie et son Ode à la joie ?", ["Mozart", "Bach", "Beethoven", "Chopin"], 2],
+    ["Quel organe produit l'insuline ?", ["Le foie", "Le pancréas", "La rate", "Les reins"], 1],
+    ["Qui a marché le premier sur la Lune ?", ["Buzz Aldrin", "Youri Gagarine", "Neil Armstrong", "Michael Collins"], 2],
+    ["Qui a écrit « Je pense, donc je suis » ?", ["Platon", "Kant", "Nietzsche", "Descartes"], 3],
+    ["Sur quel continent se trouve le Sahara ?", ["Asie", "Afrique", "Australie", "Amérique"], 1],
+    ["Quel gaz est le plus abondant dans l'air ?", ["Oxygène", "Azote", "Dioxyde de carbone", "Argon"], 1],
+    ["Soliman le Magnifique dirigeait quel empire ?", ["Perse", "Moghol", "Ottoman", "Byzantin"], 2],
+    ["Quelle est la monnaie du Japon ?", ["Le won", "Le yuan", "Le yen", "Le baht"], 2],
+    ["À qui attribue-t-on L'Art de la guerre ?", ["Confucius", "Sun Tzu", "Lao Tseu", "Miyamoto Musashi"], 1],
+  ],
+  mots: [
+    ["Que veut dire « éphémère » ?", ["Qui dure peu", "Très lumineux", "Sans odeur", "Très ancien"], 0],
+    ["Une personne « sagace » est…", ["Très calme", "Perspicace", "Avare", "Timide"], 1],
+    ["« Laconique » signifie…", ["Triste", "Exprimé en peu de mots", "Très long", "Venu de Grèce"], 1],
+    ["« Prolixe » signifie…", ["Qui parle trop longuement", "Très généreux", "Très fort", "Fidèle"], 0],
+    ["Un caractère « opiniâtre » est…", ["Changeant", "Tenace", "Peureux", "Joyeux"], 1],
+    ["Un ton « péremptoire »…", ["Hésite", "N'admet pas de réplique", "Est très doux", "Fait rire"], 1],
+    ["Un argument « fallacieux » est…", ["Solide", "Trompeur", "Très court", "Ancien"], 1],
+    ["Une personne « pugnace » est…", ["Combative", "Paresseuse", "Rêveuse", "Malade"], 0],
+    ["Un texte « sibyllin » est…", ["Limpide", "Obscur, difficile à comprendre", "Très drôle", "Traduit"], 1],
+    ["L'« alacrité », c'est…", ["Une vive gaieté", "Une forte acidité", "La lenteur", "La rancune"], 0],
+    ["L'« ubiquité », c'est…", ["Le don d'être partout à la fois", "La richesse", "La politesse", "L'oubli"], 0],
+    ["Être « circonspect », c'est être…", ["Prudent", "Rond", "Bavard", "Pressé"], 0],
+  ],
+  psycho: [
+    ["Tu ne lis que les articles qui confirment ton avis.", 0],
+    ["Après 3 cours de boxe, tu te crois prêt à battre un pro.", 1],
+    ["Tu finis un film nul parce que tu as déjà payé la place.", 2],
+    ["Le premier prix annoncé influence tout ton marchandage.", 3],
+    ["Une personne belle te semble aussi plus intelligente.", 4],
+    ["Après un reportage sur les crashs, tu as peur de l'avion.", 5],
+    ["Sur 20 compliments, tu ne retiens que l'unique critique.", 6],
+    ["Dans la foule, personne n'aide le blessé : chacun attend les autres.", 7],
+    ["Il est en retard ? « Il est désinvolte. » Toi ? « C'était les bouchons. »", 8],
+    ["Tu achètes une crypto parce que tout le monde en achète.", 9],
+    ["Une fois le résultat connu, tu dis : « Je le savais depuis le début. »", 10],
+    ["Tu prévois 2 jours pour un travail qui en prend toujours 5.", 11],
+  ],
+};
+const BIASES = ["Biais de confirmation", "Effet Dunning-Kruger", "Coûts irrécupérables", "Biais d'ancrage", "Effet de halo", "Biais de disponibilité", "Biais de négativité", "Effet spectateur", "Erreur d'attribution", "Effet de mode", "Biais rétrospectif", "Erreur de planification"];
+const SPEECH_TOPICS = ["Défends l'idée que le lundi est le meilleur jour de la semaine.", "Convaincs-moi que les pigeons sont des animaux nobles.", "Vends-moi un stylo sans encre.", "Faut-il dire toute la vérité à ses amis ?", "L'argent fait-il le bonheur ?", "Convaincs un enfant de manger des brocolis.", "Raconte ta journée comme un film d'action.", "Pourquoi l'échec est-il un meilleur professeur que la réussite ?", "Défends le droit de ne rien faire.", "Faut-il interdire les téléphones à table ?", "Présente ton plus grand défaut comme une qualité.", "Rends hommage à ton objet le plus banal.", "La discipline vaut-elle mieux que le talent ?", "Explique Internet à quelqu'un du Moyen Âge.", "Convaincs-moi de me lever à 5 heures du matin."];
+const SPEECH_TIPS = ["Commence par une phrase forte, jamais par « euh » ou « alors ».", "Annonce 2 ou 3 idées, pas plus.", "Remplace les « euh » par un silence : il donne du poids.", "Donne un exemple concret par idée.", "Termine par une phrase courte, préparée à l'avance."];
+
+// Couvertures et affiches (catalogue Apple et Wikipédia), affichées depuis leur source.
+const COVERS = {"Rocky":"https://upload.wikimedia.org/wikipedia/en/1/18/Rocky_poster.jpg","À la recherche du bonheur":"https://upload.wikimedia.org/wikipedia/en/8/81/Poster-pursuithappyness.jpg","Whiplash":"https://upload.wikimedia.org/wikipedia/en/0/01/Whiplash_poster.jpg","Le Cercle des poètes disparus":"https://upload.wikimedia.org/wikipedia/en/8/86/Dead_poets_society.png","Into the Wild":"https://upload.wikimedia.org/wikipedia/en/d/dc/Into_the_Wild_%282007_film_poster%29.png","Soul":"https://upload.wikimedia.org/wikipedia/en/3/39/Soul_%282020_film%29_poster.jpg","Free Solo":"https://upload.wikimedia.org/wikipedia/en/9/9c/Free_Solo.png","Karaté Kid":"https://upload.wikimedia.org/wikipedia/en/a/a9/Karate_kid.jpg","Le Jeu de la dame":"https://upload.wikimedia.org/wikipedia/en/1/12/The_Queen%27s_Gambit_%28miniseries%29.png","Ted Lasso":"https://upload.wikimedia.org/wikipedia/en/7/73/Tedlassotitlecard.jpg","Hajime no Ippo":"https://upload.wikimedia.org/wikipedia/en/c/c2/Hajime_no_Ippo_1.png","atomic":"https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/0f/a8/21/0fa82145-ed72-d49a-08cf-072ed1aa21c2/9781473537804.jpg/400x600bb.jpg","deepwork":"https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/8f/7e/a4/8f7ea4f0-217d-b4fc-23d5-60d6a5519109/9791028508845.jpg/400x600bb.jpg","frankl":"https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/1a/ce/6d/1ace6dc4-4db3-7f2e-37cb-a6f3c83879af/9782761957724.jpg/400x600bb.jpg","mindset":"https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/6b/75/c8/6b75c8bb-7045-9900-19fe-06b130a56e81/9781472139962.jpg/400x600bb.jpg","goggins":"https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/67/32/aa/6732aaaa-32c8-f113-9e94-7a987d8191ce/9781544512266.jpg/400x600bb.jpg","power":"https://is1-ssl.mzstatic.com/image/thumb/Publication123/v4/08/f5/7e/08f57e66-99ca-4688-96b0-bf23d4208ac9/9782080296115.jpg/400x600bb.jpg","why":"https://is1-ssl.mzstatic.com/image/thumb/Publication118/v4/75/d2/9d/75d29d28-5dd9-edc1-3261-ee14270750d3/9782348041273.jpg/400x600bb.jpg","carnegie":"https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/11/6b/36/116b3680-83d5-88f8-0717-c60fd226424b/9782253938637-001-x.jpeg/400x600bb.jpg","Haikyū!!":"https://is1-ssl.mzstatic.com/image/thumb/Video112/v4/44/3c/f0/443cf0d5-f86b-e1fd-da39-8e95b44a5e28/pr_source.jpg/500x500bb.jpg","Vinland Saga":"https://is1-ssl.mzstatic.com/image/thumb/Video123/v4/6d/52/ba/6d52ba3a-63e7-8a58-5402-24deb6d9958c/pr_source.jpg/500x500bb.jpg","Blue Lock":"https://is1-ssl.mzstatic.com/image/thumb/Video221/v4/7e/75/65/7e756549-11c4-bb86-a42e-07cec48ef0ba/873b1727-bda4-42f0-b0c9-5f6acafde9bc_BLUELOCKS1P2_Uncut_EST_1x1.jpeg/500x500bb.jpg"};
+
+// ---------- Sommeil ----------
+const SLEEP_SCRIPT = ["Installe-toi confortablement. Tu n'as plus rien à faire pour aujourd'hui.", "Ferme les yeux, et laisse ta respiration ralentir d'elle-même.", "À chaque expiration, ton corps devient un peu plus lourd.", "Relâche ton front. Tes sourcils. L'espace entre tes yeux.", "Laisse ta mâchoire se desserrer, ta langue se détendre.", "Tes épaules descendent doucement. Elles n'ont plus rien à porter.", "Une sensation de chaleur coule dans tes bras, jusqu'au bout des doigts.", "Ta poitrine s'ouvre et se referme, lentement, comme une vague.", "Ton ventre se relâche. Ton dos s'enfonce dans le matelas.", "Tes jambes deviennent lourdes, très lourdes, de plus en plus lourdes.", "Imagine un escalier de dix marches, faiblement éclairé.", "À chaque marche descendue, tu t'enfonces un peu plus dans le calme.", "Dix. Neuf. Huit. Chaque marche t'éloigne de la journée.", "Sept. Six. Cinq. Les pensées passent, comme des nuages. Tu les laisses partir.", "Quatre. Trois. Ton corps dort déjà un peu.", "Deux. Un. Tu arrives dans un endroit calme, où rien ne te demande rien.", "Tu es en sécurité. Il fait doux. Tu peux tout lâcher.", "Laisse le sommeil venir. Il sait comment faire."];
+const SLEEP_WORDS = ["une plage", "une bougie", "un chat", "une montagne", "un violon", "un arbre", "une tasse", "un nuage", "une lanterne", "un bateau", "une fleur", "un livre", "un renard", "une fontaine", "un pont", "un jardin", "une plume", "un tapis", "une pomme", "un moulin", "une étoile", "une forêt", "un coquillage", "un phare", "une couverture", "un lac", "une cabane", "un papillon", "une horloge", "un panier", "une rivière", "un hibou", "une clé", "un champ", "une colline", "une barque", "une luciole", "un oreiller", "un flocon", "un sentier"];
+const SLEEP_SOUNDS = [["rain", "Pluie"], ["waves", "Vagues"], ["brown", "Bruit brun"]];
+
+// ---------- Look ----------
+const LOOK_AREAS = [
+  ["🧴", "Peau", ["Matin : nettoyant doux, crème hydratante, écran solaire.", "Soir : nettoyant, puis crème hydratante.", "Ne perce pas tes boutons : ça laisse des marques.", "Si l'acné s'installe, un dermatologue a de vrais traitements."]],
+  ["💈", "Cheveux et barbe", ["Coupe adaptée à la forme de ton visage, retouchée toutes les 3 à 5 semaines.", "Barbe : nette sur les joues et le cou, ou rasée. Pas entre les deux.", "Sourcils propres, sans les redessiner à l'excès.", "Shampoing adapté à ton type de cheveux, sans excès."]],
+  ["🧍", "Posture", ["Debout : oreilles au-dessus des épaules, poitrine ouverte.", "Toutes les heures : 10 rétractions du menton.", "Chaque jour : 2 × 10 « anges au mur », dos collé au mur.", "Marche sans regarder ton téléphone."]],
+  ["👕", "Style", ["La bonne taille compte plus que la marque : fais ajuster si besoin.", "Base simple : couleurs neutres, un seul élément fort.", "Chaussures propres, toujours.", "Un parfum léger, deux pulvérisations au maximum."]],
+  ["😁", "Sourire et hygiène", ["Brossage 2 min, deux fois par jour, plus du fil dentaire.", "Détartrage chez le dentiste une fois par an.", "Ongles courts et propres.", "Beaucoup d'eau, moins de sucre : ça se voit sur la peau."]],
+  ["💪", "Physique", ["La musculation et 7 à 9 h de sommeil changent plus ton allure que n'importe quelle astuce.", "Un déficit calorique léger, jamais un régime extrême.", "Dos et épaules : ce sont eux qui dessinent la silhouette."]],
+];
+const LOOK_DAILY = ["Peau : routine du matin faite", "Écran solaire appliqué", "Dix minutes de posture", "Dents brossées matin et soir", "Tenue choisie et propre"];

@@ -1,4 +1,5 @@
 import UIKit
+import AVFoundation
 import Capacitor
 
 @UIApplicationMain
@@ -7,7 +8,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // Les bruitages du Système restent audibles en mode silencieux, sans couper la musique en cours.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
         return true
     }
 

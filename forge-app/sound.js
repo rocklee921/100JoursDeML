@@ -11,13 +11,15 @@ function audioInit() {
   if (snd.ctx) { if (snd.ctx.state === "suspended") snd.ctx.resume(); return true; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return false;
+  // Joue aussi quand l'iPhone est en mode silencieux.
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
   const c = (snd.ctx = new AC());
   const comp = c.createDynamicsCompressor();
   comp.threshold.value = -18; comp.ratio.value = 4;
   snd.master = c.createGain(); snd.master.gain.value = 0.9;
   snd.master.connect(comp).connect(c.destination);
   snd.music = c.createGain(); snd.music.gain.value = 0; snd.music.connect(snd.master);
-  snd.sfx = c.createGain(); snd.sfx.gain.value = 0.55; snd.sfx.connect(snd.master);
+  snd.sfx = c.createGain(); snd.sfx.gain.value = 0.85; snd.sfx.connect(snd.master);
   // Réverbération : réponse impulsionnelle générée
   const len = c.sampleRate * 3.2, ir = c.createBuffer(2, len, c.sampleRate);
   for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
@@ -65,6 +67,8 @@ const SOUNDS = {
       tone(f * 2.01, t + d, 0.4, { gain: 0.03, verb: 0.6 });
     });
     noise(t, 0.2, { gain: 0.03, from: 6000, to: 9000, type: "highpass" });
+    tone(110, t, 0.5, { gain: 0.22, to: 55, attack: 0.02, verb: 0.4 });
+    noise(t, 0.45, { gain: 0.06, from: 500, to: 7000, verb: 0.6 });
   },
   quest(t) { [72, 76, 79, 84].forEach((n, i) => tone(midi(n), t + i * 0.06, 0.45, { type: "triangle", gain: 0.09, verb: 0.5 })); noise(t, 0.12, { gain: 0.06, from: 2000, to: 600, type: "lowpass" }); },
   day(t) { [76, 79, 83, 88, 91].forEach((n, i) => tone(midi(n), t + i * 0.08, 0.8, { gain: 0.08, verb: 0.8 })); },
