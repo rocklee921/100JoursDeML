@@ -79,6 +79,15 @@ const SOUNDS = {
   scan(t) { tone(200, t, 2.8, { type: "sawtooth", gain: 0.025, to: 1600, attack: 0.3, verb: 0.4 }); for (let i = 0; i < 14; i++) SOUNDS.type(t + i * 0.18); },
   error(t) { tone(140, t, 0.18, { type: "square", gain: 0.06 }); tone(110, t + 0.12, 0.22, { type: "square", gain: 0.06 }); },
   blade(t) { noise(t, 0.18, { gain: 0.12, from: 8000, to: 2000, type: "highpass" }); tone(3200, t, 0.3, { gain: 0.03, to: 2600, verb: 0.5 }); },
+  // Démarrage : mise sous tension, parasites, éveil final
+  power(t) { tone(48, t, 1.6, { gain: 0.3, to: 96, attack: 0.25, verb: 0.4 }); noise(t, 1.2, { gain: 0.05, from: 120, to: 2400, verb: 0.5 }); tone(midi(76), t + 0.7, 1.6, { gain: 0.06, attack: 0.2, verb: 1 }); },
+  glitch(t) { for (let i = 0; i < 5; i++) tone(300 + Math.random() * 2600, t + i * 0.045, 0.035, { type: "square", gain: 0.05 }); noise(t, 0.22, { gain: 0.06, from: 5000, to: 900 }); },
+  awaken(t) {
+    SOUNDS.impact(t);
+    noise(t, 0.9, { gain: 0.12, from: 300, to: 8000, verb: 0.8 });
+    [45, 57, 64, 69, 76, 81].forEach((n, i) => tone(midi(n), t + i * 0.05, 1.8, { gain: 0.07, verb: 1 }));
+    SOUNDS.system(t + 0.35);
+  },
 };
 function play(name) {
   if (!snd.prefs.sfx || !snd.ctx || snd.ctx.state !== "running" || !SOUNDS[name]) return;

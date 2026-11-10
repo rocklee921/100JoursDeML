@@ -1016,11 +1016,56 @@ img.logo { width: 96px; height: 96px; object-fit: contain; filter: drop-shadow(0
 
 /* ----- Accueil : illustration entière, personnage visible ----- */
 .screen.welcome { justify-content: flex-start; gap: 0; padding-top: 0; }
-.welcome-art { position: relative; inset: auto; flex: 1 1 auto; min-height: 340px; height: auto; margin: 0 -20px; }
-.welcome-art img { position: absolute; inset: 0; object-position: 50% 100%;
-  -webkit-mask: linear-gradient(#000 88%, transparent); mask: linear-gradient(#000 88%, transparent); }
+.welcome-art { position: relative; inset: auto; flex: 1 1 0; min-height: 340px; height: auto; margin: 0 -20px;
+  display: flex; flex-direction: column; padding-top: calc(var(--safe-t) + 6px); }
+/* margin-top auto : collée au cadre sur grand écran, jamais sous la barre d'état sur petit écran. */
+.welcome-art img { flex: none; width: 100%; height: auto; margin-top: auto;
+  -webkit-mask: linear-gradient(transparent, #000 3%, #000 88%, transparent); mask: linear-gradient(transparent, #000 3%, #000 88%, transparent); }
+@media (min-height: 780px) { .welcome-art img { width: 112%; margin-left: -6%; } }
+.welcome .lead u { white-space: nowrap; }
 .welcome-body.frame { margin-top: -18px; padding: 16px 16px 12px; }
 .welcome h1 { font-size: clamp(24px, 7vw, 32px); margin: 10px 0 6px; }
 .welcome .lead { font-size: 14px; margin-bottom: 14px; }
 .w-cta { padding: 13px; }
 .welcome .link { margin-top: 8px; }
+.screen.welcome { background: #02050d; }
+
+/* ----- Démarrage : logo sur noir puis éveil du Système ----- */
+#boot { position: fixed; inset: 0; z-index: 9999; background: #000; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  transition: opacity .6s ease; animation: bootGuard 0s 8s forwards; }
+#boot.live { animation: none; }
+#boot.gone { opacity: 0; pointer-events: none; }
+@keyframes bootGuard { to { visibility: hidden; } }
+/* 19,45 vh : même taille que le logo de l'écran de lancement iOS. */
+#boot > img { width: 19.45vh; height: 19.45vh; display: block; }
+#boot.live > img { animation: bootGlow 1.7s ease-in-out both; }
+#boot > img.out { animation: bootLogoOut .38s ease-in forwards; }
+@keyframes bootGlow { 50% { filter: drop-shadow(0 0 26px color-mix(in srgb, var(--gold) 70%, transparent)) brightness(1.15); } }
+@keyframes bootLogoOut { to { transform: scale(1.5); opacity: 0; filter: blur(8px) brightness(2); } }
+.boot-bar { position: absolute; left: 50%; top: calc(50% + 14vh); width: 132px; height: 2px; transform: translateX(-50%); background: #ffffff1c; overflow: hidden; }
+.boot-bar i { display: block; height: 100%; background: var(--gold); box-shadow: 0 0 10px var(--gold); transform-origin: left; animation: bootFill 1.6s cubic-bezier(.5, 0, .2, 1) both; }
+@keyframes bootFill { from { transform: scaleX(0); } }
+.boot-tap, .boot-back { position: absolute; left: 0; right: 0; top: calc(50% + 13vh); text-align: center; font-family: var(--mono); font-size: 12px; letter-spacing: .28em; color: var(--gold); }
+.boot-tap { animation: bootBlink 1.3s ease-in-out infinite; }
+@keyframes bootBlink { 50% { opacity: .25; } }
+.boot-back { letter-spacing: .14em; animation: bootIn .3s ease both; }
+@keyframes bootIn { from { opacity: 0; transform: translateY(6px); } }
+.boot-rain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .6s ease; }
+.boot-rain.on { opacity: .55; }
+.boot-rain.dim { opacity: .16; }
+.boot-skip { position: absolute; z-index: 5; top: calc(var(--safe-t) + 12px); right: 16px; padding: 8px 10px; background: none; border: 0; font-family: var(--mono); font-size: 12px; letter-spacing: .08em; color: var(--muted); }
+.boot-term { position: relative; z-index: 2; width: min(100% - 48px, 360px); padding: 18px 16px; background: #000b; font-family: var(--mono); font-size: 13px; line-height: 2; letter-spacing: .04em; color: var(--gold); text-shadow: 0 0 10px color-mix(in srgb, var(--gold) 60%, transparent); white-space: nowrap; transition: opacity .25s; }
+.boot-term .hit { color: #fff; font-weight: 700; }
+.boot-term.out { opacity: 0; }
+.boot-win { position: relative; z-index: 2; width: min(100% - 56px, 360px); padding: 26px 20px 22px; text-align: center; background: linear-gradient(180deg, var(--panel), #000e); animation: bootWin .32s cubic-bezier(.2, 1.3, .4, 1) both; transition: opacity .3s, transform .3s; }
+@keyframes bootWin { from { opacity: 0; transform: scale(.82, .2); } }
+.boot-win.out { opacity: 0; transform: scale(1.12); }
+.boot-tag { font-family: var(--mono); font-size: 11px; letter-spacing: .28em; color: var(--gold); }
+.boot-win h2 { min-height: 1.3em; margin: 14px 0 10px; font-family: var(--display); font-weight: 800; font-size: clamp(20px, 6vw, 25px); line-height: 1.3; color: var(--text); }
+.boot-win p, .boot-win .btn { opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; }
+.boot-win p { font-size: 14px; line-height: 1.55; color: var(--muted); margin-bottom: 20px; }
+.boot-win.ready p, .boot-win.ready .btn { opacity: 1; transform: none; }
+.boot-win.ready .btn { transition-delay: .18s; }
+.boot-win .btn { padding: 15px; }
+.boot-flash { position: absolute; inset: 0; z-index: 6; pointer-events: none; background: radial-gradient(circle, #fff, var(--gold) 45%, var(--ember)); animation: bootFlash .55s ease-out both; }
+@keyframes bootFlash { from { opacity: 0; } 22% { opacity: 1; } to { opacity: .2; } }
