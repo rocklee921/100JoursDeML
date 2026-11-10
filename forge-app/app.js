@@ -1380,6 +1380,7 @@ const TOOLS = [
   { id: "report", ico: "compass", name: "Rapport", sub: "Ce que tes données révèlent" },
   { id: "coach", ico: "people", name: "Coach IA", sub: "Il connaît ta partie" },
   { id: "listen", ico: "mind", name: "Écoute", sub: "Parle de ce que tu vis" },
+  { id: "faith", ico: "light", name: "Foi", sub: "Prière et spiritualité" },
   { id: "sleep", ico: "sleep", name: "Sommeil", sub: "Hypnose, jeu et sons" },
   { id: "games", ico: "learn", name: "Jeux de l'esprit", sub: "Culture, éloquence, psycho" },
   { id: "look", ico: "eye", name: "Look", sub: "Peau, style, posture" },
@@ -1388,7 +1389,7 @@ const TOOLS = [
 ];
 
 function viewTools() {
-  if (ui.tool) return `<button class="back-link" data-action="tool" data-v="">${BACK} Outils</button>` + { focus: viewFocus, breath: viewBreath, journal: viewJournal, library: viewLibrary, sport: viewSport, nutrition: viewNutrition, revision: viewRevision, project: viewProject, coach: viewCoach, path: viewPathTool, report: viewReport, listen: viewListen, sleep: viewSleep, games: viewGames, look: viewLook, share: viewShare }[ui.tool]();
+  if (ui.tool) return `<button class="back-link" data-action="tool" data-v="">${BACK} Outils</button>` + { focus: viewFocus, breath: viewBreath, journal: viewJournal, library: viewLibrary, sport: viewSport, nutrition: viewNutrition, revision: viewRevision, project: viewProject, coach: viewCoach, path: viewPathTool, report: viewReport, faith: viewFaith, listen: viewListen, sleep: viewSleep, games: viewGames, look: viewLook, share: viewShare }[ui.tool]();
   const m = metrics();
   return `${hud()}
     <h1 class="page-title">Outils</h1>
@@ -1505,7 +1506,7 @@ function viewSport() {
     return `<div class="tool-view left"><button class="back-link" data-action="session" data-v="">${BACK} ${esc(name)}</button>
       ${banner}<div class="sys-tag">[SYSTÈME] SÉANCE</div><h2 class="big-title">${esc(title)}</h2>
       <p class="sub small">Repos : 60 à 90 s entre les séries, 2 min sur les exercices lourds. Douleur vive = on arrête.</p>
-      <div class="checklist">${ex.map((e, k) => `<button class="chk ${done.includes(k) ? "on" : ""}" data-action="exdone" data-v="${k}"><span class="q-check">${CHECK}</span><span class="chk-body">${esc(e)}${exHow(e) ? `<small>${esc(exHow(e))}</small>` : ""}</span></button>`).join("")}</div>
+      <div class="checklist">${ex.map((e, k) => `<button class="chk ${done.includes(k) ? "on" : ""}" data-action="exdone" data-v="${k}"><span class="q-check">${CHECK}</span><span class="chk-body">${esc(e)}${exGear(e) ? `<small class="gear">${esc(exGear(e))}</small>` : ""}${exHow(e) ? `<small>${esc(exHow(e))}</small>` : ""}</span></button>`).join("")}</div>
       <button class="btn primary" data-action="sessiondone" ${done.length < ex.length ? "disabled" : ""}>Séance terminée (+30 XP)</button></div>`;
   }
   return `<div class="tool-view left">${banner}<div class="sys-tag">[SYSTÈME] SPORT</div><h2 class="big-title">${esc(name)}</h2>
@@ -1611,9 +1612,7 @@ function viewPathTool() {
     ${tr ? `<section class="card"><h3>Ton type ${t}</h3><div class="sw-row"><div><small>FORCES À EXPLOITER</small>${tr[0].map((x) => `<span class="pill-s up">${esc(x)}</span>`).join("")}</div>
       <div><small>FAIBLESSES À TRAVAILLER</small>${tr[1].map((x) => `<span class="pill-s down">${esc(x)}</span>`).join("")}</div></div></section>`
       : `<p class="sub small">Indique ta personnalité MBTI dans ton Profil pour voir tes forces et tes faiblesses.</p>`}
-    <h3 class="j-past-title">${cur === "shadow" ? "Arts de l'Ombre : maîtrise et protection" : "Arts de la Lumière"}</h3>
-    <div class="arts">${ARTS[cur].map(([n, use, guard]) => `<details class="art"><summary>${esc(n)}</summary>
-      <p><b>${cur === "shadow" ? "Le maîtriser" : "Le pratiquer"} :</b> ${esc(use)}</p><p><b>${cur === "shadow" ? "Te protéger" : "Défi du jour"} :</b> ${esc(guard)}</p></details>`).join("")}</div>
+    ${pathTraining(cur)}
     <section class="card"><h3>À lire</h3><ul class="plain">${(cur === "shadow"
       ? ["Les 48 lois du pouvoir, Robert Greene", "Influence et manipulation, Robert Cialdini", "Ne coupez jamais la poire en deux, Chris Voss", "Les lois de la nature humaine, Robert Greene"]
       : ["Comment se faire des amis, Dale Carnegie", "Pensées pour moi-même, Marc Aurèle", "Les quatre accords toltèques, Don Miguel Ruiz", "Découvrir un sens à sa vie, Viktor Frankl"]).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>
@@ -2491,6 +2490,11 @@ $app.addEventListener("submit", async (e) => {
   }
   if (f0.id === "step-form") {
     state.projects[0].steps.push({ t: f0.t.value.trim(), done: false });
+    save(); render(); return;
+  }
+  if (f0.id === "city-form") {
+    state.faith = state.faith || { date: today(), done: [], dhikr: 0 };
+    state.faith.city = f0.c.value.trim().slice(0, 40);
     save(); render(); return;
   }
   if (f0.id === "sport-form") {

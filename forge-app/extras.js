@@ -150,8 +150,9 @@ function dayProgress() {
       ${risk ? `<span class="dr-risk">${ico("flame")} Ta série de ${streakNow} jour${streakNow > 1 ? "s" : ""} tombe à minuit</span>` : streakNow ? `<span class="dr-streak">${ico("flame")} Série de ${streakNow} jour${streakNow > 1 ? "s" : ""}${validated ? "" : ", garde-la"}</span>` : ""}</div>
   </section>`;
 }
+const mainMissionOf = (list) => [...list].sort((a, b) => b.xp - a.xp || String(a.id).localeCompare(String(b.id)))[0];
 function missionBoard(todo) {
-  const main = [...questsFor(today())].sort((a, b) => b.xp - a.xp || String(a.id).localeCompare(String(b.id)))[0];
+  const main = mainMissionOf(questsFor(today()));
   const mainTodo = todo.find((q) => q === main);
   const side = todo.filter((q) => q !== main);
   const m = dailySecret(), found = secretDone();
@@ -159,7 +160,27 @@ function missionBoard(todo) {
     ${side.length ? `<h3 class="m-tag">MISSIONS SECONDAIRES</h3>${side.map(questCard).join("")}` : ""}
     ${todo.length ? "" : `<div class="empty">${ico("trophy")}<br>Toutes les missions du jour sont terminées.<br>Reviens demain, guerrier.</div>`}
     <h3 class="m-tag secret">MISSION SECRÈTE</h3>
-    <div class="secret-card ${found ? "found" : ""}"><b>${found ? esc(m.title) : "? ? ?"}</b><small>${found ? "Accomplie · +40 XP" : esc(m.hint)}</small></div>`;
+    <div class="secret-card ${found ? "found" : ""}"><b>${found ? esc(m.title) : "? ? ?"}</b><small>${found ? "Accomplie · +40 XP" : esc(m.hint)}</small>
+      ${found ? "" : `<em>L'action à faire est cachée derrière cet indice. Fais-la dans l'appli et elle se révèle : +40 XP. Une nouvelle mission chaque jour.</em>`}</div>`;
+}
+
+// ---------- Widgets iPhone : l'état du jour est envoyé à chaque changement ----------
+const widgetBridge = NATIVE && window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin("WidgetBridge") : null;
+let lastWidget = "";
+function syncWidget() {
+  if (!widgetBridge || !state) return;
+  const d = today(), all = questsFor(d), done = doneOn(d), main = mainMissionOf(all), L = levelInfo(totalXp());
+  const mission = (q) => ({ title: q.title, xp: q.xp, done: done.includes(q.id) });
+  const n = all.filter((q) => done.includes(q.id)).length, m = dailySecret(), found = secretDone();
+  const json = JSON.stringify({
+    ymd: d, day: Math.min(dayNumber(), CHALLENGE_DAYS), total: CHALLENGE_DAYS, pct: all.length ? Math.round((n / all.length) * 100) : 0,
+    done: n, count: all.length, validated: dayValidated(d), main: main ? mission(main) : null,
+    side: all.filter((q) => q !== main).slice(0, 6).map(mission), secret: { hint: m.hint, title: found ? m.title : "", found },
+    streak: globalStreak(), level: L.lvl, rank: rankFor(L.lvl).letter, xpToday: xpToday(),
+  });
+  if (json === lastWidget) return;
+  lastWidget = json;
+  widgetBridge.update({ json }).catch(() => {});
 }
 
 // ---------- Rapport : ce que seule l'appli peut savoir, calculé sur l'appareil ----------
@@ -252,6 +273,132 @@ actions.coachadd = (el) => {
   render();
 };
 
+// ---------- Foi ----------
+const faithKey = () => { const a = state.answers; return a.faith === "more" ? (a.faithOther === "other" ? "other" : "none") : a.faith; };
+actions.faithset = (el) => { state.answers.faith = el.dataset.v; save(); render(); };
+actions.faithdo = (el) => {
+  const d = today(), k = Number(el.dataset.v);
+  if (!state.faith || state.faith.date !== d) state.faith = { date: d, done: [], dhikr: 0, city: (state.faith && state.faith.city) || "" };
+  state.faith.done = state.faith.done.includes(k) ? state.faith.done.filter((x) => x !== k) : [...state.faith.done, k];
+  save();
+  if (state.faith.done.includes(k)) awardExtra("faith-" + k, 8, "FOI", 1);
+  render();
+};
+actions.dhikr = () => {
+  const d = today();
+  if (!state.faith || state.faith.date !== d) state.faith = { date: d, done: [], dhikr: 0, city: (state.faith && state.faith.city) || "" };
+  state.faith.dhikr++;
+  vibrate(10);
+  const total = FAITH_PACKS.islam.dhikr.reduce((n, x) => n + x[2], 0);
+  if (state.faith.dhikr === total) { play("system"); awardExtra("dhikr", 15, "FOI", 1); }
+  if (state.faith.dhikr > total) state.faith.dhikr = 1;
+  save();
+  render();
+};
+let prayerCache = null;
+async function loadPrayerTimes(city) {
+  try {
+    const [y, m, d] = today().split("-");
+    const r = await fetch(`https://api.aladhan.com/v1/timingsByCity/${d}-${m}-${y}?city=${encodeURIComponent(city)}&country=France&method=12`);
+    const j = await r.json();
+    if (j.code !== 200) throw new Error();
+    prayerCache = { city, date: today(), t: j.data.timings };
+  } catch { prayerCache = { city, date: today(), error: true }; }
+  render();
+}
+function prayerBlock() {
+  const city = (state.faith && state.faith.city) || "";
+  if (!city) return `<form class="g-add" id="city-form"><label class="text-wrap">${ico("compass")}<input class="text-in" name="c" maxlength="40" placeholder="Ta ville, pour les horaires de prière" autocomplete="off" required></label><button class="btn small" type="submit">OK</button></form>`;
+  if (!prayerCache || prayerCache.city !== city || prayerCache.date !== today()) { loadPrayerTimes(city); return `<p class="sub small">Chargement des horaires de ${esc(city)}…</p>`; }
+  if (prayerCache.error) return `<p class="sub small">Horaires indisponibles pour « ${esc(city)} » (connexion ou ville introuvable). <button class="link" data-action="faithcity">Changer de ville</button></p>`;
+  const now = new Date().toTimeString().slice(0, 5), names = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
+  const next = names.find((n) => prayerCache.t[n] > now);
+  return `<div class="prayer-times">${names.map((n) => `<div class="${n === next ? "next" : ""}"><small>${n}</small><b>${prayerCache.t[n]}</b></div>`).join("")}</div>
+    <p class="sub small">${next ? `Prochaine prière : ${next} à ${prayerCache.t[next]}` : "Toutes les prières du jour sont passées."} · ${esc(city)} · méthode UOIF <button class="link" data-action="faithcity">Changer</button></p>`;
+}
+actions.faithcity = () => { state.faith.city = ""; save(); render(); };
+function viewFaith() {
+  const key = faithKey();
+  if (!FAITH_PACKS[key]) return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] FOI</div><h2 class="big-title">Qu'est-ce qui te guide ?</h2>
+    <p class="sub">Cet espace s'adapte à ta croyance. Tu pourras changer à tout moment.</p>
+    <div class="options">${[["islam", "Islam"], ["christian", "Christianisme"], ["jewish", "Judaïsme"], ["none", "Sans religion : sens et valeurs"]].map(([v, l]) => `<button class="opt" data-action="faithset" data-v="${v}"><span>${l}</span></button>`).join("")}</div></div>`;
+  const P = FAITH_PACKS[key], f = state.faith && state.faith.date === today() ? state.faith : { done: [], dhikr: 0 };
+  let dhikrHtml = "";
+  if (P.dhikr) {
+    let n = f.dhikr || 0, step = P.dhikr.findIndex(([, , c]) => (n -= c) < 0);
+    const total = P.dhikr.reduce((s, x) => s + x[2], 0);
+    if (step < 0) step = P.dhikr.length - 1;
+    const [ar, fr, c] = P.dhikr[step], before = P.dhikr.slice(0, step).reduce((s, x) => s + x[2], 0), cur = Math.min(c, (f.dhikr || 0) - before);
+    dhikrHtml = `<section class="card"><h3>Dhikr après la prière</h3>
+      <button class="dhikr-btn" data-action="dhikr"><small>${step + 1}/3</small><b>${ar}</b><em>${fr}</em><span>${(f.dhikr || 0) >= total ? "Terminé" : `${cur}/${c}`}</span></button>
+      <p class="sub small">Appuie à chaque récitation. 33 + 33 + 34, puis +15 XP de Foi.</p></section>`;
+  }
+  return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] ${STATS.FOI.label.toUpperCase()}</div><h2 class="big-title">${P.title}</h2>
+    ${P.prayerTimes ? `<section class="card"><h3>Horaires de prière</h3>${prayerBlock()}</section>` : ""}
+    <section class="card"><h3>Aujourd'hui · ${f.done.length}/${P.daily.length}</h3><div class="checklist">${P.daily.map(([t, how], k) => `<button class="chk ${f.done.includes(k) ? "on" : ""}" data-action="faithdo" data-v="${k}"><span class="q-check">${CHECK}</span><span class="chk-body">${esc(t)}<small>${esc(how)}</small></span></button>`).join("")}</div></section>
+    ${dhikrHtml}
+    <section class="card"><h3>${key === "islam" ? "Invocations" : "À méditer"}</h3><div class="duas">${P.duas.map(([a, b, ref]) => `<div><p class="${b ? "tr" : ""}">${esc(a)}</p>${b ? `<p>${esc(b)}</p>` : ""}<small>${esc(ref)}</small></div>`).join("")}</div></section>
+    <button class="link" data-action="faithset" data-v="">Changer de croyance</button></div>`;
+}
+
+// ---------- Ta voie : entraînement ----------
+const artLevel = (n) => [...ART_LEVELS].reverse().find(([min]) => n >= min);
+const artNext = (n) => ART_LEVELS.find(([min]) => min > n);
+actions.artdone = (el) => {
+  const cur = state.answers.path || recommendedPath(state.answers) || "light", [name] = ARTS[cur][Number(el.dataset.k)], d = today();
+  state.arts = state.arts || {};
+  const a = (state.arts[name] = state.arts[name] || { n: 0, last: "" });
+  if (a.last === d) return;
+  a.last = d;
+  if (el.dataset.v !== "skip") { a.n++; awardExtra("art", el.dataset.v === "hard" ? 25 : 20, cur === "shadow" ? "MEN" : "SOC", 1); play("system"); }
+  else toast("Pas de souci. Le défi revient bientôt.");
+  save(); render();
+};
+actions.lucid = () => { ui.lucid = { items: shuffled(LUCID_CASES).slice(0, 5), i: 0, score: 0, pick: null }; render(); };
+actions.lucidpick = (el) => {
+  const L = ui.lucid;
+  if (L.pick !== null) return;
+  L.pick = el.dataset.v;
+  if (L.pick === L.items[L.i][1]) { L.score++; play("select"); } else play("error");
+  render();
+};
+actions.lucidnext = () => {
+  const L = ui.lucid;
+  L.i++; L.pick = null;
+  if (L.i === L.items.length && L.score >= 4) awardExtra("lucid", 15, "MEN", 1);
+  render();
+};
+actions.lucidend = () => { ui.lucid = null; render(); };
+function lucidView() {
+  const L = ui.lucid, guardOf = (n) => (ARTS.shadow.find(([x]) => x === n) || [])[2] || "";
+  if (L.i >= L.items.length) return `<section class="card lucid"><h3>Test de lucidité · résultat</h3><p class="lucid-score">${L.score}/${L.items.length}</p>
+    <p class="sub">${L.score >= 4 ? "Difficile de te manipuler. +15 XP de Mental." : "Relis les arts qui t'ont piégé, puis retente : il faut 4 bonnes réponses pour l'XP."}</p>
+    <div class="ask-row"><button class="btn ghost" data-action="lucidend">Fermer</button><button class="btn primary" data-action="lucid">Rejouer</button></div></section>`;
+  const [situation, answer] = L.items[L.i], opts = shuffled([answer, ...shuffled(ARTS.shadow.map(([n]) => n).filter((n) => n !== answer)).slice(0, 3)]);
+  L.opts = L.pick === null ? opts : L.opts || opts;
+  return `<section class="card lucid"><h3>Test de lucidité · ${L.i + 1}/${L.items.length}</h3><p class="lucid-q">${esc(situation)}</p><small class="game-count">Quelle technique est utilisée ?</small>
+    <div class="options">${L.opts.map((o) => `<button class="opt ${L.pick === null ? "" : o === answer ? "right" : o === L.pick ? "wrong" : ""}" data-action="lucidpick" data-v="${esc(o)}"><span>${esc(o)}</span></button>`).join("")}</div>
+    ${L.pick !== null ? `<p class="sub small"><b>Comment te protéger :</b> ${esc(guardOf(answer))}</p><button class="btn primary" data-action="lucidnext">${L.i + 1 === L.items.length ? "Voir mon score" : "Situation suivante"}</button>` : ""}</section>`;
+}
+function pathTraining(cur) {
+  const arts = ARTS[cur], st = state.arts || {}, k = (dayNumber() * 3) % arts.length, [name, use, guard] = arts[k];
+  const drill = cur === "shadow" ? SHADOW_DRILLS[name] : guard, doneToday = st[name] && st[name].last === today();
+  return `<section class="card art-day"><h3>Entraînement du jour</h3><b class="art-name">${esc(name)}</b>
+      <p class="sub small"><b>Le principe :</b> ${esc(use)}</p>
+      <div class="drill"><small>TON DÉFI AUJOURD'HUI</small><p>${esc(drill)}</p></div>
+      ${doneToday ? `<p class="art-done">${ico("check")} Défi traité aujourd'hui. Reviens demain pour le suivant.</p>`
+        : `<p class="sub small">Fais-le dans la journée, puis dis au Système comment ça s'est passé.</p>
+      <div class="art-btns"><button class="btn primary" data-action="artdone" data-k="${k}" data-v="ok">Réussi</button><button class="btn ghost" data-action="artdone" data-k="${k}" data-v="hard">Réussi, mais dur</button><button class="link" data-action="artdone" data-k="${k}" data-v="skip">Pas fait aujourd'hui</button></div>`}
+    </section>
+    ${cur === "shadow" ? (ui.lucid ? lucidView() : `<button class="program lucid-cta" data-action="lucid"><span class="pg-ico">${ico("eye")}</span><b>Test de lucidité</b><small>5 situations réelles : repère la technique utilisée contre toi.</small></button>`) : ""}
+    <h3 class="j-past-title">Ta maîtrise</h3>
+    <div class="arts">${arts.map(([n, use2, guard2]) => {
+      const c = (st[n] && st[n].n) || 0, lv = artLevel(c), nx = artNext(c);
+      return `<details class="art"><summary><span class="art-sum"><b>${esc(n)}</b><small>${lv[1]}${nx ? ` · ${c}/${nx[0]} défis` : ""}</small></span><i class="pg-bar"><em style="width:${nx ? Math.round((c / nx[0]) * 100) : 100}%"></em></i></summary>
+        <p><b>Le principe :</b> ${esc(use2)}</p><p><b>${cur === "shadow" ? "Te protéger" : "Le défi"} :</b> ${esc(guard2)}</p>${cur === "shadow" && SHADOW_DRILLS[n] ? `<p><b>L'entraîner :</b> ${esc(SHADOW_DRILLS[n])}</p>` : ""}</details>`;
+    }).join("")}</div>`;
+}
+
 // ---------- Écoute ----------
 const DISTRESS = /suicid|me tuer|en finir|plus envie de vivre|envie de mourir|me faire du mal|me scarif|disparaître pour toujours/i;
 function viewListen() {
@@ -327,8 +474,7 @@ async function runHypnosis(token) {
   for (const line of SLEEP_SCRIPT) {
     if (token !== sleepRun.token) return;
     sleepLine(line);
-    await speakSoft(line);
-    await pause(3800);
+    await pause(line.length * 90 + 4500);
   }
   if (token === sleepRun.token) { stopSleep(); render(); }
 }
@@ -336,7 +482,6 @@ async function runShuffle(token) {
   for (const word of shuffled(SLEEP_WORDS)) {
     if (token !== sleepRun.token) return;
     sleepLine(word);
-    speakSoft(word);
     await pause(14000);
   }
   if (token === sleepRun.token) { stopSleep(); render(); }
@@ -363,11 +508,12 @@ function viewSleep() {
     const name = { hypno: "Hypnose", shuffle: "Mélange d'images" }[sleepRun.kind] || SLEEP_SOUNDS.find(([k]) => k === sleepRun.kind)[1];
     return `<div class="tool-view sleep-stage"><div class="moon"></div><small>${esc(name)}</small>
       <p id="sl-line">${sleepRun.kind === "hypno" || sleepRun.kind === "shuffle" ? "Installe-toi…" : "Ferme les yeux. Le son s'arrêtera tout seul."}</p>
+      ${sleepRun.kind === "shuffle" ? `<p class="sub small">Imagine ce mot en détail, les yeux fermés : sa couleur, sa forme, où il se trouve. Quand le mot change, passe au suivant. Ces images sans lien empêchent les pensées de tourner et t'endorment.</p>` : ""}
       <button class="btn ghost" data-action="sleepstop">Arrêter</button><p class="sub small">Garde l'appli ouverte et baisse la luminosité.</p></div>`;
   }
   const tab = ui.sleepTab || "hypno";
   const body = {
-    hypno: `<section class="card"><h3>Hypnose du soir · 6 min</h3><p class="sub">Une voix douce relâche ton corps de la tête aux pieds, puis te fait descendre dix marches. Allonge-toi et mets des écouteurs.</p></section><button class="btn primary" data-action="sleepstart" data-v="hypno">Commencer</button>`,
+    hypno: `<section class="card"><h3>Hypnose du soir · 6 min</h3><p class="sub">Les phrases apparaissent lentement, une à une, sur un fond sonore doux. Lis-les sans te presser, puis ferme les yeux et laisse-toi guider.</p></section><button class="btn primary" data-action="sleepstart" data-v="hypno">Commencer</button>`,
     shuffle: `<section class="card"><h3>Le jeu du sommeil</h3><p class="sub">Un mot toutes les 14 secondes. Imagine-le en détail : sa couleur, sa forme, l'endroit où il se trouve. Ces images sans lien occupent l'esprit et empêchent les pensées de tourner.</p></section><button class="btn primary" data-action="sleepstart" data-v="shuffle">Jouer</button>`,
     sound: `<div class="seg wide">${[15, 30, 60].map((n) => `<button class="${(ui.sleepMin || 30) === n ? "on" : ""}" data-action="sleepmin" data-v="${n}">${n} min</button>`).join("")}</div>
       <div class="sessions">${SLEEP_SOUNDS.map(([k, n]) => `<button class="session" data-action="sleepstart" data-v="${k}"><b>${n}</b><small>S'arrête en douceur après ${ui.sleepMin || 30} minutes</small></button>`).join("")}</div>`,
@@ -386,11 +532,13 @@ function gameItems(cat) {
 let speechTimer = null;
 function stopSpeech() { clearInterval(speechTimer); speechTimer = null; ui.speechOn = false; }
 actions.gametab = (el) => { stopSpeech(); ui.gameTab = el.dataset.v; ui.game = null; ui.speechDone = false; render(); };
+actions.gameback = () => { ui.game = null; render(); };
 actions.gamestart = () => { const cat = ui.gameTab || "culture"; ui.game = { cat, items: gameItems(cat), i: 0, score: 0, pick: null }; render(); };
 actions.gamepick = (el) => {
   const g = ui.game;
   if (g.pick !== null) return;
   g.pick = el.dataset.v;
+  g.items[g.i].pick = g.pick;
   if (g.pick === g.items[g.i].a) { g.score++; play("select"); } else play("error");
   render();
 };
@@ -435,8 +583,16 @@ function viewGames() {
       <div class="options">${it.o.map((o) => `<button class="opt ${g.pick === null ? "" : o === it.a ? "right" : o === g.pick ? "wrong" : ""}" data-action="gamepick" data-v="${esc(o)}"><span>${esc(o)}</span></button>`).join("")}</div>
       ${g.pick !== null ? `<button class="btn primary" data-action="gamenext">${g.i + 1 === g.items.length ? "Voir mon score" : "Suivante"}</button>` : ""}</div>`;
   }
-  if (g) return `<div class="tool-view">${head}<h2 class="big-title">${g.score}/5</h2><p class="sub">${g.score >= 4 ? "Esprit affûté." : g.score >= 3 ? "Bien joué." : "Rejoue : c'est en se trompant qu'on retient. 3 bonnes réponses pour gagner de l'XP."}</p>
-      <button class="btn primary" data-action="gamestart">Rejouer</button></div>`;
+  if (g) {
+    const name = GAME_TABS.find(([k]) => k === g.cat)[1], won = g.score >= 3;
+    return `<div class="tool-view left">${head}
+      <div class="game-score ${won ? "won" : ""}"><small>${esc(name.toUpperCase())} · RÉSULTAT</small><b>${g.score} bonne${g.score > 1 ? "s" : ""} réponse${g.score > 1 ? "s" : ""} sur ${g.items.length}</b>
+        <p>${won ? (g.score >= 4 ? "Esprit affûté. +15 XP gagnés (une fois par jour)." : "Bien joué. +15 XP gagnés (une fois par jour).") : `Il faut au moins 3 bonnes réponses pour gagner 15 XP. Il t'en manquait ${3 - g.score}.`}</p></div>
+      <h3 class="j-past-title">Les réponses</h3>
+      <div class="game-review">${g.items.map((it) => `<div class="${it.pick === it.a ? "ok" : "ko"}"><i>${it.pick === it.a ? CHECK : "✕"}</i><span><b>${esc(it.q)}</b>${it.pick === it.a ? `<small>${esc(it.a)}</small>` : `<small>Ta réponse : ${esc(it.pick || "aucune")}</small><small class="good">Bonne réponse : ${esc(it.a)}</small>`}</span></div>`).join("")}</div>
+      <button class="btn primary" data-action="gamestart">Rejouer avec 5 nouvelles questions</button>
+      <button class="btn ghost" data-action="gameback">Choisir un autre jeu</button></div>`;
+  }
   const intro = { culture: ["Teste ta culture.", "5 questions d'histoire, de science, d'art et de géographie."], mots: ["Muscle ton vocabulaire.", "5 mots rares à maîtriser pour mieux t'exprimer."], psycho: ["Repère les biais.", "5 situations du quotidien : trouve le piège de ton cerveau."] }[tab];
   return `<div class="tool-view left">${head}<h2 class="big-title">${intro[0]}</h2>${tabs}<p class="sub">${intro[1]} 3 bonnes réponses : +15 XP, une fois par jour.</p><button class="btn primary" data-action="gamestart">Jouer</button></div>`;
 }
@@ -454,7 +610,9 @@ actions.lookdo = (el) => {
 function viewLook() {
   const done = state.look && state.look.date === today() ? state.look.done : [];
   return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] LOOK</div><h2 class="big-title">Soigne ton image.</h2>
-    <section class="card"><h3>Routine du jour · ${done.length}/${LOOK_DAILY.length}</h3><div class="checklist">${LOOK_DAILY.map((t, k) => `<button class="chk ${done.includes(k) ? "on" : ""}" data-action="lookdo" data-v="${k}"><span class="q-check">${CHECK}</span>${esc(t)}</button>`).join("")}</div></section>
+    <p class="sub">5 gestes simples chaque jour pour une peau nette, une meilleure posture et une allure soignée. Coche-les au fil de la journée : les 5 faits rapportent 15 XP de Lien.</p>
+    <section class="card"><h3>Routine du jour · ${done.length}/${LOOK_DAILY.length}</h3><div class="checklist">${LOOK_DAILY.map(([t, how], k) => `<button class="chk ${done.includes(k) ? "on" : ""}" data-action="lookdo" data-v="${k}"><span class="q-check">${CHECK}</span><span class="chk-body">${esc(t)}<small>${esc(how)}</small></span></button>`).join("")}</div></section>
+    <h3 class="j-past-title">Les conseils par thème</h3>
     <div class="arts">${LOOK_AREAS.map(([e, n, tips]) => `<details class="art"><summary>${ico(e)} ${esc(n)}</summary><ul class="plain">${tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>`).join("")}</div>
     <p class="sub small">Le but : te sentir bien, pas ressembler à quelqu'un d'autre. Pas de régime extrême, de produit dopant ni de technique douloureuse pour changer ton visage. Si ton apparence te fait souffrir, parles-en à un médecin.</p></div>`;
 }
@@ -541,6 +699,7 @@ function viewShare() {
   window.render = function () {
     const r = base.apply(this, arguments);
     checkSecret();
+    if (ui.screen === "app") syncWidget();
     if (sleepRun.kind && (ui.tool !== "sleep" || ui.tab !== "tools")) stopSleep();
     if (speechTimer && ui.tool !== "games") stopSpeech();
     if (ui.screen === "app" && ui.tab === "tools" && ui.tool === "share") drawShare();

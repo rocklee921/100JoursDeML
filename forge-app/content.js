@@ -142,6 +142,32 @@ const EX_HOW = {
   "guerrier ii": "Jambes écartées, genou avant à 90°, bras à l'horizontale, regard sur la main avant.",
   "chaise": "Dos au mur ou bras en l'air, cuisses presque parallèles au sol, poids dans les talons.",
 };
+// Matériel et réglage de la machine pour chaque exercice.
+const EX_GEAR = {
+  "développé couché": "Banc plat et barre. Yeux sous la barre, mains un peu plus larges que les épaules. Règle les sécurités ou demande une parade.",
+  "rowing haltère": "Banc plat et un haltère. Un genou et une main sur le banc.",
+  "rowing": "Barre ou poulie basse assise. Sur la poulie, pieds calés, poignée triangle.",
+  "développé militaire": "Barre ou deux haltères, debout, ou assis sur un banc dossier vertical.",
+  "tractions assistées": "Machine à tractions assistées : plus le contrepoids est lourd, plus c'est facile. Genoux sur le support.",
+  "squat": "Cage à squat. Barre posée à hauteur d'épaules, sécurités un peu sous ta position basse.",
+  "soulevé de terre roumain": "Barre avec disques ou deux haltères. Commence debout, barre contre les cuisses.",
+  "fentes": "Poids du corps, puis deux haltères quand c'est facile.",
+  "mollets": "Une marche, ou la machine à mollets debout : épaules sous les coussins.",
+  "goblet squat": "Un haltère ou un kettlebell tenu contre la poitrine.",
+  "hip thrust": "Banc et barre avec une mousse de protection, ou machine hip thrust.",
+  "farmer walk": "Deux haltères ou kettlebells lourds.",
+  "gainage": "Tapis de sol.",
+  "gainage latéral": "Tapis de sol.",
+  "tractions": "Barre de traction, prise un peu plus large que les épaules.",
+  "dips": "Barres parallèles, ou un banc pour la version facile.",
+  "australian rows": "Barre basse (barre du rack à hauteur de taille) ou anneaux.",
+  "suspension": "Barre de traction.",
+  "chin-ups négatives": "Barre de traction, paumes tournées vers toi, et une boîte pour monter.",
+  "hollow hold": "Tapis de sol.",
+  "l-sit": "Le sol, deux haltères ou des parallettes.",
+  "pike push-ups": "Aucun matériel. Plus dur : pieds sur un banc.",
+};
+const exGear = (e) => EX_GEAR[e.replace(/\s+(\d|×).*$/, "").toLowerCase()] || "";
 const exHow = (e) => EX_HOW[e.replace(/\s+(\d|×).*$/, "").toLowerCase()] || "";
 
 // ---------- Recettes : étapes détaillées et visuel ----------
@@ -237,6 +263,61 @@ const SECRET_MISSIONS = [
   { id: "night", stat: "ENE", hint: "La force se construit quand tu t'arrêtes.", title: "Lancer un rituel de sommeil", test: (x) => x.has("sleep") },
 ];
 
+// ---------- Foi : un espace adapté à la croyance choisie dans l'évaluation ----------
+const FAITH_PACKS = {
+  islam: {
+    title: "Ta pratique du jour", daily: [["Fajr", "Prière de l'aube"], ["Dhuhr", "Prière du midi"], ["Asr", "Prière de l'après-midi"], ["Maghrib", "Prière du coucher du soleil"], ["Isha", "Prière de la nuit"], ["Coran", "Lire au moins une page, avec la traduction"]],
+    prayerTimes: true,
+    dhikr: [["SubhanAllah", "Gloire à Allah", 33], ["Alhamdulillah", "Louange à Allah", 33], ["Allahu Akbar", "Allah est le plus grand", 34]],
+    duas: [
+      ["Rabbana atina fid-dunya hasanatan wa fil-akhirati hasanatan wa qina 'adhaban-nar", "Seigneur, accorde-nous une belle part ici-bas et une belle part dans l'au-delà, et protège-nous du châtiment du Feu.", "Coran 2:201"],
+      ["Rabbi zidni 'ilma", "Seigneur, augmente-moi en savoir.", "Coran 20:114"],
+      ["Hasbunallahu wa ni'mal wakil", "Allah nous suffit, et quel excellent garant.", "Coran 3:173"],
+      ["Rabbi shrah li sadri wa yassir li amri", "Seigneur, ouvre-moi la poitrine et facilite-moi ma tâche.", "Coran 20:25-26"],
+    ],
+  },
+  christian: {
+    title: "Ta pratique du jour", daily: [["Prière du matin", "Confier ta journée à Dieu"], ["Lecture", "Un chapitre de la Bible, par exemple un Évangile"], ["Prière du soir", "Relire ta journée et rendre grâce"], ["Un acte de charité", "Aider quelqu'un sans rien attendre"]],
+    duas: [["L'Éternel est mon berger : je ne manquerai de rien.", "", "Psaume 23:1"], ["Je puis tout par celui qui me fortifie.", "", "Philippiens 4:13"]],
+  },
+  jewish: {
+    title: "Ta pratique du jour", daily: [["Modé Ani", "Remercier au réveil"], ["Prières du jour", "Selon ta pratique"], ["Étude", "Un passage de la Torah ou de la paracha de la semaine"], ["Tsédaka", "Un geste de justice ou de générosité"]],
+    duas: [["Écoute, Israël : l'Éternel est notre Dieu, l'Éternel est Un.", "", "Deutéronome 6:4"]],
+  },
+  none: {
+    title: "Ton temps de sens", daily: [["Méditation", "5 minutes assis, attentif à ta respiration"], ["Gratitude", "Noter 3 choses pour lesquelles tu es reconnaissant"], ["Valeurs", "Une action alignée avec ce qui compte pour toi"], ["Silence", "15 minutes sans écran ni bruit"]],
+    duas: [["On peut tout enlever à un homme, sauf la liberté de choisir son attitude.", "", "Viktor Frankl"]],
+  },
+};
+FAITH_PACKS.other = FAITH_PACKS.none;
+
+// ---------- Ta voie : défis concrets et test de lucidité ----------
+// Défi à faire dans la journée pour chaque art de l'Ombre (ceux de la Lumière sont déjà des défis).
+const SHADOW_DRILLS = {
+  "Le regard": "Dans 3 conversations aujourd'hui, tiens le regard 3 à 5 secondes avant de détourner lentement.",
+  "Le silence": "Après ta prochaine question importante, compte 5 secondes dans ta tête sans rien ajouter.",
+  "La rareté": "Refuse poliment une sollicitation qui n'est pas essentielle pour toi aujourd'hui.",
+  "La réciprocité": "Rends un service sans qu'on te le demande, puis observe comment la personne se comporte avec toi.",
+  "L'ancrage": "Avant ton prochain achat ou ta prochaine négociation, écris ton prix maximum avant de voir le premier prix.",
+  "Le cadrage": "Annonce une même information de deux façons (positive, puis négative) à deux personnes et compare leurs réactions.",
+  "Lire les corps": "Observe 3 conversations autour de toi et repère à chaque fois 3 signaux du corps qui vont ensemble.",
+  "Le contrôle émotionnel": "La prochaine fois que tu es agacé, respire 4 secondes avant de répondre, et parle plus lentement.",
+  "Repérer la manipulation": "Repère une technique de pression aujourd'hui (publicité, vendeur, message) et nomme-la à voix haute.",
+};
+const ART_LEVELS = [[0, "Non commencé"], [1, "Initié"], [3, "Adepte"], [6, "Expert"], [10, "Maître"]];
+// Situations du test : [ce qui se passe, technique utilisée].
+const LUCID_CASES = [
+  ["Un vendeur te dit : « Il ne reste que 2 exemplaires, et une autre cliente hésite. »", "La rareté"],
+  ["Un collègue t'offre un café, puis te demande de finir son dossier à sa place.", "La réciprocité"],
+  ["Le vendeur annonce 2 000 €, puis « fait un geste » à 1 400 €. Ça te paraît soudain une affaire.", "L'ancrage"],
+  ["Une pub dit « 9 clients sur 10 satisfaits » plutôt que « 1 client sur 10 déçu ».", "Le cadrage"],
+  ["Après ta question sur le prix, l'autre ne dit plus rien. Mal à l'aise, tu finis par baisser ton offre.", "Le silence"],
+  ["« Si tu tenais vraiment à moi, tu viendrais ce soir. »", "Repérer la manipulation"],
+  ["Pendant un débat, quelqu'un hausse le ton exprès pour te faire perdre ton calme.", "Le contrôle émotionnel"],
+  ["Il te dit « oui, bonne idée » mais recule, bras croisés, les pieds tournés vers la porte.", "Lire les corps"],
+  ["Ton interlocuteur te fixe sans ciller pour te mettre la pression avant une décision.", "Le regard"],
+];
+
 // ---------- Sommeil ----------
 const SLEEP_SCRIPT = ["Installe-toi confortablement. Tu n'as plus rien à faire pour aujourd'hui.", "Ferme les yeux, et laisse ta respiration ralentir d'elle-même.", "À chaque expiration, ton corps devient un peu plus lourd.", "Relâche ton front. Tes sourcils. L'espace entre tes yeux.", "Laisse ta mâchoire se desserrer, ta langue se détendre.", "Tes épaules descendent doucement. Elles n'ont plus rien à porter.", "Une sensation de chaleur coule dans tes bras, jusqu'au bout des doigts.", "Ta poitrine s'ouvre et se referme, lentement, comme une vague.", "Ton ventre se relâche. Ton dos s'enfonce dans le matelas.", "Tes jambes deviennent lourdes, très lourdes, de plus en plus lourdes.", "Imagine un escalier de dix marches, faiblement éclairé.", "À chaque marche descendue, tu t'enfonces un peu plus dans le calme.", "Dix. Neuf. Huit. Chaque marche t'éloigne de la journée.", "Sept. Six. Cinq. Les pensées passent, comme des nuages. Tu les laisses partir.", "Quatre. Trois. Ton corps dort déjà un peu.", "Deux. Un. Tu arrives dans un endroit calme, où rien ne te demande rien.", "Tu es en sécurité. Il fait doux. Tu peux tout lâcher.", "Laisse le sommeil venir. Il sait comment faire."];
 const SLEEP_WORDS = ["une plage", "une bougie", "un chat", "une montagne", "un violon", "un arbre", "une tasse", "un nuage", "une lanterne", "un bateau", "une fleur", "un livre", "un renard", "une fontaine", "un pont", "un jardin", "une plume", "un tapis", "une pomme", "un moulin", "une étoile", "une forêt", "un coquillage", "un phare", "une couverture", "un lac", "une cabane", "un papillon", "une horloge", "un panier", "une rivière", "un hibou", "une clé", "un champ", "une colline", "une barque", "une luciole", "un oreiller", "un flocon", "un sentier"];
@@ -251,4 +332,11 @@ const LOOK_AREAS = [
   ["light", "Sourire et hygiène", ["Brossage 2 min, deux fois par jour, plus du fil dentaire.", "Détartrage chez le dentiste une fois par an.", "Ongles courts et propres.", "Beaucoup d'eau, moins de sucre : ça se voit sur la peau."]],
   ["flame", "Physique", ["La musculation et 7 à 9 h de sommeil changent plus ton allure que n'importe quelle astuce.", "Un déficit calorique léger, jamais un régime extrême.", "Dos et épaules : ce sont eux qui dessinent la silhouette."]],
 ];
-const LOOK_DAILY = ["Peau : routine du matin faite", "Écran solaire appliqué", "Dix minutes de posture", "Dents brossées matin et soir", "Tenue choisie et propre"];
+// Routine quotidienne : [ce qu'on coche, comment le faire].
+const LOOK_DAILY = [
+  ["Routine peau du matin", "Visage rincé à l'eau tiède avec un nettoyant doux, séché sans frotter, puis une crème hydratante. 2 minutes."],
+  ["Écran solaire", "Une noisette de crème SPF 30 ou plus sur le visage et le cou, même s'il fait gris. C'est le geste anti-âge le plus efficace."],
+  ["Dix minutes de posture", "2 séries de 10 « anges au mur » (dos, tête et bras collés au mur, monte et descends les bras), puis 10 rentrées du menton."],
+  ["Dents matin et soir", "2 minutes de brossage à chaque fois et un passage de fil dentaire le soir."],
+  ["Tenue choisie et propre", "Des vêtements à ta taille, repassés ou sans plis, chaussures propres. Prépare-les la veille au soir."],
+];
