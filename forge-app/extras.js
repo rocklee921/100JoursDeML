@@ -8,7 +8,7 @@ const BOOK_SHOPS = [["Fnac", "https://www.fnac.com/SearchResult/ResultList.aspx?
 const whereToFind = (sites, q, label) => `<div class="where"><small>${label}</small>${sites.map(([n, u]) => `<a href="${u}${encodeURIComponent(q)}" target="_blank" rel="noopener">${n}</a>`).join("")}</div>`;
 const cover = (key, alt) => `<span class="cover"><i>${esc(alt[0])}</i>${COVERS[key] ? `<img loading="lazy" src="${COVERS[key]}" alt="" onerror="this.remove()">` : ""}</span>`;
 // Le visuel généré s'affiche dès que le fichier existe. Sinon, on garde le bandeau illustré.
-const visual = (name, emoji, cls = "") => `<div class="visual ${cls}"><span>${emoji}</span><img src="assets/art/${name}.webp" alt="" onerror="this.remove()"></div>`;
+const visual = (name, icon, cls = "") => `<div class="visual ${cls}"><span>${ico(icon)}</span><img src="assets/art/${name}.webp" alt="" onerror="this.remove()"></div>`;
 const shuffled = (a) => { const x = [...a]; for (let i = x.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [x[i], x[j]] = [x[j], x[i]]; } return x; };
 
 function pickerInput(capture) {
@@ -17,6 +17,38 @@ function pickerInput(capture) {
   document.body.appendChild(inp);
   return inp;
 }
+
+// ---------- Avatar : le voir en grand avant de le changer ----------
+// Une photo ne devient jamais l'avatar telle quelle : elle passe toujours par le dessin manga de l'IA.
+const openCreator = () => actions.creator({ dataset: { v: "1" } });
+actions.avatar = () => {
+  if (!state.avatar) return openCreator();
+  const box = document.createElement("div");
+  box.className = "av-viewer";
+  box.innerHTML = `<img src="${state.avatar}" alt="Mon avatar manga"><div class="av-viewer-btns"><button class="btn ghost" data-v="change">Nouveau chasseur</button><button class="btn primary" data-v="close">Fermer</button></div>`;
+  box.addEventListener("click", (e) => {
+    const v = e.target.closest("button")?.dataset.v;
+    if (v === "change") openCreator();
+    if (v || e.target === box) box.remove();
+  });
+  document.body.appendChild(box);
+};
+
+// ---------- Jauge pendant que l'IA dessine le chasseur ----------
+const HERO_PHASES = ["Analyse de tes traits…", "Croquis au crayon…", "Encrage des contours…", "Pose des trames…", "Éveil de ton aura…", "Dernières retouches…"];
+const HERO_SECONDS = 60;
+function heroGauge() {
+  const t = Math.max(0, (Date.now() - (ui.heroStart || Date.now())) / 1000);
+  return `<div class="hero-gauge frame"><small>[SYSTÈME] CRÉATION DU CHASSEUR</small>
+    <b id="hero-phase">${HERO_PHASES[Math.min(HERO_PHASES.length - 1, Math.floor(t / (HERO_SECONDS / HERO_PHASES.length)))]}</b>
+    <div class="hg-track"><i style="animation-delay:-${t.toFixed(1)}s"></i></div><em>Ça prend environ une minute. Reste sur cet écran.</em></div>`;
+}
+setInterval(() => {
+  const el = document.getElementById("hero-phase");
+  if (!el || !ui.heroBusy) return;
+  const t = (Date.now() - ui.heroStart) / 1000, next = HERO_PHASES[Math.min(HERO_PHASES.length - 1, Math.floor(t / (HERO_SECONDS / HERO_PHASES.length)))];
+  if (el.textContent !== next) { el.textContent = next; play("type"); }
+}, 500);
 
 // ---------- Photo du plat ----------
 const dishInput = pickerInput(true);
@@ -36,6 +68,189 @@ dishInput.addEventListener("change", async () => {
     render();
   } catch { toast("Impossible de lire cette photo. Réessaie."); }
 });
+
+// ---------- Réglages ----------
+const THEME_LOOK = { forge: ["#2563ff", "#38d6ff"], zen: ["#4c8f6a", "#c9e4b4"], samurai: ["#8b1e2b", "#f1e9d8"], matrix: ["#00e35f", "#0b2b12"] };
+const setRow = (icon, label, sub, right, attrs) => `<button class="set-row" ${attrs}><span class="set-ico">${icon}</span><span class="set-txt"><b>${label}</b>${sub ? `<small>${sub}</small>` : ""}</span>${right}</button>`;
+const toggle = (on) => `<i class="switch ${on ? "on" : ""}"></i>`;
+const chevron = `<i class="chev">›</i>`;
+function viewSettings() {
+  const rem = state.reminders && state.reminders.on, sound = typeof snd !== "undefined";
+  return `<h3 class="set-title">Apparence</h3>
+    <div class="theme-tiles">${Object.entries(THEMES).map(([k, n]) => `<button class="theme-tile ${(state.theme || "forge") === k ? "on" : ""}" data-action="theme" data-v="${k}" style="--t1:${THEME_LOOK[k][0]};--t2:${THEME_LOOK[k][1]}"><i></i><b>${n}</b></button>`).join("")}</div>
+    <h3 class="set-title">Son et rappels</h3>
+    <div class="set-group">
+      ${NATIVE ? setRow(ico("bolt"), "Rappels quotidiens", "Une notification pour ne pas casser ta série", toggle(rem), 'data-action="reminders"') : ""}
+      ${sound ? setRow(ico("wind"), "Musique d'ambiance", "Fond sonore selon ton interface", toggle(snd.prefs.music), 'data-action="sound" data-v="music"') + setRow(ico("bolt"), "Bruitages du Système", "Notifications, quêtes, montées de niveau", toggle(snd.prefs.sfx), 'data-action="sound" data-v="sfx"') : ""}
+    </div>
+    <h3 class="set-title">Aide</h3>
+    <div class="set-group">
+      ${setRow(ico("chat"), "Besoin de parler à quelqu'un ?", "Numéros d'écoute gratuits", chevron, 'data-action="help"')}
+      ${setRow(ico("hourglass"), `Pourquoi ${CHALLENGE_DAYS} jours ?`, "Ce que dit la science", chevron, 'data-action="how"')}
+    </div>
+    <h3 class="set-title">Compte et données</h3>
+    <div class="set-group">
+      <a class="set-row" href="privacy.html" target="_blank" rel="noopener"><span class="set-ico">${ico("shield")}</span><span class="set-txt"><b>Politique de confidentialité</b></span>${chevron}</a>
+      ${cloud.user ? setRow(ico("lock"), "Supprimer mon compte", "Efface ton compte et tes données du serveur", chevron, 'data-action="delaccount"').replace('class="set-row"', 'class="set-row danger"') : ""}
+      ${setRow(ico("reset"), "Recommencer l'épreuve", "Repart du jour 1, toute la progression est effacée", chevron, 'data-action="reset"').replace('class="set-row"', 'class="set-row danger"')}
+    </div>
+    <p class="foot">${cloud.user ? "Ta progression est sauvegardée sur ton compte." : "Tes données restent sur ton appareil."}</p>`;
+}
+
+// ---------- Mes programmes : tout ce que tu suis, au même endroit ----------
+actions.program = (el) => {
+  ui.tab = "tools"; ui.tool = el.dataset.v;
+  if (el.dataset.g) { ui.gameTab = el.dataset.g; ui.game = null; }
+  ui.session = ui.recipe = null; ui.book = null;
+  render();
+};
+function programsHub() {
+  const ex = state.extra || [], count = (p) => ex.filter((e) => e.kind.startsWith(p)).length;
+  const pl = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+  const books = new Set(ex.filter((e) => e.kind.startsWith("book-")).map((e) => e.kind)).size;
+  const cards = state.cards || [], proj = state.projects && state.projects[0];
+  const tiles = [
+    ["books", "Lectures", `${books}/${BOOKS.length} livres`, books / BOOKS.length, "library"],
+    ["mind", "Psychologie", pl(count("game-psycho"), "partie gagnée", "parties gagnées"), Math.min(1, count("game-psycho") / 10), "games", "psycho"],
+    ["mic", "Éloquence", pl(count("game-speech"), "discours", "discours"), Math.min(1, count("game-speech") / 10), "games", "speech"],
+    ["globe", "Culture", pl(count("game-culture") + count("game-mots"), "partie gagnée", "parties gagnées"), Math.min(1, (count("game-culture") + count("game-mots")) / 20), "games", "culture"],
+    ["body", "Entraînement", pl(count("sport-"), "séance", "séances"), Math.min(1, count("sport-") / 30), "sport"],
+    ["learn", "Révisions", `${cards.filter((c) => c.box >= 4).length}/${cards.length} cartes maîtrisées`, cards.length ? cards.filter((c) => c.box >= 4).length / cards.length : 0, "revision"],
+    ["target", "Projet", proj ? `${proj.steps.filter((x) => x.done).length}/${proj.steps.length} étapes` : "À lancer", proj && proj.steps.length ? proj.steps.filter((x) => x.done).length / proj.steps.length : 0, "project"],
+    ["chart", "Rapport", "Ce que tes données révèlent", null, "report"],
+  ];
+  return `<h3 class="set-title">Mes programmes</h3><div class="programs">${tiles.map(([e, n, sub, p, tool, g]) => `<button class="program" data-action="program" data-v="${tool}" ${g ? `data-g="${g}"` : ""}>
+    <span class="pg-ico">${ico(e)}</span><b>${n}</b><small>${sub}</small>${p === null ? "" : `<i class="pg-bar"><em style="width:${Math.round(p * 100)}%"></em></i>`}</button>`).join("")}</div>`;
+}
+
+// ---------- Tableau de mission du jour ----------
+const dailySecret = () => SECRET_MISSIONS[(dayNumber() * 7 + 3) % SECRET_MISSIONS.length];
+const secretDone = () => (state.extra || []).some((e) => e.kind === "secret" && e.date === today());
+function checkSecret() {
+  if (!state || ui.screen !== "app" || secretDone()) return;
+  const d = today(), m = dailySecret(), all = questsFor(d);
+  const extras = (state.extra || []).filter((e) => e.date === d);
+  const won = m.test({ validated: dayValidated(d), hour: new Date().getHours(), all: all.length > 0 && all.every((q) => doneOn(d).includes(q.id)), has: (k) => extras.some((e) => e.kind.startsWith(k)) });
+  if (won && awardExtra("secret", 40, m.stat, 1)) { play("levelup"); toast(`◆ Mission secrète accomplie : ${esc(m.title)}`); setTimeout(render, 50); }
+}
+function dayProgress() {
+  const d = today(), all = questsFor(d), done = all.filter((q) => doneOn(d).includes(q.id)).length, pct = all.length ? Math.round((done / all.length) * 100) : 0;
+  const end = new Date(); end.setHours(24, 0, 0, 0);
+  const min = Math.floor((end - Date.now()) / 60000), validated = dayValidated(d), streakNow = globalStreak();
+  const left = Math.max(0, needed(d) - doneOn(d).filter((id) => !id.startsWith("ev")).length);
+  const xpLeft = all.filter((q) => !doneOn(d).includes(q.id)).reduce((n, q) => n + q.xp, 0) + (validated ? 0 : DAY_BONUS);
+  const R = 34, C = 2 * Math.PI * R;
+  const headline = validated ? (pct === 100 ? "Journée parfaite. Le Système est impressionné." : "Journée validée. Va chercher le 100 %.")
+    : `Encore ${left} mission${left > 1 ? "s" : ""} pour valider la journée`;
+  const risk = !validated && streakNow > 0 && new Date().getHours() >= 18;
+  return `<section class="day-run ${validated ? "won" : ""}">
+    <svg class="dr-ring" viewBox="0 0 80 80"><circle cx="40" cy="40" r="${R}" class="bg"/><circle cx="40" cy="40" r="${R}" class="fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct / 100)}"/><text x="40" y="46">${pct}%</text></svg>
+    <div class="dr-txt"><small>AVANCÉE DU JOUR</small><b>${headline}</b>
+      <em>${xpLeft ? `+${xpLeft} XP encore à prendre · ` : ""}fin du jour dans ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}</em>
+      ${risk ? `<span class="dr-risk">${ico("flame")} Ta série de ${streakNow} jour${streakNow > 1 ? "s" : ""} tombe à minuit</span>` : streakNow ? `<span class="dr-streak">${ico("flame")} Série de ${streakNow} jour${streakNow > 1 ? "s" : ""}${validated ? "" : ", garde-la"}</span>` : ""}</div>
+  </section>`;
+}
+function missionBoard(todo) {
+  const main = [...questsFor(today())].sort((a, b) => b.xp - a.xp || String(a.id).localeCompare(String(b.id)))[0];
+  const mainTodo = todo.find((q) => q === main);
+  const side = todo.filter((q) => q !== main);
+  const m = dailySecret(), found = secretDone();
+  return `${mainTodo ? `<h3 class="m-tag main">◆ MISSION PRINCIPALE · le Système compte sur toi</h3><div class="main-mission">${questCard(mainTodo)}</div>` : ""}
+    ${side.length ? `<h3 class="m-tag">MISSIONS SECONDAIRES</h3>${side.map(questCard).join("")}` : ""}
+    ${todo.length ? "" : `<div class="empty">${ico("trophy")}<br>Toutes les missions du jour sont terminées.<br>Reviens demain, guerrier.</div>`}
+    <h3 class="m-tag secret">MISSION SECRÈTE</h3>
+    <div class="secret-card ${found ? "found" : ""}"><b>${found ? esc(m.title) : "? ? ?"}</b><small>${found ? "Accomplie · +40 XP" : esc(m.hint)}</small></div>`;
+}
+
+// ---------- Rapport : ce que seule l'appli peut savoir, calculé sur l'appareil ----------
+const WEEKDAYS_FR = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+const STAT_TOOL = { FOR: ["sport", "Sport"], MEN: ["breath", "Respiration"], ENE: ["sleep", "Sommeil"], SOC: ["games", "Jeux de l'esprit"], SAV: ["library", "Bibliothèque"], FOI: ["journal", "Journal"], COU: ["project", "Projet"], DIS: ["focus", "Focus"] };
+function reportData() {
+  const days = [];
+  for (let k = 13; k >= 0; k--) { const d = addDays(today(), -k); if (d >= state.startDate) days.push(d); }
+  const rate = (d) => Math.min(1, doneOn(d).filter((id) => !id.startsWith("ev")).length / needed(d));
+  const week = Array.from({ length: 7 }, () => []);
+  // Le jour en cours n'est pas terminé : il ne compte pas contre le joueur.
+  const past = days.filter((d) => d !== today());
+  past.forEach((d) => week[isoDay(d) - 1].push(rate(d)));
+  const mean = (a) => (a.length ? a.reduce((n, x) => n + x, 0) / a.length : 0);
+  const known = week.map((a, i) => [i, mean(a), a.length]).filter((x) => x[2]);
+  const weak = known.length > 1 ? known.reduce((w, x) => (x[1] < w[1] ? x : w)) : null;
+  const quests = state.quests.map((q) => {
+    const due = past.filter((d) => !q.days || q.days.includes(isoDay(d)));
+    return { q, due: due.length, done: due.filter((d) => state.log[d] && state.log[d][q.id]).length };
+  }).filter((x) => x.due >= 3);
+  const avoided = quests.length ? quests.reduce((w, x) => (x.done / x.due < w.done / w.due ? x : w)) : null;
+  const xpBy = Object.fromEntries(AXES.map((k) => [k, 0]));
+  days.forEach((d) => Object.values(state.log[d] || {}).forEach((q) => { if (q.stat in xpBy) xpBy[q.stat] += q.xp; }));
+  (state.extra || []).filter((e) => days.includes(e.date) && e.stat in xpBy).forEach((e) => { xpBy[e.stat] += e.xp; });
+  const gained = (d) => Object.values(state.log[d] || {}).reduce((n, q) => n + q.xp, 0) + (dayValidated(d) ? DAY_BONUS : 0) + (state.extra || []).filter((e) => e.date === d).reduce((n, e) => n + e.xp, 0);
+  const perDay = mean(days.map(gained));
+  const xp = totalXp(), L = levelInfo(xp).lvl, left = Math.max(0, CHALLENGE_DAYS - dayNumber());
+  const next = RANKS.find((r) => r.min > L);
+  let toRank = null;
+  if (next && perDay > 0) for (let n = 1; n <= 400; n++) if (levelInfo(xp + perDay * n).lvl >= next.min) { toRank = n; break; }
+  return { days, rate, overall: mean(past.map(rate)), validated: past.filter(dayValidated).length, past: past.length, weak, avoided, xpBy, lazy: AXES.reduce((w, k) => (xpBy[k] < xpBy[w] ? k : w), AXES[0]), perDay, atEnd: levelInfo(xp + perDay * left).lvl, next, toRank };
+}
+function playerSnapshot() {
+  const r = reportData(), sc = profileScores(state.answers), d = today();
+  const all = questsFor(d), done = doneOn(d);
+  return [`jour ${dayNumber()}/${CHALLENGE_DAYS}`, `série ${globalStreak()} jours`, `niveau ${levelInfo(totalXp()).lvl}`,
+    `attributs ${AXES.map((k) => `${k} ${sc[k]}`).join(" ")}`, `point faible ${STATS[weakestAxis(sc)].label}`,
+    r.past && `quêtes tenues sur 14 jours ${Math.round(r.overall * 100)} %`, r.weak && `jour le plus faible ${WEEKDAYS_FR[r.weak[0]]}`,
+    r.avoided && `quête la plus évitée « ${r.avoided.q.title} » (${r.avoided.done}/${r.avoided.due})`, `attribut le moins travaillé ${STATS[r.lazy].label}`,
+    `reste à faire aujourd'hui : ${all.filter((q) => !done.includes(q.id)).map((q) => q.title).slice(0, 6).join(" ; ") || "rien"}`,
+    state.answers.sleep && `sommeil ${state.answers.sleep} h`, state.projects && state.projects[0] && `projet « ${state.projects[0].name} »`];
+}
+function viewReport() {
+  const r = reportData(), go = STAT_TOOL[r.lazy];
+  if (r.past < 3) return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] RAPPORT</div><h2 class="big-title">Analyse en cours.</h2><p class="sub">Le Système t'observe encore. Ton premier rapport arrive après 3 jours complets : il te reste ${3 - r.past} jour${3 - r.past > 1 ? "s" : ""}.</p></div>`;
+  return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] RAPPORT</div><h2 class="big-title">Ce que tes données révèlent.</h2>
+    <div class="heat">${r.days.map((d) => `<i style="--a:${d === today() ? 0.12 : r.rate(d)}" title="${d}"></i>`).join("")}</div>
+    <div class="stats-row"><div class="stat-box"><b>${Math.round(r.overall * 100)} %</b><small>quêtes tenues</small></div><div class="stat-box"><b>${r.validated}/${r.past}</b><small>jours validés</small></div><div class="stat-box"><b>${Math.round(r.perDay)}</b><small>XP par jour</small></div></div>
+    <section class="card"><h3>À ce rythme</h3><p class="sub">Tu finiras les ${CHALLENGE_DAYS} jours au <b>niveau ${r.atEnd}</b>.${r.next && r.toRank ? ` Le rang ${r.next.letter} (${r.next.name}) arrive dans <b>${r.toRank} jours</b>.` : ""}</p></section>
+    ${r.weak ? `<section class="card"><h3>Ton point de rupture</h3><p class="sub">Tu décroches surtout le <b>${WEEKDAYS_FR[r.weak[0]]}</b> : ${Math.round(r.weak[1] * 100)} % de tes quêtes tenues. Prévois ce jour-là une version plus courte de ta routine.</p></section>` : ""}
+    ${r.avoided ? `<section class="card"><h3>La quête que tu évites</h3><p class="sub"><b>${esc(r.avoided.q.title)}</b> : faite ${r.avoided.done} fois sur ${r.avoided.due}. Soit elle est trop dure, soit elle ne compte pas pour toi.</p>${state.quests.length > 1 ? `<button class="btn ghost" data-action="del" data-id="${esc(r.avoided.q.id)}">La retirer</button>` : ""}</section>` : ""}
+    <section class="card"><h3>XP gagnée par attribut</h3><div class="xp-bars">${AXES.map((k) => { const top = Math.max(1, ...Object.values(r.xpBy)); return `<div><span>${STATS[k].label}</span><i><b style="width:${(r.xpBy[k] / top) * 100}%;background:${STATS[k].color}"></b></i><em>${r.xpBy[k]}</em></div>`; }).join("")}</div>
+      <p class="sub small">Tu délaisses ${STATS[r.lazy].label}.</p><button class="btn ghost" data-action="tool" data-v="${go[0]}">Aller à ${go[1]}</button></section>
+    <button class="btn primary" data-action="tool" data-v="coach" data-mode="projet">Construire la suite avec le coach</button></div>`;
+}
+
+// ---------- Coach : ses conseils deviennent des éléments de ta partie ----------
+const COACH_TAG = /\[\[(quete|etape|carte)\|([^\]]+)\]\]/g;
+function coachBubble(m, i) {
+  const html = (t) => esc(t).replace(/\n/g, "<br>");
+  if (m.role !== "assistant") return `<div class="bubble ${m.role}">${html(m.content)}</div>`;
+  const acts = [...m.content.matchAll(COACH_TAG)].slice(0, 3);
+  const label = { quete: "Ajouter la quête", etape: "Ajouter l'étape", carte: "Créer la carte" };
+  return `<div class="bubble assistant">${html(m.content.replace(COACH_TAG, "").trim())}</div>${acts.length ? `<div class="coach-acts">${acts.map(([, kind, body], k) => {
+    const on = (m.added || []).includes(k);
+    return `<button class="chip-s ${on ? "on" : ""}" data-action="coachadd" data-m="${i}" data-k="${k}" ${on ? "disabled" : ""}>${on ? "✓ Ajouté" : "+ " + label[kind]} · ${esc(body.split("|")[0])}</button>`;
+  }).join("")}</div>` : ""}`;
+}
+actions.coachadd = (el) => {
+  const m = ui.chat[ui.coachMode || "projet"][Number(el.dataset.m)], k = Number(el.dataset.k);
+  const hit = [...m.content.matchAll(COACH_TAG)][k];
+  if (!hit || (m.added || []).includes(k)) return;
+  const [a, b] = hit[2].split("|").map((x) => x.trim());
+  if (hit[1] === "quete") {
+    const stat = STATS[b] ? b : weakestAxis(profileScores(state.answers));
+    state.quests.push({ id: "c-" + Date.now().toString(36), title: a.slice(0, 60), sub: "Proposée par le coach", stat, xp: 20, custom: true, since: today() });
+    toast("Quête ajoutée à ta journée");
+  } else if (hit[1] === "etape") {
+    state.projects = state.projects && state.projects.length ? state.projects : [{ name: state.answers.mainGoal || "Mon projet", goal: "", steps: [] }];
+    state.projects[0].steps.push({ t: a.slice(0, 100), done: false });
+    toast("Étape ajoutée à ton projet");
+  } else {
+    if (!b) return;
+    state.cards = state.cards || [];
+    state.cards.push({ q: a.slice(0, 200), a: b.slice(0, 300), box: 0, due: today() });
+    toast("Carte ajoutée à tes révisions");
+  }
+  m.added = [...(m.added || []), k];
+  save();
+  render();
+};
 
 // ---------- Écoute ----------
 const DISTRESS = /suicid|me tuer|en finir|plus envie de vivre|envie de mourir|me faire du mal|me scarif|disparaître pour toujours/i;
@@ -240,7 +455,7 @@ function viewLook() {
   const done = state.look && state.look.date === today() ? state.look.done : [];
   return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] LOOK</div><h2 class="big-title">Soigne ton image.</h2>
     <section class="card"><h3>Routine du jour · ${done.length}/${LOOK_DAILY.length}</h3><div class="checklist">${LOOK_DAILY.map((t, k) => `<button class="chk ${done.includes(k) ? "on" : ""}" data-action="lookdo" data-v="${k}"><span class="q-check">${CHECK}</span>${esc(t)}</button>`).join("")}</div></section>
-    <div class="arts">${LOOK_AREAS.map(([e, n, tips]) => `<details class="art"><summary>${e} ${esc(n)}</summary><ul class="plain">${tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>`).join("")}</div>
+    <div class="arts">${LOOK_AREAS.map(([e, n, tips]) => `<details class="art"><summary>${ico(e)} ${esc(n)}</summary><ul class="plain">${tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>`).join("")}</div>
     <p class="sub small">Le but : te sentir bien, pas ressembler à quelqu'un d'autre. Pas de régime extrême, de produit dopant ni de technique douloureuse pour changer ton visage. Si ton apparence te fait souffrir, parles-en à un médecin.</p></div>`;
 }
 
@@ -325,6 +540,7 @@ function viewShare() {
   const base = window.render;
   window.render = function () {
     const r = base.apply(this, arguments);
+    checkSecret();
     if (sleepRun.kind && (ui.tool !== "sleep" || ui.tab !== "tools")) stopSleep();
     if (speechTimer && ui.tool !== "games") stopSpeech();
     if (ui.screen === "app" && ui.tab === "tools" && ui.tool === "share") drawShare();

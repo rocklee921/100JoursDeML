@@ -895,7 +895,7 @@ img.logo { width: 96px; height: 96px; object-fit: contain; filter: drop-shadow(0
 .cr-opts { display: flex; flex-wrap: wrap; gap: 8px; }
 .sw { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--line); }
 .sw.on { outline: 3px solid var(--gold); outline-offset: 2px; }
-.cr-selfie { display: flex; align-items: center; gap: 12px; }
+.cr-selfie { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .cr-selfie img { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; }
 .consent { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; font-size: 13px; color: var(--muted); line-height: 1.4; }
 .consent input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
@@ -1128,3 +1128,104 @@ body::after { content: ""; position: fixed; z-index: 60; top: 0; left: 0; right:
 .share-frame { align-self: center; width: min(62vw, 250px); aspect-ratio: 9 / 16; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #000; }
 .share-frame.clear { background: repeating-conic-gradient(#2b3650 0 25%, #1a2338 0 50%) 0 0 / 22px 22px; }
 .share-frame img { width: 100%; height: 100%; display: block; -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; }
+
+/* ----- Rapport et actions du coach ----- */
+.heat { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; }
+.heat i { aspect-ratio: 1; border-radius: 4px; background: color-mix(in srgb, var(--gold) calc(var(--a) * 100%), var(--card2)); }
+.xp-bars { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.xp-bars div { display: grid; grid-template-columns: 76px 1fr 38px; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.xp-bars i { height: 8px; border-radius: 4px; background: var(--card2); overflow: hidden; }
+.xp-bars b { display: block; height: 100%; border-radius: 4px; }
+.xp-bars em { font: 600 11px var(--mono); text-align: right; }
+.coach-acts { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.coach-acts .chip-s { text-align: left; }
+
+/* ----- Tableau de mission ----- */
+.day-run { margin: 0 0 14px; padding: 14px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.day-run > div:first-child { display: flex; justify-content: space-between; align-items: baseline; }
+.day-run small { font: 600 11px var(--mono); letter-spacing: .2em; color: var(--gold); }
+.day-run b { font: 800 22px var(--display); }
+.day-track { height: 8px; margin: 8px 0; border-radius: 4px; background: var(--card2); overflow: hidden; }
+.day-track i { display: block; height: 100%; background: var(--grad); box-shadow: 0 0 12px var(--gold); transition: width .4s ease; }
+.day-run em { font: 500 12px var(--body); color: var(--muted); font-style: normal; }
+.m-tag { margin: 12px 0 2px; font: 600 11px var(--mono); letter-spacing: .22em; color: var(--muted); }
+.m-tag.main { color: var(--gold); margin-top: 0; }
+.m-tag.secret { color: #c4a6ff; }
+.secret-card { padding: 16px; border-radius: 16px; border: 1px dashed #8d6df0aa; background: color-mix(in srgb, #8d6df0 10%, var(--card)); display: flex; flex-direction: column; gap: 4px; }
+.secret-card b { font: 800 17px var(--display); letter-spacing: .08em; }
+.secret-card small { color: var(--muted); font-size: 13px; }
+.secret-card.found { border-style: solid; box-shadow: 0 0 22px #8d6df055; }
+
+/* ----- Avatar en grand ----- */
+.av-viewer { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: calc(var(--safe-t) + 20px) 22px calc(var(--safe-b) + 20px); background: #000d; animation: fade .25s ease; }
+.av-viewer img { width: min(100%, 420px); aspect-ratio: 1; object-fit: cover; border-radius: 22px; border: 2px solid var(--gold); box-shadow: 0 0 40px color-mix(in srgb, var(--gold) 40%, transparent); }
+.av-viewer-btns { display: flex; gap: 10px; width: min(100%, 420px); }
+.av-viewer-btns .btn { flex: 1; padding: 14px; }
+
+/* ----- Jauge de création du chasseur ----- */
+.hero-gauge { display: flex; flex-direction: column; gap: 8px; padding: 18px 16px; margin-bottom: 4px; }
+.hero-gauge small { font: 600 11px var(--mono); letter-spacing: .22em; color: var(--gold); }
+.hero-gauge b { font: 700 16px var(--display); min-height: 1.4em; }
+.hg-track { height: 10px; border-radius: 5px; background: var(--card2); overflow: hidden; }
+.hg-track i { display: block; height: 100%; width: 96%; background: linear-gradient(90deg, var(--ember), var(--gold), var(--ember)); background-size: 200% 100%; box-shadow: 0 0 14px var(--gold); transform-origin: left; animation: hg-fill 60s cubic-bezier(.35, .45, .55, 1) both, hg-shine 1.4s linear infinite; }
+@keyframes hg-fill { from { transform: scaleX(.02); } }
+@keyframes hg-shine { to { background-position: -200% 0; } }
+.hero-gauge em { font-style: normal; font-size: 12.5px; color: var(--muted); }
+
+/* ----- Réglages ----- */
+.set-title { margin: 22px 2px 10px; font: 600 11px var(--mono); letter-spacing: .22em; color: var(--gold); text-transform: uppercase; }
+.set-group { border-radius: 16px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+.set-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 14px; text-align: left; border-bottom: 1px solid var(--line); color: var(--text); }
+.set-row:last-child { border-bottom: 0; }
+.set-ico { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 17px; color: var(--gold); background: color-mix(in srgb, var(--ember) 14%, transparent); }
+.set-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.set-txt b { font-weight: 600; font-size: 15px; }
+.set-txt small { font-size: 12.5px; color: var(--muted); }
+.set-row.danger b, .set-row.danger .set-ico { color: #f87171; }
+.set-row.danger .set-ico { background: #f8717122; }
+.chev { font-style: normal; font-size: 22px; color: var(--faint); }
+.switch { flex: none; position: relative; width: 46px; height: 28px; border-radius: 14px; background: var(--card2); border: 1px solid var(--line); transition: background .2s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); transition: transform .2s, background .2s; }
+.switch.on { background: var(--grad); border-color: transparent; }
+.switch.on::after { transform: translateX(18px); background: #fff; }
+.theme-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.theme-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.theme-tile i { width: 100%; height: 44px; border-radius: 9px; background: linear-gradient(135deg, var(--t1), var(--t2)); }
+.theme-tile b { font-size: 12px; font-weight: 600; }
+.theme-tile.on { border-color: var(--gold); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 40%, transparent); }
+
+/* ----- Mes programmes ----- */
+.programs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.program { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 16px; text-align: left; background: var(--card); border: 1px solid var(--line); }
+.pg-ico { font-size: 22px; }
+.program b { font-family: var(--display); font-size: 15px; }
+.program small { font-size: 12px; color: var(--muted); }
+.pg-bar { display: block; height: 5px; margin-top: 6px; border-radius: 3px; background: var(--card2); overflow: hidden; }
+.pg-bar em { display: block; height: 100%; background: var(--grad); }
+
+/* ----- Avancée du jour, version motivante ----- */
+.day-run { display: flex; align-items: center; gap: 14px; }
+.day-run.won { border-color: color-mix(in srgb, var(--ok) 60%, var(--line)); }
+.dr-ring { flex: none; width: 76px; height: 76px; transform: rotate(-90deg); }
+.dr-ring circle { fill: none; stroke-width: 7; }
+.dr-ring .bg { stroke: var(--card2); }
+.dr-ring .fg { stroke: var(--gold); stroke-linecap: round; filter: drop-shadow(0 0 6px var(--gold)); transition: stroke-dashoffset .5s ease; }
+.dr-ring text { transform: rotate(90deg); transform-origin: 40px 40px; text-anchor: middle; font: 800 17px var(--display); fill: var(--text); }
+.dr-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dr-txt b { font: 700 15px var(--display); line-height: 1.3; }
+.dr-risk, .dr-streak { font-size: 12.5px; font-weight: 600; }
+.dr-risk { color: #ff8a5c; animation: bootBlink 1.6s ease-in-out infinite; }
+.dr-streak { color: var(--gold); }
+.main-mission .quest { border: 1.5px solid var(--gold); box-shadow: 0 0 26px -6px var(--gold); }
+a.set-row { text-decoration: none; }
+
+/* ----- Icônes au trait à la place des emojis ----- */
+.visual span .ico { width: 64px; height: 64px; color: var(--gold); filter: drop-shadow(0 0 14px color-mix(in srgb, var(--gold) 50%, transparent)); }
+.visual.thumb span .ico { width: 30px; height: 30px; }
+.pg-ico .ico { width: 24px; height: 24px; color: var(--gold); }
+.set-ico .ico { width: 18px; height: 18px; }
+.dr-risk .ico, .dr-streak .ico { width: 14px; height: 14px; vertical-align: -2px; }
+.empty .ico { width: 34px; height: 34px; color: var(--gold); }
+.art summary .ico { width: 18px; height: 18px; color: var(--gold); vertical-align: -3px; margin-right: 4px; }
+.snd-fab .ico { width: 20px; height: 20px; }
+.base-card small .ico { width: 13px; height: 13px; vertical-align: -2px; }

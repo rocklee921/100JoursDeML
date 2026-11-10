@@ -211,4 +211,5 @@ actions.sound = (el) => {
   snd.prefs.music = snd.prefs.sfx = !on;
   saveSound(); audioInit(); syncMusic(); render();
 };
+cloudBoot();
 render();

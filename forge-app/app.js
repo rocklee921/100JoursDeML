@@ -362,7 +362,8 @@ function startChallenge() {
 // ---------- Calculs de progression ----------
 const doneOn = (d) => (state.log[d] ? Object.keys(state.log[d]) : []);
 const isoDay = (d) => ((parseYmd(d).getDay() + 6) % 7) + 1; // 1 = lundi … 7 = dimanche
-const questsFor = (d) => state.quests.filter((q) => !q.days || q.days.includes(isoDay(d)));
+// `since` : une quête ajoutée en cours de route ne change pas le bilan des jours passés.
+const questsFor = (d) => state.quests.filter((q) => (!q.days || q.days.includes(isoDay(d))) && (!q.since || d >= q.since));
 const needed = (d = today()) => Math.max(1, Math.ceil(questsFor(d).length * VALIDATE_RATIO));
 const dayValidated = (d) => doneOn(d).filter((id) => !id.startsWith("ev")).length >= needed(d);
 const cycleOf = (n = dayNumber()) => Math.floor((n - 1) / CHALLENGE_DAYS) + 1;
@@ -725,7 +726,7 @@ function mangaCard({ kicker, title, text, link, linkAction, seal = true, hero = 
 
 function viewWelcome() {
   return `<section class="screen welcome">
-    <button class="snd-fab" data-action="sound" aria-label="Activer ou couper le son">${typeof snd !== "undefined" && (snd.prefs.music || snd.prefs.sfx) ? "🔊" : "🔇"}</button>
+    <button class="snd-fab" data-action="sound" aria-label="Activer ou couper le son">${typeof snd !== "undefined" && (snd.prefs.music || snd.prefs.sfx) ? ico("volume") : ico("mute")}</button>
     <div class="welcome-art"><img src="assets/welcome-scene.webp" alt="Soul Leveling : un chasseur face aux rangs E à S" fetchpriority="high">${embers()}</div>
     <div class="welcome-body frame">
       <span class="w-kick">◆ L'ÉPREUVE DES ${CHALLENGE_DAYS} JOURS ◆</span>
@@ -882,12 +883,12 @@ function viewBaseline() {
     <h2 class="big-title">Ton point de départ.</h2>
     <p class="sub">Pas besoin d'être prêt. Il suffit de savoir d'où tu pars.</p>
     <div class="base-card">
-      <small>👣 PAS</small>
+      <small>${ico("body")} PAS</small>
       <div class="base-row"><div><b>${steps.toLocaleString("fr-FR")}</b><span>par jour</span></div><div class="bars">${bars}<em></em></div></div>
       <p>${stepsMsg}</p>
     </div>
     <div class="base-card">
-      <small>🌙 SOMMEIL</small>
+      <small>${ico("sleep")} SOMMEIL</small>
       <div class="base-row"><div><b>${String(sleep).replace(".", ",")} h</b><span>par nuit</span></div>
         <div class="sleep-gauge"><div style="width:${Math.min(100, (sleep / 9) * 100)}%"></div><em style="left:${(7.5 / 9) * 100}%"></em></div></div>
       <p>${sleepMsg}</p>
@@ -1231,10 +1232,10 @@ function viewQuests() {
     <header class="day-head">
       ${cyc > 1 ? `<div class="sys-tag">[SYSTÈME] MODE QUOTIDIEN · CYCLE ${ROMAN[cyc] || cyc}</div>` : ""}
       <h1>JOUR ${dayInCycle(day)}<small>/${CHALLENGE_DAYS}</small></h1>
-      <p class="${validated ? "ok" : ""}">${status}</p>
       <div class="xpbar" title="Niveau ${L.lvl}"><div style="width:${(L.cur / L.need) * 100}%"></div></div>
       <div class="xpbar-label"><span>Niv. ${L.lvl}</span><span>${L.cur} / ${L.need} XP</span></div>
     </header>
+    ${dayProgress()}
     ${state.answers.mainGoal ? `<div class="goal-pin">${ico("target")}<span><small>TON OBJECTIF</small>${esc(state.answers.mainGoal)}</span></div>` : ""}
     ${eventCard()}
     <div class="seg">
@@ -1242,7 +1243,7 @@ function viewQuests() {
       <button class="${ui.filter === "done" ? "on" : ""}" data-action="filter" data-v="done">Terminées <i>${finished.length}</i></button>
     </div>
     <div class="quests">
-      ${list.length ? list.map(questCard).join("") : `<div class="empty">${ui.filter === "todo" ? "🏆 Toutes les quêtes du jour sont terminées.<br>Reviens demain, guerrier." : "Aucune quête terminée pour l'instant.<br>La première est la plus dure."}</div>`}
+      ${ui.filter === "todo" ? missionBoard(todo) : list.length ? list.map(questCard).join("") : `<div class="empty">Aucune quête terminée pour l'instant.<br>La première est la plus dure.</div>`}
     </div>
     <blockquote>« ${esc(quote)} »</blockquote>`;
 }
@@ -1376,7 +1377,8 @@ const TOOLS = [
   { id: "nutrition", ico: "food", name: "Nutrition", sub: "Coach et recettes" },
   { id: "revision", ico: "learn", name: "Révisions", sub: "Cartes mémoire" },
   { id: "project", ico: "target", name: "Projet", sub: "Étapes et prochaine action" },
-  { id: "coach", ico: "people", name: "Coach IA", sub: "Pose tes questions" },
+  { id: "report", ico: "compass", name: "Rapport", sub: "Ce que tes données révèlent" },
+  { id: "coach", ico: "people", name: "Coach IA", sub: "Il connaît ta partie" },
   { id: "listen", ico: "mind", name: "Écoute", sub: "Parle de ce que tu vis" },
   { id: "sleep", ico: "sleep", name: "Sommeil", sub: "Hypnose, jeu et sons" },
   { id: "games", ico: "learn", name: "Jeux de l'esprit", sub: "Culture, éloquence, psycho" },
@@ -1386,7 +1388,7 @@ const TOOLS = [
 ];
 
 function viewTools() {
-  if (ui.tool) return `<button class="back-link" data-action="tool" data-v="">${BACK} Outils</button>` + { focus: viewFocus, breath: viewBreath, journal: viewJournal, library: viewLibrary, sport: viewSport, nutrition: viewNutrition, revision: viewRevision, project: viewProject, coach: viewCoach, path: viewPathTool, listen: viewListen, sleep: viewSleep, games: viewGames, look: viewLook, share: viewShare }[ui.tool]();
+  if (ui.tool) return `<button class="back-link" data-action="tool" data-v="">${BACK} Outils</button>` + { focus: viewFocus, breath: viewBreath, journal: viewJournal, library: viewLibrary, sport: viewSport, nutrition: viewNutrition, revision: viewRevision, project: viewProject, coach: viewCoach, path: viewPathTool, report: viewReport, listen: viewListen, sleep: viewSleep, games: viewGames, look: viewLook, share: viewShare }[ui.tool]();
   const m = metrics();
   return `${hud()}
     <h1 class="page-title">Outils</h1>
@@ -1496,7 +1498,7 @@ function viewSport() {
   const sp = (ui.sport = ui.sport || list[0]);
   const name = sportName(sp);
   const plan = SPORT_PLANS[sp] || SPORT_PLANS.other;
-  const banner = visual(`sport-${sp.startsWith("c:") ? "other" : sp}`, SPORT_EMOJI[sp] || SPORT_EMOJI.other);
+  const banner = visual(`sport-${sp.startsWith("c:") ? "other" : sp}`, SPORT_ICO[sp] || SPORT_ICO.other);
   if (ui.session != null) {
     const [title, ex] = plan[ui.session];
     const done = ui.exDone || [];
@@ -1624,7 +1626,7 @@ function coachProfile() {
   const a = state.answers;
   return [`prénom ${state.name}`, a.age && `âge ${a.age}+`, a.status && `situation ${a.status}`, a.field && `domaine ${a.field}`,
     (a.sports || []).length && `sports ${(a.sports || []).map((x) => SPORT_NAMES[x]).join(", ")}`, a.mainGoal && `objectif ${a.mainGoal}`,
-    `rang ${rankFor(levelInfo(totalXp()).lvl).letter}`].filter(Boolean).join(", ");
+    `rang ${rankFor(levelInfo(totalXp()).lvl).letter}`, ...playerSnapshot()].filter(Boolean).join(", ");
 }
 function viewCoach() {
   if (ui.coachMode === "ecoute") ui.coachMode = "projet";
@@ -1634,7 +1636,7 @@ function viewCoach() {
     ${mangaCard({ kicker: "Coach IA", title: "Connecte-toi d'abord.", text: "Le coach répond grâce à l'IA sur le serveur. Crée ton compte dans l'onglet Guilde.", seal: false })}</div>`;
   return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] COACH IA</div>
     <div class="seg wide">${COACH_MODES.map(([k, n]) => `<button class="${mode === k ? "on" : ""}" data-action="coachmode" data-v="${k}">${n}</button>`).join("")}</div>
-    <div class="chat" id="chat">${msgs.length ? msgs.map((m) => `<div class="bubble ${m.role}">${esc(m.content).replace(/\n/g, "<br>")}</div>`).join("")
+    <div class="chat" id="chat">${msgs.length ? msgs.map(coachBubble).join("")
       : `<div class="bubble assistant">${{ sport: "Dis-moi ton sport, ton niveau et ton matériel : je te prépare une séance.", nutrition: "Ton objectif ? Je te propose des repas simples et des recettes.", revision: "Quelle matière, quel examen, quelle date ? Je t'aide à t'organiser ou je t'interroge.", projet: "Raconte-moi ton projet. On va le découper en petites actions." }[mode]}</div>`}
       ${ui.coachBusy ? `<div class="bubble assistant typing">Le coach écrit…</div>` : ""}</div>
     ${ui.coachError ? `<p class="auth-err">${esc(ui.coachError)}</p>` : ""}
@@ -1697,6 +1699,7 @@ function viewPath() {
 
   return `${hud()}
     <h1 class="page-title">Ton parcours</h1>
+    ${programsHub()}
     <div class="stats-row">
       <div class="stat-box"><b>${validatedDays}</b><small>jours validés</small></div>
       <div class="stat-box"><b>${bestStreak()}</b><small>meilleure série</small></div>
@@ -1755,7 +1758,6 @@ function viewProfile() {
   return `<div class="profile-head">
       <button class="avatar ${state.avatar ? "has-img" : ""}" data-action="avatar" style="--rc:${r.color}" aria-label="Changer mon avatar">${state.avatar ? `<img src="${state.avatar}" alt="Mon avatar manga">` : esc(state.name[0].toUpperCase())}<span class="av-emblem">${emblem(r, 54)}</span></button>
       <button class="btn small av-cta" data-action="creator" data-v="1">${ico("rise")} Crée ton chasseur avec l'IA</button>
-      <button class="link av-link" data-action="avatar">Filtre manga rapide (hors ligne)</button>
       <h1>${esc(state.name)}</h1>
       <p>${r.name} · Niveau ${L.lvl}${mbtiOf(state.answers) ? ` · ${mbtiOf(state.answers)}` : ""}</p>
     </div>
@@ -1771,6 +1773,7 @@ function viewProfile() {
         .map((q) => `<div class="mq"><span class="mq-ico" style="color:${STATS[q.stat].color}">${sIco(q.stat)}</span><div><b>${esc(q.title)}</b><small>+${q.xp} XP</small></div>
           <button class="icon-btn danger" data-action="del" data-id="${esc(q.id)}" aria-label="Supprimer">✕</button></div>`)
         .join("")}</div>
+      <p class="sub small">Crée ta propre quête : elle s'ajoute à tes missions de chaque jour et rapporte 20 XP à l'attribut choisi chaque fois que tu la fais.</p>
       <form class="add-form" data-action="add">
         <input name="title" maxlength="40" placeholder="Nouvelle quête (ex : 10 min de guitare)" required>
         <div class="add-row">
@@ -1779,19 +1782,7 @@ function viewProfile() {
         </div>
       </form>
     </section>
-    <section class="card">
-      <h3>Réglages</h3>
-      <div class="theme-pick"><span>Interface</span><div class="seg wide">${Object.entries(THEMES).map(([k, n]) => `<button class="${(state.theme || "forge") === k ? "on" : ""}" data-action="theme" data-v="${k}">${n}</button>`).join("")}</div></div>
-      ${NATIVE ? `<button class="row-btn" data-action="reminders">${ico("bolt")} Rappels quotidiens : ${state.reminders && state.reminders.on ? "activés" : "désactivés"}</button>` : ""}
-      ${typeof snd !== "undefined" ? `<button class="row-btn" data-action="sound" data-v="music">${ico("wind")} Musique d'ambiance : ${snd.prefs.music ? "activée" : "coupée"}</button>
-      <button class="row-btn" data-action="sound" data-v="sfx">${ico("bolt")} Bruitages : ${snd.prefs.sfx ? "activés" : "coupés"}</button>` : ""}
-      <a class="row-btn" href="privacy.html" target="_blank" rel="noopener">${ico("shield")} Politique de confidentialité</a>
-      ${cloud.user ? `<button class="row-btn danger" data-action="delaccount">${ico("lock")} Supprimer mon compte</button>` : ""}
-      <button class="row-btn" data-action="help">💬 Besoin de parler à quelqu'un ?</button>
-      <button class="row-btn" data-action="how">📜 Pourquoi ${CHALLENGE_DAYS} jours ?</button>
-      <button class="row-btn danger" data-action="reset">↺ Recommencer l'épreuve</button>
-    </section>
-    <p class="foot">Tes données restent sur ton appareil.</p>`;
+    ${viewSettings()}`;
 }
 
 // ---------- Modales & effets ----------
@@ -1937,10 +1928,11 @@ const HERO_OPTS = [
   ["build", "Corpulence", [["slim", "Mince"], ["athletic", "Athlétique"], ["strong", "Costaud"], ["round", "Rond"]]],
   ["beard", "Barbe", [["none", "Aucune"], ["stubble", "Courte"], ["beard", "Barbe"]]],
   ["glasses", "Lunettes", [["no", "Non"], ["yes", "Oui"]]],
+  ["jewelry", "Bijoux", [["none", "Aucun"], ["earrings", "Boucles d'oreilles"], ["necklace", "Collier"], ["both", "Les deux"]]],
   ["outfit", "Tenue", [["hunter", "Chasseur"], ["street", "Streetwear"], ["samurai", "Samouraï"], ["sport", "Sport"], ["mage", "Mage"]]],
 ];
 function viewCreator() {
-  const t = (ui.hero = ui.hero || { gender: "man", skin: "s3", hair: "short", hairColor: "black", eyes: "dark", build: "athletic", beard: "none", glasses: "no", outfit: "hunter" });
+  const t = (ui.hero = ui.hero || { gender: "man", skin: "s3", hair: "short", hairColor: "black", eyes: "dark", build: "athletic", beard: "none", glasses: "no", jewelry: "none", outfit: "hunter" });
   if (!cloud.enabled || !cloud.user) {
     return `<button class="back-link" data-action="creator" data-v="">${BACK} Profil</button>
       ${mangaCard({ kicker: "Crée ton chasseur", title: "Connecte-toi d'abord.", text: "La création par IA se fait sur le serveur. Crée ton compte dans l'onglet Guilde, puis reviens ici.", seal: false })}
@@ -1957,11 +1949,12 @@ function viewCreator() {
         : `<button class="chip-s ${t[k] === v ? "on" : ""}" data-action="htrait" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div></div>`).join("")}
       <div class="cr-row"><span>Selfie (facultatif)</span>
         <div class="cr-selfie">${ui.selfie ? `<img src="${ui.selfie}" alt="Ton selfie"><button class="chip-s" data-action="hselfie" data-v="clear">Retirer</button>`
-          : `<button class="chip-s" data-action="hselfie">${ico("camera")} Ajouter un selfie</button>`}</div>
+          : `<button class="chip-s" data-action="hselfie">${ico("camera")} Prendre un selfie</button><button class="chip-s" data-action="hselfie" data-v="gallery">Choisir dans ma galerie</button>`}</div>
         ${ui.selfie ? `<label class="consent"><input type="checkbox" id="h-consent" ${ui.consent ? "checked" : ""}> J'accepte que ma photo soit envoyée à OpenAI pour dessiner mon personnage. Elle n'est pas conservée par Soul Leveling.</label>` : ""}
       </div>
     </div>
     ${ui.heroError ? `<p class="auth-err">${esc(ui.heroError)}</p>` : ""}
+    ${ui.heroBusy ? heroGauge() : ""}
     <button class="btn primary" data-action="hgen" ${ui.heroBusy ? "disabled" : ""}>${ui.heroBusy ? "Le Système dessine ton chasseur…" : ui.heroResult ? "Générer une autre version" : "Générer mon chasseur"}</button>
     <p class="sub small center">3 créations par mois. Ton rang actuel change l'aura de ton personnage.</p>`;
 }
@@ -2060,7 +2053,6 @@ function mangaFilter(file) {
 }
 const avatarInput = document.createElement("input");
 Object.assign(avatarInput, { type: "file", accept: "image/*", hidden: true });
-avatarInput.setAttribute("capture", "user");
 document.body.appendChild(avatarInput);
 avatarInput.addEventListener("change", async () => {
   const file = avatarInput.files && avatarInput.files[0];
@@ -2273,6 +2265,8 @@ const actions = {
   },
   hselfie(el) {
     if (el.dataset.v === "clear") { ui.selfie = null; return render(); }
+    if (el.dataset.v === "gallery") selfieInput.removeAttribute("capture");
+    else selfieInput.setAttribute("capture", "user");
     selfieInput.value = "";
     selfieInput.click();
   },
@@ -2280,7 +2274,8 @@ const actions = {
     const box = document.getElementById("h-consent");
     if (ui.selfie && !(box && box.checked)) { ui.heroError = "Coche la case d'accord pour utiliser ton selfie, ou retire-le."; return render(); }
     ui.consent = !!(box && box.checked);
-    ui.heroBusy = true; ui.heroError = ""; render();
+    ui.heroBusy = true; ui.heroStart = Date.now(); ui.heroError = ""; render();
+    const g = document.querySelector(".hero-gauge"); if (g) g.scrollIntoView({ block: "center", behavior: "smooth" });
     try {
       const traits = { ...ui.hero, rank: rankFor(levelInfo(totalXp()).lvl).letter };
       const r = await cloud.api.generateHero({ traits, selfie: ui.selfie || undefined });
@@ -2537,7 +2532,7 @@ $app.addEventListener("submit", async (e) => {
   const f = e.target;
   const title = f.title.value.trim();
   if (!title) return;
-  state.quests.push({ id: "c-" + Date.now().toString(36), title, sub: "Quête personnelle", stat: f.stat.value, xp: 20, custom: true });
+  state.quests.push({ id: "c-" + Date.now().toString(36), title, sub: "Quête personnelle", stat: f.stat.value, xp: 20, custom: true, since: today() });
   save();
   render();
 });
@@ -2551,11 +2546,10 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-cloudBoot();
 scheduleReminders();
 
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 
-render();
+// Le premier affichage et la connexion au serveur se font à la fin de sound.js, quand tous les scripts sont chargés.
