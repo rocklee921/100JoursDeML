@@ -1499,7 +1499,7 @@ function viewSport() {
   const sp = (ui.sport = ui.sport || list[0]);
   const name = sportName(sp);
   const plan = SPORT_PLANS[sp] || SPORT_PLANS.other;
-  const banner = visual(`sport-${sp.startsWith("c:") ? "other" : sp}`, SPORT_ICO[sp] || SPORT_ICO.other);
+  const banner = visual(`sport-${sp.startsWith("c:") ? "other" : sp}`, SPORT_ICO[sp] || SPORT_ICO.other, "", "sport-other");
   if (ui.session != null) {
     const [title, ex] = plan[ui.session];
     const done = ui.exDone || [];

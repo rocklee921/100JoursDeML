@@ -10,7 +10,8 @@ const cover = (key, alt) => `<span class="cover"><i>${esc(alt[0])}</i>${COVERS[k
 // Le visuel généré s'affiche dès que le fichier existe. Sinon, on garde le bandeau illustré.
 // Image d'illustration dans une ligne ; elle disparaît si le fichier n'existe pas.
 const shot = (name) => name ? `<img class="shot" src="assets/art/${name}.jpg" alt="" loading="lazy" onerror="this.remove()">` : "";
-const visual = (name, icon, cls = "") => `<div class="visual ${cls}"><span>${ico(icon)}</span><img src="assets/art/${name}.jpg" alt="" loading="lazy" onerror="this.remove()"></div>`;
+// fallback : image de secours si celle demandée n'existe pas (sports sans bannière dédiée).
+const visual = (name, icon, cls = "", fallback = "") => `<div class="visual ${cls}"><span>${ico(icon)}</span><img src="assets/art/${name}.jpg" alt="" loading="lazy" onerror="${fallback ? `if(!this.dataset.f){this.dataset.f=1;this.src='assets/art/${fallback}.jpg'}else this.remove()` : "this.remove()"}"></div>`;
 const shuffled = (a) => { const x = [...a]; for (let i = x.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [x[i], x[j]] = [x[j], x[i]]; } return x; };
 
 function pickerInput(capture) {
@@ -167,7 +168,8 @@ function missionBoard(todo) {
 }
 
 // ---------- Widgets iPhone : l'état du jour est envoyé à chaque changement ----------
-const widgetBridge = NATIVE && window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin("WidgetBridge") : null;
+// Le pont natif n'expose pas registerPlugin (réservé au paquet @capacitor/core) : on passe par nativePromise.
+const widgetBridge = NATIVE && window.Capacitor.nativePromise ? { update: (o) => window.Capacitor.nativePromise("WidgetBridge", "update", o) } : null;
 let lastWidget = "";
 function syncWidget() {
   if (!widgetBridge || !state) return;

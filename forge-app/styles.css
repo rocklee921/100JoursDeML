@@ -1284,8 +1284,8 @@ a.set-row { text-decoration: none; }
 .lucid .options { margin: 10px 0; }
 
 /* ----- Images dans les lignes, jeu du souffle ----- */
-.shot { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; margin-bottom: 10px; border: 1px solid var(--line); background: var(--panel); }
-.art .shot { margin-top: 10px; aspect-ratio: 16 / 10; }
+.shot { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; margin-bottom: 10px; border: 1px solid var(--line); background: var(--panel); }
+.art .shot { margin-top: 10px; }
 .breath-stage { min-height: 76vh; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .breath-stage .moon { animation: none; transform: scale(.8); opacity: .55; }
 .breath-stage #sl-line { min-height: 0; font: 800 30px var(--display); opacity: 1; }
