@@ -165,8 +165,9 @@ function duoHome() {
 }
 
 // ---------- Arène : accueil ----------
-actions.arena = (el) => { ui.arena = el.dataset.v || null; ui.om = null; ui.duo = null; render(); window.scrollTo(0, 0); };
+actions.arena = (el) => { ui.arena = el.dataset.v || null; ui.om = null; ui.duo = null; net.err = ""; render(); window.scrollTo(0, 0); };
 function viewArena() {
+  if (net.ch || ui.arena === "net") return netView();
   if (ui.om) return omView();
   if (ui.duo) return duoView();
   if (ui.arena === "duo") return duoHome();
@@ -174,10 +175,146 @@ function viewArena() {
     <figure class="ego-panel"><img src="assets/art/game-ombres.jpg" alt="" onerror="this.remove()"><figcaption><small>5 À 10 JOUEURS · UN SEUL TÉLÉPHONE</small><b>Les Ombres</b></figcaption></figure>
     <p class="sub">Des Ombres se cachent parmi les Chasseurs. La nuit, elles font disparaître un joueur. Le jour, tout le monde débat et vote pour les démasquer. Mentir, convaincre, déduire.</p>
     <div class="om-roles intro">${Object.values(OM_ROLES).map(([n, d, c]) => `<div style="--rc:${c}"><b>${n}</b><small>${d}</small></div>`).join("")}</div>
-    <button class="btn primary" data-action="omsetup">Nouvelle partie</button></div>`;
+    <button class="btn primary" data-action="omsetup">Jouer sur un seul téléphone</button>
+    <button class="btn ghost" data-action="arena" data-v="net">Jouer en ligne, chacun sur son téléphone</button></div>`;
   return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] ARÈNE</div><h2 class="big-title">Joue avec les tiens.</h2>
     <p class="sub">Des jeux de stratégie et de lien, à jouer ensemble sur un seul téléphone.</p>
     <button class="arena-card" data-action="arena" data-v="ombres"><img src="assets/art/game-ombres.jpg" alt="" loading="lazy" onerror="this.remove()"><div><small>DÉDUCTION · 5 À 10 JOUEURS</small><b>Les Ombres</b><em>Qui ment autour de la table ?</em></div></button>
     <button class="arena-card" data-action="arena" data-v="duo"><img src="assets/art/game-duo.jpg" alt="" loading="lazy" onerror="this.remove()"><div><small>COUPLE · 2 JOUEURS</small><b>Duo</b><em>Mieux se connaître, mieux décider à deux.</em></div></button>
     <button class="arena-card" data-action="program" data-v="games"><img src="assets/art/tool-games.jpg" alt="" loading="lazy" onerror="this.remove()"><div><small>SOLO</small><b>Jeux de l'esprit</b><em>Culture, mots, psychologie, éloquence.</em></div></button></div>`;
+}
+
+// ---------- Les Ombres en ligne : chacun sur son téléphone, l'hôte arbitre ----------
+// Un salon est un canal temps réel. L'hôte garde la vérité de la partie et diffuse l'état ; les autres envoient leurs actions.
+const net = { ch: null, code: "", me: null, host: false, lobby: [], s: null, role: null, mates: [], picks: [], peek: null, chat: [], sent: false, sel: null, g: null, err: "" };
+const netId = () => Math.random().toString(36).slice(2, 10);
+const netSend = (p) => net.ch && net.ch.send({ type: "broadcast", event: "m", payload: p });
+function netLeave() { if (net.ch) { if (net.host) netSend({ t: "bye" }); cloud.client.removeChannel(net.ch); } Object.assign(net, { ch: null, code: "", host: false, lobby: [], s: null, role: null, mates: [], picks: [], peek: null, chat: [], sent: false, sel: null, g: null }); }
+function netJoin(code, name, host) {
+  if (!cloud.client) { net.err = "Le mode en ligne n'est pas disponible sur cet appareil."; return render(); }
+  netLeave();
+  Object.assign(net, { code, host, me: { id: netId(), name }, err: "", joining: true });
+  const ch = (net.ch = cloud.client.channel("ombres-" + code, { config: { broadcast: { self: false }, presence: { key: net.me.id } } }));
+  ch.on("presence", { event: "sync" }, () => {
+    net.lobby = Object.values(ch.presenceState()).map((a) => a[0]).filter(Boolean).sort((a, b) => a.at - b.at);
+    if (net.host && net.g) netBroadcast();
+    if (!net.host && !net.s && net.lobby.length && !net.lobby.some((p) => p.host) && !net.joining) net.err = "Aucun salon ouvert avec ce code.";
+    render();
+  });
+  ch.on("broadcast", { event: "m" }, ({ payload }) => netOn(payload));
+  ch.subscribe(async (st) => {
+    if (st === "SUBSCRIBED") { await ch.track({ id: net.me.id, name, host, at: Date.now() }); setTimeout(() => { net.joining = false; if (!net.host && !net.lobby.some((p) => p.host)) net.err = "Aucun salon ouvert avec ce code. Vérifie le code avec l'hôte."; render(); }, 2500); }
+    else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT") { net.err = "Connexion au salon impossible. Vérifie ton réseau."; net.joining = false; render(); }
+  });
+  render();
+}
+// Hôte : état public envoyé à tous. Les rôles ne partent que pour les joueurs éliminés ou en fin de partie.
+function netPublic() {
+  const G = net.g, end = G.phase === "end", alive = G.players.filter((p) => p.alive), box = G.phase === "night" ? G.acts : G.phase === "vote" ? G.votes : {};
+  return { phase: G.phase, day: G.day, winner: G.winner || "", info: G.info || {}, done: alive.filter((p) => box[p.id] !== undefined).length, total: alive.length,
+    players: G.players.map((p) => ({ id: p.id, name: p.name, alive: p.alive, role: end || !p.alive ? p.role : "" })) };
+}
+function netBroadcast() { net.s = netPublic(); netSend({ t: "state", s: net.s }); render(); }
+function netWinner() { const a = net.g.players.filter((p) => p.alive), o = a.filter((p) => p.role === "ombre").length; return o === 0 ? "chasseurs" : o >= a.length - o ? "ombres" : ""; }
+function netHostStart() {
+  const ps = net.lobby.slice(0, 10), n = ps.length, roles = [...Array(n >= 10 ? 3 : n >= 7 ? 2 : 1).fill("ombre"), "oracle", ...(n >= 6 ? ["gardien"] : [])];
+  while (roles.length < n) roles.push("chasseur");
+  const deck = shuffled(roles);
+  net.g = { players: ps.map((p, i) => ({ id: p.id, name: p.name, role: deck[i], alive: true })), day: 0, phase: "roles", acts: {}, votes: {}, lastGuard: null, info: {} };
+  for (const p of net.g.players) { const m = { t: "role", to: p.id, role: p.role, mates: p.role === "ombre" ? net.g.players.filter((x) => x.role === "ombre" && x.id !== p.id).map((x) => x.name) : [] }; p.id === net.me.id ? netOn(m) : netSend(m); }
+  netBroadcast();
+}
+function netHostNight() { const G = net.g; G.phase = "night"; G.day++; G.acts = {}; G.info = {}; netBroadcast(); }
+function netHostAct(from, target) {
+  const G = net.g, me = G.players.find((p) => p.id === from);
+  if (!me || !me.alive) return;
+  if (G.phase === "night" && G.acts[from] === undefined) {
+    G.acts[from] = target;
+    if (me.role === "oracle") { const t = G.players.find((p) => p.id === target), m = { t: "peek", to: from, name: t.name, ombre: t.role === "ombre" }; from === net.me.id ? netOn(m) : netSend(m); }
+    if (me.role === "ombre") { const om = G.players.filter((p) => p.role === "ombre"), list = om.filter((p) => G.acts[p.id] !== undefined).map((p) => `${p.name} vise ${G.players.find((x) => x.id === G.acts[p.id]).name}`), m = { t: "picks", to: om.map((p) => p.id), list }; netOn(m); netSend(m); }
+    if (G.players.filter((p) => p.alive).every((p) => G.acts[p.id] !== undefined)) return netHostDawn();
+  } else if (G.phase === "vote" && G.votes[from] === undefined) {
+    G.votes[from] = target;
+    if (G.players.filter((p) => p.alive).every((p) => G.votes[p.id] !== undefined)) return netHostExile();
+  }
+  netBroadcast();
+}
+function netHostDawn() {
+  const G = net.g, tally = {};
+  G.players.filter((p) => p.alive && p.role === "ombre").forEach((p) => { const v = G.acts[p.id]; if (v !== undefined) tally[v] = (tally[v] || 0) + 1; });
+  const g = G.players.find((p) => p.alive && p.role === "gardien"), guard = g ? G.acts[g.id] : undefined, victim = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0];
+  G.lastGuard = guard;
+  const dead = victim !== undefined && victim !== guard ? G.players.find((p) => p.id === victim) : null;
+  if (dead) dead.alive = false;
+  G.info = { dead: dead ? dead.name : "", deadRole: dead ? dead.role : "", saved: victim !== undefined && victim === guard };
+  G.winner = netWinner(); G.phase = G.winner ? "end" : "dawn"; if (G.winner) awardExtra("arena-ombres", 20, "SOC", 1); netBroadcast();
+}
+function netHostExile() {
+  const G = net.g, tally = {};
+  Object.values(G.votes).forEach((v) => { if (v) tally[v] = (tally[v] || 0) + 1; });
+  const top = Object.keys(tally).sort((a, b) => tally[b] - tally[a]), tie = top.length > 1 && tally[top[0]] === tally[top[1]], out = top.length && !tie ? G.players.find((p) => p.id === top[0]) : null;
+  if (out) out.alive = false;
+  G.info = { exiled: out ? out.name : "", exiledRole: out ? out.role : "", votes: Object.entries(G.votes).map(([a, b]) => [G.players.find((p) => p.id === a).name, b ? G.players.find((p) => p.id === b).name : "personne"]) };
+  G.votes = {}; G.winner = netWinner(); G.phase = G.winner ? "end" : "exile"; if (G.winner) awardExtra("arena-ombres", 20, "SOC", 1); netBroadcast();
+}
+function netOn(m) {
+  if (m.t === "state" && !net.host) { const was = net.s && net.s.phase; net.s = m.s; if (was !== m.s.phase) { net.sent = false; net.sel = null; if (m.s.phase === "night") { net.peek = null; net.picks = []; } if (m.s.phase === "end") awardExtra("arena-ombres", 20, "SOC", 1); play("system"); vibrate(30); } }
+  else if (m.t === "role" && m.to === net.me.id) { net.role = m.role; net.mates = m.mates; }
+  else if (m.t === "peek" && m.to === net.me.id) net.peek = m;
+  else if (m.t === "picks" && m.to.includes(net.me.id)) net.picks = m.list;
+  else if (m.t === "chat") { net.chat = [...net.chat, m].slice(-40); setTimeout(() => { const c = document.querySelector(".net-chat"); if (c) c.scrollTop = c.scrollHeight; }, 30); }
+  else if (m.t === "bye" && !net.host) { netLeave(); net.err = "L'hôte a fermé le salon."; }
+  else if (net.host && (m.t === "act" || m.t === "vote")) return netHostAct(m.from, m.target);
+  render();
+}
+actions.netcreate = () => { const n = (document.getElementById("net-name").value.trim() || "Hôte").slice(0, 14); state.netName = n; save(); netJoin(Array.from({ length: 5 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ"[(Math.random() * 23) | 0]).join(""), n, true); };
+actions.netjoin = () => { const n = (document.getElementById("net-name").value.trim() || "Joueur").slice(0, 14), c = document.getElementById("net-code").value.trim().toUpperCase(); if (c.length !== 5) { net.err = "Le code du salon fait 5 lettres."; return render(); } state.netName = n; save(); netJoin(c, n, false); };
+actions.netquit = () => { netLeave(); net.err = ""; ui.arena = "ombres"; render(); };
+actions.netstart = () => { if (net.host && net.lobby.length >= 4) netHostStart(); };
+actions.netnext = () => { if (!net.host) return; const G = net.g; if (G.phase === "roles" || G.phase === "exile") netHostNight(); else if (G.phase === "dawn") { G.phase = "day"; netBroadcast(); } else if (G.phase === "day") { G.phase = "vote"; G.votes = {}; netBroadcast(); } else if (G.phase === "night") netHostDawn(); else if (G.phase === "vote") netHostExile(); };
+actions.netsel = (el) => { net.sel = el.dataset.v; render(); };
+actions.netact = () => {
+  if (net.sel === null || net.sent) return;
+  net.sent = true; const m = { t: net.s.phase === "vote" ? "vote" : "act", from: net.me.id, target: net.sel === "none" ? "" : net.sel };
+  net.host ? netHostAct(m.from, m.target) : netSend(m); if (!net.host) render();
+};
+actions.netchat = () => { const i = document.getElementById("net-msg"), t = i && i.value.trim().slice(0, 200); if (!t) return; const m = { t: "chat", name: net.me.name, text: t }; netSend(m); netOn(m); const j = document.getElementById("net-msg"); if (j) j.focus(); };
+actions.netreplay = () => { if (net.host) { net.g = null; net.s = null; net.role = null; netSend({ t: "state", s: { phase: "lobby", players: [] } }); render(); } };
+function netView() {
+  const quit = `<button class="back-link" data-action="netquit">${BACK} Quitter le salon</button>`, tag = (t) => `<div class="sys-tag">[LES OMBRES · EN LIGNE] ${t}</div>`, S = net.s && net.s.phase !== "lobby" ? net.s : null;
+  if (!net.ch) return `<div class="tool-view left om"><button class="back-link" data-action="arena" data-v="ombres">${BACK} Les Ombres</button>${tag("SALON")}<h2 class="big-title">Jouer à distance.</h2>
+    <p class="sub">Chacun sur son téléphone, de 4 à 10 joueurs. L'un crée le salon et donne le code aux autres. Pour débattre, utilisez la discussion du jeu ou un appel de groupe.</p>
+    ${net.err ? `<p class="net-err">${esc(net.err)}</p>` : ""}
+    <input id="net-name" class="om-name" maxlength="14" placeholder="Ton prénom" value="${esc(state.netName || "")}" autocomplete="off">
+    <button class="btn primary" data-action="netcreate">Créer un salon</button>
+    <div class="net-join"><input id="net-code" class="om-name" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters"><button class="btn ghost" data-action="netjoin">Rejoindre</button></div></div>`;
+  if (!S) return `<div class="tool-view left om">${quit}${tag("SALON")}<div class="om-pass"><small>CODE DU SALON</small><b class="net-code">${net.code}</b><p class="sub">${net.host ? "Donne ce code aux autres joueurs." : net.err ? esc(net.err) : "En attente de l'hôte."}</p></div>
+    <div class="om-alive">${net.lobby.map((p) => `<span>${esc(p.name)}${p.host ? " · hôte" : ""}</span>`).join("") || "<span>Connexion…</span>"}</div>
+    ${net.host ? `<button class="btn primary" data-action="netstart" ${net.lobby.length < 4 ? "disabled" : ""}>${net.lobby.length < 4 ? `Encore ${4 - net.lobby.length} joueur${4 - net.lobby.length > 1 ? "s" : ""} pour lancer` : `Lancer la partie à ${Math.min(10, net.lobby.length)}`}</button>` : ""}</div>`;
+  const me = S.players.find((p) => p.id === net.me.id), alive = S.players.filter((p) => p.alive), dead = !me || !me.alive, [rn, rd, col] = OM_ROLES[net.role || "chasseur"];
+  const roster = `<div class="om-alive">${S.players.map((p) => `<span class="${p.alive ? "" : "dead"}">${esc(p.name)}${p.role ? ` · ${OM_ROLES[p.role][0]}` : ""}</span>`).join("")}</div>`;
+  const hostBtn = (label) => (net.host ? `<button class="btn primary" data-action="netnext">${label}</button>` : `<p class="sub small">L'hôte fait avancer la partie.</p>`);
+  const wait = `<p class="net-wait">${S.done}/${S.total} joueurs ont choisi</p>${net.host ? `<button class="link" data-action="netnext">Forcer la suite sans attendre</button>` : ""}`;
+  const pick = (list, q, btn, none) => `<h2 class="j-prompt">${q}</h2><div class="om-grid">${list.map((p) => `<button class="${net.sel === p.id ? "on" : ""}" data-action="netsel" data-v="${p.id}">${esc(p.name)}</button>`).join("")}${none ? `<button class="${net.sel === "none" ? "on" : ""}" data-action="netsel" data-v="none">Personne</button>` : ""}</div><button class="btn primary" data-action="netact" ${net.sel === null ? "disabled" : ""}>${btn}</button>`;
+  const mine = `<div class="net-me" style="--rc:${col}"><small>TON RÔLE</small><b>${rn}</b></div>`;
+  let body;
+  if (S.phase === "roles") body = `<div class="om-card" style="--rc:${col}"><img src="assets/art/om-${net.role}.jpg" alt="" onerror="this.remove()"><small>TON RÔLE · GARDE-LE SECRET</small><b>${rn}</b><p>${rd}</p>${net.mates.length ? `<em>Ton allié dans l'ombre : ${esc(net.mates.join(", "))}</em>` : ""}</div>${hostBtn("Tout le monde a lu : la nuit tombe")}`;
+  else if (S.phase === "night") {
+    const others = alive.filter((p) => p.id !== net.me.id);
+    body = dead ? `<p class="sub">Tu es éliminé. Tu observes en silence.</p>${wait}` : net.sent ? `${net.peek ? `<div class="om-card" style="--rc:${OM_ROLES.oracle[2]}"><small>VISION DE L'ORACLE</small><b>${esc(net.peek.name)}</b><p>${net.peek.ombre ? "C'est une Ombre." : "Ce n'est pas une Ombre."}</p></div>` : `<p class="sub">Ton choix est enregistré.</p>`}${net.picks.length ? `<p class="sub small">${esc(net.picks.join(" · "))}</p>` : ""}${wait}`
+      : net.role === "ombre" ? `${net.picks.length ? `<p class="sub small">${esc(net.picks.join(" · "))}</p>` : ""}${pick(others.filter((p) => !net.mates.includes(p.name)), "Qui les Ombres font-elles disparaître cette nuit ?", "Valider")}`
+      : net.role === "oracle" ? pick(others, "De qui veux-tu connaître la vraie nature ?", "Voir sa nature")
+      : net.role === "gardien" ? pick(alive, "Qui protèges-tu cette nuit ?", "Protéger")
+      : pick(others, "Qui soupçonnes-tu le plus ? Ton choix reste secret.", "Valider");
+    body = mine + body;
+  } else if (S.phase === "dawn") body = `<div class="om-card" style="--rc:${S.info.dead ? "#f43f5e" : "#4ade80"}"><small>CETTE NUIT</small><b>${S.info.dead ? esc(S.info.dead) : "Personne"}</b><p>${S.info.dead ? `a été emporté par les Ombres. Son rôle : ${OM_ROLES[S.info.deadRole][0]}.` : S.info.saved ? "n'a disparu. Le Gardien a protégé la bonne personne." : "n'a disparu."}</p></div>${roster}${hostBtn("Ouvrir le débat")}`;
+  else if (S.phase === "day") body = `${mine}${roster}<div class="net-chat">${net.chat.map((c) => `<p><b>${esc(c.name)}</b> ${esc(c.text)}</p>`).join("") || `<p class="sub small">Accusez, défendez-vous, bluffez. Les messages s'affichent ici.</p>`}</div>
+      ${dead ? `<p class="sub small">Les joueurs éliminés ne parlent plus.</p>` : `<div class="net-join"><input id="net-msg" class="om-name" maxlength="200" placeholder="Ton message" autocomplete="off"><button class="btn ghost" data-action="netchat">Envoyer</button></div>`}${hostBtn("Passer au vote")}`;
+  else if (S.phase === "vote") body = dead ? `<p class="sub">Tu es éliminé. Tu ne votes plus.</p>${wait}` : net.sent ? `<p class="sub">Ton vote est enregistré.</p>${wait}` : pick(alive.filter((p) => p.id !== net.me.id), "Qui veux-tu éliminer ?", "Voter", true);
+  else if (S.phase === "exile") body = `<div class="om-card" style="--rc:${S.info.exiled ? OM_ROLES[S.info.exiledRole][2] : "#94a3b8"}"><small>LE GROUPE A DÉCIDÉ</small><b>${S.info.exiled ? esc(S.info.exiled) : "Personne"}</b><p>${S.info.exiled ? `est éliminé. Son rôle était : ${OM_ROLES[S.info.exiledRole][0]}.` : "n'est éliminé : égalité des voix."}</p></div>
+      <div class="net-votes">${(S.info.votes || []).map(([a, b]) => `<p><b>${esc(a)}</b> a voté ${esc(b)}</p>`).join("")}</div>${hostBtn("La nuit tombe")}`;
+  else body = `<h2 class="big-title">${S.winner === "ombres" ? "Les Ombres ont gagné." : "Les Chasseurs ont gagné."}</h2><p class="sub">+20 XP de Lien, une fois par jour.</p>
+      <div class="om-roles">${S.players.map((p) => `<div class="${p.alive ? "" : "dead"}" style="--rc:${OM_ROLES[p.role || "chasseur"][2]}"><b>${esc(p.name)}</b><small>${OM_ROLES[p.role || "chasseur"][0]}</small></div>`).join("")}</div>${net.host ? `<button class="btn primary" data-action="netreplay">Nouvelle partie avec le même salon</button>` : ""}`;
+  const names = { roles: "RÔLES", night: `NUIT ${S.day}`, dawn: `JOUR ${S.day}`, day: `JOUR ${S.day} · DÉBAT`, vote: `JOUR ${S.day} · VOTE`, exile: `JOUR ${S.day}`, end: "FIN DE PARTIE" };
+  return `<div class="tool-view left om ${S.phase === "night" ? "night" : ""}">${quit}${tag(`${names[S.phase]} · SALON ${net.code}`)}${body}</div>`;
 }
