@@ -379,7 +379,7 @@ function startChallenge() {
 const doneOn = (d) => (state.log[d] ? Object.keys(state.log[d]) : []);
 const isoDay = (d) => ((parseYmd(d).getDay() + 6) % 7) + 1; // 1 = lundi … 7 = dimanche
 // `since` : une quête ajoutée en cours de route ne change pas le bilan des jours passés.
-const questsFor = (d) => state.quests.filter((q) => (!q.days || q.days.includes(isoDay(d))) && (!q.since || d >= q.since));
+const questsFor = (d) => state.quests.filter((q) => (!q.days || q.days.includes(isoDay(d))) && (!q.since || d >= q.since) && (!q.until || d <= q.until));
 const needed = (d = today()) => Math.max(1, Math.ceil(questsFor(d).length * VALIDATE_RATIO));
 const dayValidated = (d) => doneOn(d).filter((id) => !id.startsWith("ev")).length >= needed(d);
 const cycleOf = (n = dayNumber()) => Math.floor((n - 1) / CHALLENGE_DAYS) + 1;
@@ -1252,6 +1252,9 @@ function viewQuests() {
       <div class="xpbar" title="Niveau ${L.lvl}"><div style="width:${(L.cur / L.need) * 100}%"></div></div>
       <div class="xpbar-label"><span>Niv. ${L.lvl}</span><span>${L.cur} / ${L.need} XP</span></div>
     </header>
+    ${chapterCard()}
+    ${mentorCard()}
+    ${chapterBossCard()}
     ${heroCard(true)}
     ${dayProgress()}
     ${ritualCard()}
@@ -1296,6 +1299,7 @@ function questCard(q) {
       <div class="q-tags"><span class="tag">${ico("bolt")} ${s} j</span><span class="tag stat">${sIco(q.stat)} ${st.label}</span>${q.proof === "photo" ? `<span class="tag">${ico("camera")} Photo</span>` : ""}</div>
       <div class="q-title">${esc(q.title)}</div>
       <div class="q-sub">${esc(q.sub || "")}</div>
+      ${done || !questWhy(q) ? "" : `<div class="q-why">${esc(questWhy(q))}</div>`}
     </div>
     <div class="q-side"><span class="q-xp">+${q.xp} XP</span>${done && state.log[today()][q.id].photo
       ? `<img class="q-photo" src="${state.log[today()][q.id].photo}" alt="Photo de preuve">`
@@ -1764,7 +1768,7 @@ function viewProfile() {
     </section>
     <section class="card">
       <h3>Mes quêtes quotidiennes</h3>
-      <div class="my-quests">${state.quests
+      <div class="my-quests">${state.quests.filter((q) => !q.until)
         .map((q) => `<div class="mq"><span class="mq-ico" style="color:${STATS[q.stat].color}">${sIco(q.stat)}</span><div><b>${esc(q.title)}</b><small>+${q.xp} XP</small></div>
           <button class="icon-btn danger" data-action="del" data-id="${esc(q.id)}" aria-label="Supprimer">✕</button></div>`)
         .join("")}</div>
@@ -1876,11 +1880,12 @@ function checkLevelUp() {
 
 // ---------- Validation d'une quête ----------
 function completeQuest(el, q, photo) {
-  const d = today();
+  const d = today(), gapBefore = doneOn(d).length ? 0 : absenceDays();
   const wasValidated = dayValidated(d);
   state.log[d] = state.log[d] || {};
   state.log[d][q.id] = photo ? { xp: q.xp, stat: q.stat, photo } : { xp: q.xp, stat: q.stat };
   save();
+  parcoursOnQuest(gapBefore);
   vibrate(25);
   el = el && el.isConnected ? el : document.querySelector(`.quest[data-id="${q.id}"]`);
   if (el) {

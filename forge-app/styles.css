@@ -1938,3 +1938,31 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; }
 .kg-inner > img { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(.55) brightness(.62) sepia(.15); }
 .kg-place span { font-size: 11px; }
 .kg-place i { width: 20px; height: 20px; }
+
+/* Parcours : chapitre, mentor, boss de chapitre, raison des quêtes */
+.chapter { padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); margin: 6px 0 10px; }
+.ch-top small { font: 800 10px var(--mono); letter-spacing: .22em; color: var(--gold); } .ch-top b { display: block; font: 800 20px var(--display); margin: 1px 0 2px; } .ch-top em { font-style: normal; font-size: 13px; color: var(--muted); }
+.ch-dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin: 10px 0 8px; }
+.ch-dots i { aspect-ratio: 1; border-radius: 3px; background: var(--card2); }
+.ch-dots i.ok { background: var(--gold); box-shadow: 0 0 6px color-mix(in srgb, var(--gold) 60%, transparent); }
+.ch-dots i.part { background: color-mix(in srgb, var(--gold) 35%, var(--card2)); }
+.ch-dots i.now { outline: 1.5px solid var(--text); outline-offset: 1px; }
+.ch-dots i.boss { border-radius: 50%; } .ch-dots i.boss:not(.ok):not(.part) { background: color-mix(in srgb, #f43f5e 45%, var(--card2)); }
+.ch-legend { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
+.ch-legend b { color: var(--text); } .ch-legend b.ok { color: var(--gold); }
+.mentor { padding: 12px 14px; border-radius: 16px; margin-bottom: 10px; background: linear-gradient(135deg, color-mix(in srgb, var(--ember) 12%, var(--card)), var(--card)); border: 1px solid color-mix(in srgb, var(--ember) 40%, var(--line)); }
+.mt-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.mt-head img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 1px solid var(--gold); }
+.mt-head small { display: block; font: 800 10px var(--mono); letter-spacing: .18em; color: var(--gold); } .mt-head em { font-style: normal; font-size: 12.5px; color: var(--muted); }
+.mentor p { margin: 0 0 4px; font-size: 14.5px; line-height: 1.45; } .mentor .cook-nav { margin-top: 10px; }
+.chboss { border-radius: 18px; overflow: hidden; margin-bottom: 12px; background: var(--card); border: 1.5px solid #f43f5e; box-shadow: 0 0 24px rgba(244, 63, 94, .22); }
+.chboss > img { width: 100%; aspect-ratio: 16 / 7; object-fit: cover; display: block; filter: grayscale(1) contrast(1.1); }
+.cb-body { padding: 12px 14px 14px; } .cb-body small { font: 800 10px var(--mono); letter-spacing: .18em; color: #f43f5e; } .cb-body > b { display: block; font: 800 22px var(--display); margin: 2px 0 8px; }
+.cb-body p { margin: 10px 0 0; font-size: 14px; line-height: 1.45; }
+.cb-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+.cb-stats span { padding: 8px 2px; border-radius: 10px; background: var(--card2); font-size: 10.5px; color: var(--muted); } .cb-stats b { display: block; font: 800 18px var(--display); color: var(--text); }
+.cb-feel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+.cb-feel button { padding: 12px 4px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); color: var(--text); font: 700 13px var(--body); }
+.chboss.ready { border-color: var(--gold); box-shadow: 0 0 24px color-mix(in srgb, var(--gold) 30%, transparent); } .chboss.ready small { color: var(--gold); }
+.q-why { margin-top: 4px; font-size: 11.5px; font-style: italic; color: color-mix(in srgb, var(--gold) 70%, var(--muted)); }
+.ch-dots { width: 100%; } .ch-dots i { display: block; min-width: 0; width: auto; height: auto; padding: 0; margin: 0; }
