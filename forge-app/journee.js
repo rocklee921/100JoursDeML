@@ -100,8 +100,14 @@ async function planRemind() {
 // ---------- Carte « Ta journée » sur l'accueil ----------
 function planCard() {
   const d = today(), P = planOf(d), items = planQuests(d).filter((q) => q.plan !== "rest");
-  const open = ui.planEdit || !P;
-  if (!open) {
+  // Replié sur une ligne tant qu'on ne l'ouvre pas : les missions restent visibles dès l'arrivée.
+  if (!ui.planEdit && !P) {
+    return `<button class="plan-card plan-mini" data-action="planedit">
+      <span class="plan-ico">${ico("compass")}</span>
+      <span class="plan-sum"><small>TA JOURNÉE</small><b>Qu'as-tu de prévu aujourd'hui ? Le Système adapte tes quêtes.</b></span>
+      <span class="plan-mod">Écrire</span></button>`;
+  }
+  if (!ui.planEdit) {
     return `<button class="plan-card plan-mini" data-action="planedit">
       <span class="plan-ico">${ico("compass")}</span>
       <span class="plan-sum"><small>TA JOURNÉE${P.rest ? " · REPOS" : ""}</small><b>${items.length ? items.map((q) => esc(q.title)).join(" · ") : P.rest ? "Jour de repos, sans salle" : "Rien de spécial prévu"}</b></span>

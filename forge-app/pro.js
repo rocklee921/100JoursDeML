@@ -9,7 +9,7 @@ const PRO_CFG = {
   free: { ego: 30, chessBoss: 3, lienChapters: 1, plateScans: 3, recipes: 8 },
 };
 // Éteint : tout est ouvert, sauf si l'on simule la version gratuite depuis l'aperçu.
-const isPro = () => (PRO_CFG.enabled ? !!(state.pro && state.pro.active) : state.proPreview !== "free");
+const isPro = () => !state || (PRO_CFG.enabled ? !!(state.pro && state.pro.active) : state.proPreview !== "free");
 const PRO_PERKS = [
   ["mind", "Les 70 scénarios avancés de Comportement", "Les 30 premiers restent gratuits"],
   ["swords", "Les boss d'échecs B, A et S", "Et toutes les leçons du Système"],
