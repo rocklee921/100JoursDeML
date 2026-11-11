@@ -347,6 +347,7 @@ function viewSettings() {
   const rem = state.reminders && state.reminders.on, sound = typeof snd !== "undefined";
   return `<h3 class="set-title">Apparence</h3>
     <div class="theme-tiles">${Object.entries(THEMES).map(([k, n]) => `<button class="theme-tile ${(state.theme || "forge") === k ? "on" : ""}" data-action="theme" data-v="${k}" style="--t1:${THEME_LOOK[k][0]};--t2:${THEME_LOOK[k][1]}"><i></i><b>${n}</b></button>`).join("")}</div>
+    <div class="set-group">${setRow(ico("eye"), "Réduire les animations", "Moins de mouvements, de flashs et de pulsations", toggle(state.calm), 'data-action="calm"')}</div>
     <h3 class="set-title">Son et rappels</h3>
     <div class="set-group">
       ${NATIVE ? setRow(ico("chart"), "Widgets de l'écran d'accueil", "Comment les ajouter, en 4 gestes", chevron, 'data-action="widgethelp"') : ""}
@@ -872,19 +873,26 @@ function artSheet(cur, name) {
   return `<div class="modal" data-action="artclose"><div class="sheet sk-sheet" data-action="noop">${head}${body}</div></div>`;
 }
 // Carte de maîtrise : un chemin de médaillons, comme une carte de niveaux.
+// Carte de maîtrise en constellation : le rang de ta voie au centre, chaque art est un médaillon relié au suivant.
+// Le chemin s'illumine au fur et à mesure que les sceaux se brisent ; tout tient sur un seul écran.
 function artMap(cur, todayName) {
-  const arts = ARTS[cur], open = artsOpen(cur), st = state.arts || {}, ROW = 136, X = [50, 22, 50, 78];
-  const pt = (i) => [X[i % 4], i * ROW + 50];
-  const links = arts.slice(1).map((_, k) => { const [x1, y1] = pt(k), [x2, y2] = pt(k + 1), m = (y1 + y2) / 2; return `<path class="${k + 1 < open ? "on" : ""}" d="M${x1} ${y1} C${x1} ${m} ${x2} ${m} ${x2} ${y2}"/>`; }).join("");
+  const arts = ARTS[cur], open = artsOpen(cur), st = state.arts || {}, N = arts.length, P = pathRank(cur);
+  const pos = (i) => { const a = (-90 + (i * 360) / N) * Math.PI / 180, r = N > 6 ? (i % 2 ? 29 : 37) : 35; return [50 + r * Math.cos(a), 50 + r * Math.sin(a)]; };
+  const chain = arts.map((_, i) => pos(i)), lit = (i) => i < open;
+  const spokes = chain.map(([x, y], i) => `<line class="spoke ${lit(i) ? "on" : ""}" x1="50" y1="50" x2="${x}" y2="${y}"/>`).join("");
+  const links = chain.slice(1).map(([x, y], k) => `<line class="link ${lit(k + 1) ? "on" : ""}" x1="${chain[k][0]}" y1="${chain[k][1]}" x2="${x}" y2="${y}"/>`).join("");
+  const rings = [46, 34, 22].map((r) => `<circle cx="50" cy="50" r="${r}" class="orbit"/>`).join("") + Array.from({ length: 12 }, (_, i) => { const a = i * 30 * Math.PI / 180; return `<line class="ray" x1="${50 + 22 * Math.cos(a)}" y1="${50 + 22 * Math.sin(a)}" x2="${50 + 46 * Math.cos(a)}" y2="${50 + 46 * Math.sin(a)}"/>`; }).join("");
   const nodes = arts.map(([n], i) => {
     const c = artCount(n), raw = artRaw(n), lv = artRank(c), nxt = artNextRank(c), locked = i >= open, gate = !locked && artGate(n) >= 0;
-    const p = nxt ? Math.min(100, Math.round((raw / nxt[0]) * 100)) : 100, done = st[n] && st[n].last === today();
-    return `<button class="sk-node ${locked ? "locked" : ""} ${n === todayName && !done && !locked ? "today" : ""} ${gate ? "gate" : ""}" data-action="artopen" data-v="${esc(n)}" style="left:${X[i % 4]}%;top:${i * ROW}px;--rc:${ART_RANK_COLORS[lv[1]]};--p:${locked ? 0 : p}">
-      <span class="sk-ring"><span class="sk-img"><img src="assets/art/${artSlug(n)}.jpg" alt="" loading="lazy"></span></span>
-      <i class="sk-rank">${locked ? ico("lock") : lv[1]}</i>${gate ? `<em class="sk-flag">ÉPREUVE</em>` : n === todayName && !done && !locked ? `<em class="sk-flag">DÉFI</em>` : ""}
-      <b>${esc(n)}</b><small>${locked ? "Scellé" : gate ? "Épreuve prête" : nxt ? `${Math.min(raw, nxt[0])}/${nxt[0]}` : "Légende"}</small></button>`;
+    const p = nxt ? Math.min(100, Math.round((raw / nxt[0]) * 100)) : 100, done = st[n] && st[n].last === today(), [x, y] = chain[i];
+    return `<button class="cs-node ${locked ? "locked" : ""} ${n === todayName && !done && !locked ? "today" : ""} ${gate ? "gate" : ""}" data-action="artopen" data-v="${esc(n)}" style="left:${x}%;top:${y}%;--rc:${ART_RANK_COLORS[lv[1]]};--p:${p}">
+      <span class="cs-ring"><span class="cs-img"><img src="assets/art/${artSlug(n)}.jpg" alt="" loading="lazy"></span></span>
+      <i class="cs-rank">${locked ? ico("lock") : lv[1]}</i>${gate ? `<em class="cs-flag">ÉPREUVE</em>` : n === todayName && !done && !locked ? `<em class="cs-flag">DÉFI</em>` : ""}
+      <b>${esc(n)}</b></button>`;
   }).join("");
-  return `<div class="skill-map" style="height:${arts.length * ROW + 20}px"><svg viewBox="0 0 100 ${arts.length * ROW}" preserveAspectRatio="none" aria-hidden="true">${links}</svg>${nodes}</div>`;
+  return `<div class="constellation ${cur}" style="--rc:${ART_RANK_COLORS[P.rank[1]]}"><svg viewBox="0 0 100 100" aria-hidden="true">${rings}${spokes}${links}</svg>
+    <div class="cs-core"><span class="cs-core-ring"></span><span class="cs-core-in">${ico(cur === "shadow" ? "blade" : "light")}<b>${P.rank[1]}</b></span></div>${nodes}</div>
+    <div class="cs-legend"><span><i class="on"></i>Ouvert</span><span><i class="today"></i>Défi du jour</span><span><i></i>Scellé</span><span>${open}/${N} arts ouverts</span></div>`;
 }
 function pathTraining(cur) {
   const arts = ARTS[cur], st = state.arts || {}, open = artsOpen(cur), name = artToday(cur), art = arts.find(([n]) => n === name);
@@ -908,7 +916,7 @@ function pathTraining(cur) {
     </section>
     ${cur === "shadow" ? (ui.lucid ? lucidView() : `<button class="program lucid-cta" data-action="lucid"><span class="pg-ico">${ico("eye")}</span><b>Test de lucidité</b><small>5 situations réelles : repère la technique utilisée contre toi.</small></button>`) : ""}
     <h3 class="j-past-title">Ta carte de maîtrise</h3>
-    <p class="sub small">Touche un médaillon pour ouvrir sa fiche. Chaque art monté au rang D brise le sceau du suivant.</p>
+    <p class="sub small">Touche un médaillon pour ouvrir sa fiche. Chaque art monté au rang D brise le sceau du suivant et allume le chemin.</p>
     ${artMap(cur, name)}
     ${ui.artOpen ? artSheet(cur, ui.artOpen) : ""}`;
 }
@@ -1305,3 +1313,7 @@ function viewShare() {
     return r;
   };
 })();
+
+// Réduire les animations : en plus du réglage d'accessibilité d'iOS, déjà respecté automatiquement.
+actions.calm = () => { state.calm = !state.calm; save(); document.body.classList.toggle("calm", !!state.calm); render(); };
+if (state && state.calm) document.body.classList.add("calm");
