@@ -1659,3 +1659,12 @@ input, textarea, select { font-size: 16px !important; }
 .rc-img img, .visual.mono img, .dishup .du-img, .cook-shot, .step-thumbs img { filter: saturate(.6) contrast(1.04); }
 .rcard.new .rc-img img { filter: saturate(.6) brightness(.8); }
 .rcard.locked .rc-img img { filter: grayscale(1) brightness(.2) blur(4px); }
+/* ----- Appli native : pas de sélection de texte ni de menu au long appui, sauf dans les champs ----- */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img { -webkit-touch-callout: none; -webkit-user-drag: none; }
+
+.wh-sheet { padding: 24px 20px calc(var(--safe-b) + 24px); max-height: 88vh; overflow-y: auto; } .wh-sheet .btn { width: 100%; }
+.wh-steps { list-style: none; display: flex; flex-direction: column; gap: 12px; margin: 16px 0; }
+.wh-steps li { display: flex; gap: 12px; align-items: flex-start; } .wh-steps i { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 800 14px var(--display); font-style: normal; background: var(--grad); color: var(--on-accent, #05070d); }
+.wh-steps b { display: block; font-size: 15px; line-height: 1.35; } .wh-steps small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; line-height: 1.35; }

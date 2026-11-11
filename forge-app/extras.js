@@ -348,12 +348,28 @@ $app.addEventListener("change", async (e) => {
   save(); await scheduleReminders(); render();
   toast("Programme mis à jour");
 });
+// Guide d'ajout des widgets : iOS ne permet pas à une appli de les poser elle-même.
+actions.widgethelp = () => { ui.widgetHelp = true; syncWidget(); render(); };
+actions.widgetclose = () => { ui.widgetHelp = false; render(); };
+function widgetHelp() {
+  const steps = [
+    ["Sur l'écran d'accueil, appuie longuement sur un espace vide, jusqu'à ce que les icônes bougent.", "Pas sur une icône : sur le fond, entre deux icônes."],
+    ["Touche « Modifier » en haut à gauche, puis « Ajouter un widget ».", "Sur un iPhone plus ancien, c'est le bouton « + » en haut à gauche."],
+    ["Dans la barre de recherche, tape « Soul ». Touche Soul Leveling.", "Si l'appli n'apparaît pas : ouvre-la une fois, ferme-la, puis réessaie. Au besoin, redémarre l'iPhone."],
+    ["Fais glisser vers la gauche pour choisir la taille, puis « Ajouter le widget ».", "Ensuite, appui long sur le widget, « Modifier le widget » : tu choisis ce qu'il affiche (missions, boss du jour, série, mission secrète)."],
+  ];
+  return `<div class="modal" data-action="widgetclose"><div class="sheet wh-sheet" data-action="noop"><div class="sys-tag">[SYSTÈME] WIDGETS</div><h2 class="big-title">Ton Système sur l'écran d'accueil.</h2>
+    <ol class="wh-steps">${steps.map(([a, b], i) => `<li><i>${i + 1}</i><div><b>${a}</b><small>${b}</small></div></li>`).join("")}</ol>
+    <p class="sub small">Pour l'écran verrouillé : appui long sur l'écran verrouillé, « Personnaliser », puis touche la zone sous l'heure et choisis Soul Leveling.</p>
+    <button class="btn primary" data-action="widgetclose">J'ai compris</button></div></div>`;
+}
 function viewSettings() {
   const rem = state.reminders && state.reminders.on, sound = typeof snd !== "undefined";
   return `<h3 class="set-title">Apparence</h3>
     <div class="theme-tiles">${Object.entries(THEMES).map(([k, n]) => `<button class="theme-tile ${(state.theme || "forge") === k ? "on" : ""}" data-action="theme" data-v="${k}" style="--t1:${THEME_LOOK[k][0]};--t2:${THEME_LOOK[k][1]}"><i></i><b>${n}</b></button>`).join("")}</div>
     <h3 class="set-title">Son et rappels</h3>
     <div class="set-group">
+      ${NATIVE ? setRow(ico("chart"), "Widgets de l'écran d'accueil", "Comment les ajouter, en 4 gestes", chevron, 'data-action="widgethelp"') : ""}
       ${NATIVE ? setRow(ico("bolt"), "Programme du Système", "Réveil, séance, défi, coucher : le Système te prévient à l'heure", toggle(rem), 'data-action="reminders"') : ""}
       ${NATIVE && rem ? planRows() : ""}
       ${sound ? setRow(ico("wind"), "Musique d'ambiance", "Fond sonore selon ton interface", toggle(snd.prefs.music), 'data-action="sound" data-v="music"') + setRow(ico("bolt"), "Bruitages du Système", "Notifications, quêtes, montées de niveau", toggle(snd.prefs.sfx), 'data-action="sound" data-v="sfx"') : ""}

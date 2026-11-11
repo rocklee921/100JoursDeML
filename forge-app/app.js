@@ -1213,7 +1213,7 @@ function viewApp() {
   return `<section class="screen main">${content}</section>
   <nav class="tabbar">${["quests", "tools", "guild", "path", "profile"]
     .map((t) => `<button class="${ui.tab === t ? "on" : ""}" data-action="tab" data-v="${t}">${NAV[t]}<span>${{ quests: "Quêtes", tools: "Outils", guild: "Guilde", path: "Parcours", profile: "Profil" }[t]}</span></button>`)
-    .join("")}</nav>`;
+    .join("")}</nav>${ui.widgetHelp && typeof widgetHelp === "function" ? widgetHelp() : ""}`;
 }
 
 function hud() {
