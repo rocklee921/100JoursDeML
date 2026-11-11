@@ -1534,33 +1534,6 @@ function viewSport() {
 }
 
 // ---------- Nutrition ----------
-function viewNutrition() {
-  const a = state.answers;
-  const goal = a.goal_body === "lose" || a.goal_food === "sugar" ? "lose" : a.goal_body === "muscle" ? "muscle" : a.goal_food === "energy" ? "energy" : "default";
-  if (ui.recipe != null) {
-    const r = RECIPES[ui.recipe];
-    return `<div class="tool-view left"><button class="back-link" data-action="recipe" data-v="">${BACK} Recettes</button>
-      ${visual(`recipe-${r.art}`, r.emoji)}
-      <div class="sys-tag">${r.time} MIN · ${r.tags.join(" · ").toUpperCase()}</div><h2 class="big-title">${esc(r.name)}</h2>
-      <section class="card"><h3>Ingrédients</h3><ul class="plain">${r.ing.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>
-      <section class="card"><h3>Étapes</h3><ol class="ideas">${r.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>
-      <button class="btn primary" data-action="dishphoto">${ico("eye")} Prendre mon plat en photo (+30 XP)</button>
-      <button class="btn ghost" data-action="cooked">Valider sans photo (+20 XP)</button></div>`;
-  }
-  const tags = ["Tout", ...new Set(RECIPES.flatMap((r) => r.tags))];
-  const tag = ui.rtag || "Tout";
-  const list = RECIPES.map((r, k) => [r, k]).filter(([r]) => tag === "Tout" || r.tags.includes(tag));
-  return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] NUTRITION</div><h2 class="big-title">Ton carburant.</h2>
-    <section class="card"><h3>Tes 4 règles${goal !== "default" ? ` · objectif ${{ lose: "perte de poids", muscle: "prise de muscle", energy: "énergie" }[goal]}` : ""}</h3>
-      <ol class="ideas">${NUTRI_TIPS[goal].map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>
-    <h3 class="j-past-title">Recettes faciles</h3>
-    <div class="sugg">${tags.map((t) => `<button class="chip-s ${t === tag ? "on" : ""}" data-action="rtag" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div>
-    <div class="media">${list.map(([r, k]) => `<button class="medium recipe with-cover" data-action="recipe" data-v="${k}" style="--sc:var(--gold)">${visual(`recipe-${r.art}`, r.emoji, "thumb")}<div><b>${esc(r.name)}</b><small>${r.time} min · ${esc(r.tags.join(" · "))}</small></div></button>`).join("")}</div>
-    ${(state.dishes || []).length ? `<h3 class="j-past-title">Tes plats</h3><div class="dishes">${state.dishes.map((d) => `<figure><img src="${d.photo}" alt=""><figcaption>${esc(d.name)}</figcaption></figure>`).join("")}</div>` : ""}
-    ${coachBtn("nutrition", "Demander un menu au coach")}
-    <p class="sub small">Conseils généraux, pas un avis médical. En cas de problème de santé, parles-en à un médecin.</p></div>`;
-}
-
 // ---------- Révisions : cartes mémoire (boîtes de Leitner) ----------
 const BOX_DAYS = [0, 1, 3, 7, 16];
 function viewRevision() {
@@ -2227,9 +2200,8 @@ const actions = {
   session(el) { ui.session = el.dataset.v === "" ? null : Number(el.dataset.v); ui.exDone = []; render(); },
   exdone(el) { const k = Number(el.dataset.v); ui.exDone = ui.exDone.includes(k) ? ui.exDone.filter((x) => x !== k) : [...ui.exDone, k]; render(); },
   sessiondone() { if (!awardExtra("sport-" + (ui.sport || "x"), 30, "FOR", 1)) toast("Séance déjà comptée aujourd'hui pour ce sport."); ui.session = null; render(); },
-  recipe(el) { ui.recipe = el.dataset.v === "" ? null : Number(el.dataset.v); render(); },
+  recipe(el) { ui.recipe = el.dataset.v === "" ? null : Number(el.dataset.v); ui.cook = null; cookTimerStop(); render(); },
   rtag(el) { ui.rtag = el.dataset.v; render(); },
-  cooked() { if (!awardExtra("recipe", 20, "ENE", 1)) toast("Déjà compté aujourd'hui. Bon appétit !"); ui.recipe = null; render(); },
   review(el) { ui.review = !!el.dataset.v; ui.reveal = false; render(); },
   reveal() { ui.reveal = true; render(); },
   grade(el) {

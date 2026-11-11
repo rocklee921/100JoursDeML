@@ -53,6 +53,133 @@ setInterval(() => {
   if (el.textContent !== next) { el.textContent = next; play("type"); }
 }, 500);
 
+// ---------- Nutrition : carburant du jour, grimoire de recettes, mode cuisine ----------
+const fuelOf = (d = today()) => (state.fuel || {})[d] || {};
+const cookedN = (name) => (state.cooked || {})[name] || 0;
+const cookedTotal = () => Object.values(state.cooked || {}).reduce((a, b) => a + b, 0);
+const recipeStars = (n) => (n >= 5 ? 3 : n >= 3 ? 2 : n >= 1 ? 1 : 0);
+const recipeRarity = (r) => (r.time <= 10 ? ["Commun", "#94a3b8"] : r.time <= 20 ? ["Rare", "#38bdf8"] : ["Épique", "#a78bfa"]);
+// 5 recettes ouvertes au départ ; chaque nouvelle recette cuisinée en révèle une autre.
+const recipesOpen = () => Math.min(RECIPES.length, 5 + Object.keys(state.cooked || {}).length);
+const stars = (n) => `<span class="stars">${[0, 1, 2].map((i) => `<i class="${i < n ? "on" : ""}">★</i>`).join("")}</span>`;
+actions.fuel = (el) => {
+  const k = el.dataset.k, i = Number(el.dataset.v), d = today(), [, , , goal, buff] = FUEL.find((x) => x[0] === k);
+  state.fuel = state.fuel || {};
+  const f = (state.fuel[d] = state.fuel[d] || {}), was = f[k] || 0;
+  f[k] = was === i + 1 ? i : i + 1;
+  for (const key of Object.keys(state.fuel).sort().slice(0, -14)) delete state.fuel[key];
+  vibrate(12); play("select");
+  if (was < goal && f[k] >= goal && awardExtra("fuel-" + k, 10, "ENE", 1)) setTimeout(() => toast(`Bonus actif · ${buff}`), 1500);
+  if (FUEL.every(([x, , , g]) => (f[x] || 0) >= g) && awardExtra("fuel-all", 20, "ENE", 1)) { play("levelup"); setTimeout(() => toast("Carburant plein · le héros est à 100 %"), 3000); }
+  save(); render();
+};
+function fuelCard() {
+  const f = fuelOf(), pct = Math.round((FUEL.reduce((s, [k, , , g]) => s + Math.min(f[k] || 0, g) / g, 0) / FUEL.length) * 100);
+  const R = 34, C = 2 * Math.PI * R;
+  return `<section class="card fuel"><div class="fuel-head"><svg class="dr-ring" viewBox="0 0 80 80"><circle cx="40" cy="40" r="${R}" class="bg"/><circle cx="40" cy="40" r="${R}" class="fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct / 100)}"/><text x="40" y="46">${pct}%</text></svg>
+      <div><small>CARBURANT DU JOUR</small><b>${pct >= 100 ? "Réservoir plein." : pct >= 50 ? "Le héros tient la route." : "Le héros tourne à vide."}</b><em>Touche une case à chaque verre ou portion. Chaque jauge pleine active un bonus.</em></div></div>
+    ${FUEL.map(([k, name, unit, goal, buff]) => { const n = f[k] || 0; return `<div class="fuel-row ${n >= goal ? "full" : ""}"><div><b>${name}</b><small>${n >= goal ? `${ico("check")} ${buff}` : `${n}/${goal} ${unit}`}</small></div>
+      <div class="pips k-${k}">${Array.from({ length: goal }, (_, i) => `<button class="${i < n ? "on" : ""}" data-action="fuel" data-k="${k}" data-v="${i}" aria-label="${name} ${i + 1}"></button>`).join("")}</div></div>`; }).join("")}</section>`;
+}
+// Minuteur de cuisson : mis à jour sans redessiner tout l'écran.
+let cookTick = null;
+function cookTimerStop() { clearInterval(cookTick); cookTick = null; ui.cookTimer = null; }
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const stepSeconds = (t) => { const m = t.match(/(\d+)(?:\s*à\s*\d+)?\s*(secondes?|minutes?|min\b|heures?)/i); return m ? Number(m[1]) * (/^s/i.test(m[2]) ? 1 : /^h/i.test(m[2]) ? 3600 : 60) : 0; };
+actions.cooktimer = (el) => {
+  cookTimerStop();
+  const sec = Number(el.dataset.v);
+  ui.cookTimer = { end: Date.now() + sec * 1000 };
+  cookTick = setInterval(() => {
+    const left = Math.max(0, Math.round((ui.cookTimer.end - Date.now()) / 1000)), node = document.getElementById("cook-timer");
+    if (node) node.textContent = mmss(left);
+    if (!left) { cookTimerStop(); play("levelup"); vibrate([200, 100, 200, 100, 300]); toast("Minuteur terminé · passe à la suite"); render(); }
+  }, 500);
+  render();
+};
+actions.cooktimerstop = () => { cookTimerStop(); render(); };
+actions.cookstart = () => { ui.cook = { step: -1, checks: {} }; keepAwake(true); render(); };
+actions.cookcheck = (el) => { ui.cook.checks[el.dataset.v] = !ui.cook.checks[el.dataset.v]; vibrate(10); render(); };
+actions.cookstep = (el) => { ui.cook.step += Number(el.dataset.v); cookTimerStop(); play("select"); render(); window.scrollTo(0, 0); };
+actions.cookquit = () => { ui.cook = null; cookTimerStop(); keepAwake(false); render(); };
+actions.cooked = () => {
+  const r = RECIPES[ui.recipe]; if (!r) return;
+  if ((state.cookedDay || {})[r.name] === today()) { toast("Déjà validée aujourd'hui. Bon appétit !"); return; }
+  state.cooked = state.cooked || {}; state.cookedDay = state.cookedDay || {};
+  const before = cookedN(r.name), openBefore = recipesOpen();
+  state.cooked[r.name] = before + 1; state.cookedDay[r.name] = today();
+  awardExtra("recipe", 20, "ENE", 2);
+  ui.cook = null; cookTimerStop(); keepAwake(false); save(); render();
+  const s0 = recipeStars(before), s1 = recipeStars(before + 1), opened = recipesOpen() > openBefore ? RECIPES[recipesOpen() - 1].name : "";
+  if (s1 > s0 || opened) {
+    vibrate([40, 60, 40, 60, 120]); play("levelup");
+    const el = document.createElement("div");
+    el.className = "levelup dishup";
+    el.innerHTML = `<div class="speedlines"></div><div class="lu-inner frame"><div class="sys-tag">[SYSTÈME] GRIMOIRE</div>
+      <img class="du-img" src="assets/art/recipe-${r.art}.jpg" alt="">${stars(s1)}
+      <div class="lu-title">${esc(r.name)}</div><div class="lu-rank">${s1 > s0 ? (before ? `Maîtrise ${s1}/3` : "Recette apprise") : "Plat réussi"}</div>
+      ${opened ? `<div class="ru-unlock">${ico("lock")} Nouvelle recette révélée : <b>${esc(opened)}</b></div>` : ""}
+      <small>Touchez pour continuer</small></div>`;
+    el.addEventListener("click", () => el.remove());
+    document.body.appendChild(el);
+  }
+};
+function cookView(r) {
+  const C = ui.cook, n = r.steps.length;
+  const dots = `<div class="cook-dots">${r.steps.map((_, i) => `<i class="${i < C.step ? "done" : i === C.step ? "cur" : ""}"></i>`).join("")}</div>`;
+  if (C.step < 0) return `<div class="tool-view left cook"><button class="back-link" data-action="cookquit">${BACK} Quitter la cuisine</button>
+    <div class="sys-tag">MISE EN PLACE</div><h2 class="big-title">Sors tout avant de commencer.</h2>
+    <p class="sub small">Coche chaque ingrédient une fois posé devant toi. L'écran reste allumé pendant la recette.</p>
+    <div class="checklist">${r.ing.map((x, i) => `<button class="chk ${C.checks[i] ? "on" : ""}" data-action="cookcheck" data-v="${i}"><span class="q-check">${CHECK}</span>${esc(x)}</button>`).join("")}</div>
+    <button class="btn primary" data-action="cookstep" data-v="1">Commencer la recette</button></div>`;
+  const text = r.steps[C.step], sec = stepSeconds(text), T = ui.cookTimer, last = C.step === n - 1;
+  return `<div class="tool-view left cook"><button class="back-link" data-action="cookquit">${BACK} Quitter la cuisine</button>
+    ${dots}<div class="sys-tag">ÉTAPE ${C.step + 1}/${n}</div>
+    <p class="cook-step">${esc(text)}</p>
+    ${T ? `<div class="cook-timer on"><b id="cook-timer">${mmss(Math.max(0, Math.round((T.end - Date.now()) / 1000)))}</b><button class="link" data-action="cooktimerstop">Arrêter le minuteur</button></div>`
+      : sec >= 30 ? `<button class="cook-timer" data-action="cooktimer" data-v="${sec}">${ico("bolt")} Lancer le minuteur · ${mmss(sec)}</button>` : ""}
+    <div class="cook-nav"><button class="btn ghost" data-action="cookstep" data-v="-1">Précédent</button>
+      ${last ? `<button class="btn primary" data-action="cooked">Plat terminé</button>` : `<button class="btn primary" data-action="cookstep" data-v="1">Étape suivante</button>`}</div></div>`;
+}
+function viewNutrition() {
+  const a = state.answers;
+  const goal = a.goal_body === "lose" || a.goal_food === "sugar" ? "lose" : a.goal_body === "muscle" ? "muscle" : a.goal_food === "energy" ? "energy" : "default";
+  if (ui.recipe != null) {
+    const r = RECIPES[ui.recipe], n = cookedN(r.name), [rar, col] = recipeRarity(r), M = RECIPE_MACROS[r.name], doneToday = (state.cookedDay || {})[r.name] === today();
+    if (ui.cook) return cookView(r);
+    return `<div class="tool-view left"><button class="back-link" data-action="recipe" data-v="">${BACK} Grimoire</button>
+      ${visual(`recipe-${r.art}`, r.emoji, "mono")}
+      <div class="rc-meta" style="--rc:${col}"><span class="rc-rar">${rar}</span>${stars(recipeStars(n))}<small>${n ? `Cuisinée ${n} fois` : "Jamais cuisinée"}</small></div>
+      <h2 class="big-title">${esc(r.name)}</h2>
+      <div class="stat-row rc-stats"><span><b>${r.time}</b>minutes</span>${M ? `<span><b>${M[0]}</b>kcal environ</span><span><b>${M[1]} g</b>protéines</span>` : ""}</div>
+      <section class="card"><h3>Ingrédients</h3><ul class="plain">${r.ing.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>
+      ${doneToday ? `<p class="art-done">${ico("check")} Cuisinée aujourd'hui. Bon appétit.</p><button class="btn primary" data-action="dishphoto">${ico("eye")} Ajouter la photo du plat (+10 XP)</button>`
+        : `<button class="btn primary" data-action="cookstart">Lancer le mode cuisine</button>
+      <p class="sub small">Une étape à la fois, en gros, avec les minuteurs déjà réglés. ${n < 5 ? `Encore ${(n >= 3 ? 5 : n >= 1 ? 3 : 1) - n} fois pour la prochaine étoile.` : "Recette maîtrisée."}</p>
+      <details class="art"><summary><b>Voir toutes les étapes</b></summary><ol class="ideas">${r.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+        <button class="btn ghost small" data-action="cooked">Je l'ai déjà cuisinée (+20 XP)</button></details>`}</div>`;
+  }
+  const tags = ["Tout", ...new Set(RECIPES.flatMap((r) => r.tags))], tag = ui.rtag || "Tout", open = recipesOpen(), total = cookedTotal();
+  const rk = [...CHEF_RANKS].reverse().find(([m]) => total >= m), nx = CHEF_RANKS.find(([m]) => m > total), known = Object.keys(state.cooked || {}).length;
+  const list = RECIPES.map((r, k) => [r, k]).filter(([r]) => tag === "Tout" || r.tags.includes(tag));
+  return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] NUTRITION</div><h2 class="big-title">Ton carburant.</h2>
+    ${fuelCard()}
+    <section class="card chef"><div><small>RANG EN CUISINE</small><b>${rk[1]}</b><i class="pg-bar"><em style="width:${nx ? Math.round(((total - rk[0]) / (nx[0] - rk[0])) * 100) : 100}%"></em></i>
+      <small class="pr-next">${nx ? `${total}/${nx[0]} plats cuisinés pour devenir ${nx[1]}` : "Rang maximal atteint"}</small></div>
+      <div class="stat-row"><span><b>${known}/${RECIPES.length}</b>recettes apprises</span><span><b>${RECIPES.filter((r) => cookedN(r.name) >= 5).length}</b>maîtrisées</span><span><b>${total}</b>plats</span></div></section>
+    <h3 class="j-past-title">Ton grimoire</h3>
+    <p class="sub small">Chaque nouvelle recette cuisinée en révèle une autre. Refais-la pour gagner ses 3 étoiles.</p>
+    <div class="sugg">${tags.map((t) => `<button class="chip-s ${t === tag ? "on" : ""}" data-action="rtag" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+    <div class="grimoire">${list.map(([r, k]) => { const [rar, col] = recipeRarity(r), n = cookedN(r.name);
+      return k >= open ? `<div class="rcard locked"><div class="rc-img"><img src="assets/art/recipe-${r.art}.jpg" alt="" loading="lazy"><span>${ico("lock")}</span></div><b>Recette scellée</b><small>Cuisine ${k - open + 1} nouvelle${k - open ? "s" : ""} recette${k - open ? "s" : ""}</small></div>`
+        : `<button class="rcard ${n ? "" : "new"}" data-action="recipe" data-v="${k}" style="--rc:${col}"><div class="rc-img"><img src="assets/art/recipe-${r.art}.jpg" alt="" loading="lazy"><em>${rar}</em></div>${stars(recipeStars(n))}<b>${esc(r.name)}</b><small>${r.time} min${RECIPE_MACROS[r.name] ? ` · ${RECIPE_MACROS[r.name][1]} g prot.` : ""}</small></button>`; }).join("")}</div>
+    ${(state.dishes || []).length ? `<h3 class="j-past-title">Tes plats</h3><div class="dishes">${state.dishes.map((d) => `<figure><img src="${d.photo}" alt=""><figcaption>${esc(d.name)}</figcaption></figure>`).join("")}</div>` : ""}
+    <section class="card"><h3>Tes 4 règles${goal !== "default" ? ` · objectif ${{ lose: "perte de poids", muscle: "prise de muscle", energy: "énergie" }[goal]}` : ""}</h3>
+      <ol class="ideas">${NUTRI_TIPS[goal].map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>
+    ${coachBtn("nutrition", "Demander un menu au coach")}
+    <p class="sub small">Conseils généraux, pas un avis médical. En cas de problème de santé, parles-en à un médecin.</p></div>`;
+}
+
 // ---------- Photo du plat ----------
 const dishInput = pickerInput(true);
 actions.dishphoto = () => { dishInput.value = ""; dishInput.click(); };
@@ -64,9 +191,8 @@ dishInput.addEventListener("change", async () => {
     const photo = await shrinkPhoto(file);
     state.dishes = [{ name: r.name, photo, date: today() }, ...(state.dishes || [])].slice(0, 12);
     save();
-    const cooked = awardExtra("recipe", 20, "ENE", 1);
-    const bonus = awardExtra("recipe-photo", 10, "ENE", 1);
-    if (!cooked && !bonus) toast("Photo ajoutée. L'XP est déjà comptée aujourd'hui.");
+    if ((state.cookedDay || {})[r.name] !== today()) actions.cooked();
+    if (!awardExtra("recipe-photo", 10, "ENE", 1)) toast("Photo ajoutée. L'XP est déjà comptée aujourd'hui.");
     ui.recipe = null;
     render();
   } catch { toast("Impossible de lire cette photo. Réessaie."); }

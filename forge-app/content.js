@@ -184,6 +184,28 @@ const RECIPE_DETAILS = {
   "Smoothie récup'": ["food", "smoothie", ["Coupe la banane en morceaux.", "Mets dans le blender le lait, la banane, le beurre de cacahuète et 2 c. à soupe de flocons.", "Mixe 45 secondes jusqu'à ce que ce soit lisse.", "Bois dans l'heure qui suit l'entraînement."]],
   "Poêlée de légumes et œufs": ["food", "poelee", ["Coupe les légumes en morceaux de même taille et hache 1 gousse d'ail.", "Chauffe 1 c. à soupe d'huile à feu moyen-vif.", "Poêle les légumes 8 minutes en remuant de temps en temps.", "Ajoute l'ail et les herbes, remue 30 secondes.", "Casse les œufs dans la poêle et brouille-les 1 à 2 minutes.", "Sale, poivre et sers."]],
 };
+// Recettes ajoutées au grimoire : mêmes règles (simples, sans porc ni alcool).
+RECIPES.push(
+  { name: "Curry de poulet coco", time: 25, tags: ["Protéiné", "Prise de masse"], ing: ["150 g de poulet", "200 ml de lait de coco", "1 oignon", "1 c. à soupe de curry", "80 g de riz"] },
+  { name: "Pâtes complètes thon tomate", time: 15, tags: ["Pas cher", "Énergie"], ing: ["100 g de pâtes complètes", "1 boîte de thon", "200 g de tomates concassées", "1 gousse d'ail", "Basilic"] },
+  { name: "Porridge banane cannelle", time: 8, tags: ["Petit-déj", "Rapide"], ing: ["50 g de flocons d'avoine", "250 ml de lait", "1 banane", "Cannelle", "Quelques noix"] },
+  { name: "Chili sin carne", time: 30, tags: ["Végétarien", "Pas cher"], ing: ["1 boîte de haricots rouges", "1 boîte de tomates concassées", "1 petite boîte de maïs", "1 poivron", "1 oignon", "Cumin, paprika"] },
+  { name: "Riz sauté aux œufs", time: 15, tags: ["Pas cher", "Rapide"], ing: ["150 g de riz cuit de la veille", "2 œufs", "Petits pois et carottes", "Sauce soja", "1 oignon nouveau"] },
+  { name: "Tartines avocat œuf", time: 10, tags: ["Petit-déj", "Rapide"], ing: ["2 tranches de pain complet", "½ avocat", "2 œufs", "Citron, sel, poivre"] },
+);
+Object.assign(RECIPE_DETAILS, {
+  "Curry de poulet coco": ["food", "curry", ["Lance la cuisson du riz : 10 à 12 minutes dans 2 fois son volume d'eau salée.", "Émince l'oignon et coupe le poulet en dés de 2 cm.", "Fais revenir l'oignon 3 minutes à feu moyen avec 1 c. à soupe d'huile.", "Ajoute le poulet et saisis-le 4 minutes en remuant.", "Ajoute le curry, remue 30 secondes, puis verse le lait de coco.", "Laisse mijoter 10 minutes à feu doux, sale, et sers sur le riz."]],
+  "Pâtes complètes thon tomate": ["food", "pates", ["Fais bouillir une grande casserole d'eau salée et cuis les pâtes 10 minutes.", "Pendant ce temps, hache l'ail et fais-le revenir 1 minute dans 1 c. à soupe d'huile d'olive.", "Ajoute les tomates concassées, sale, poivre, et laisse réduire 6 minutes.", "Égoutte le thon et ajoute-le à la sauce hors du feu.", "Égoutte les pâtes, mélange avec la sauce et ajoute le basilic."]],
+  "Porridge banane cannelle": ["food", "porridge", ["Verse les flocons et le lait dans une casserole.", "Chauffe à feu moyen 5 minutes en remuant, jusqu'à ce que ce soit crémeux.", "Écrase la moitié de la banane et mélange-la dans la casserole.", "Verse dans un bol, ajoute le reste de banane en rondelles, la cannelle et les noix."]],
+  "Chili sin carne": ["food", "chili", ["Émince l'oignon et coupe le poivron en dés.", "Fais-les revenir 5 minutes à feu moyen avec 1 c. à soupe d'huile.", "Ajoute 1 c. à café de cumin et 1 de paprika, remue 30 secondes.", "Verse les tomates, les haricots rincés et le maïs égoutté.", "Sale et laisse mijoter 15 minutes à feu doux, en remuant de temps en temps.", "Goûte, ajuste l'assaisonnement et sers bien chaud."]],
+  "Riz sauté aux œufs": ["food", "rizsaute", ["Bats les œufs avec une pincée de sel.", "Chauffe 1 c. à soupe d'huile à feu vif et cuis les œufs brouillés 1 minute. Réserve-les.", "Dans la même poêle, fais sauter les petits pois et les carottes 3 minutes.", "Ajoute le riz froid et fais-le sauter 4 minutes en l'égrenant.", "Remets les œufs, verse 1 c. à soupe de sauce soja et mélange 1 minute.", "Parsème d'oignon nouveau émincé."]],
+  "Tartines avocat œuf": ["food", "tartines", ["Plonge les œufs dans l'eau bouillante et compte 6 minutes pour des œufs mollets.", "Fais griller le pain.", "Écrase l'avocat avec quelques gouttes de citron, du sel et du poivre.", "Passe les œufs sous l'eau froide 1 minute, puis écale-les.", "Étale l'avocat sur le pain, pose les œufs coupés en deux et poivre."]],
+});
+// Repères nutritionnels approximatifs par portion : [kcal, protéines en g].
+const RECIPE_MACROS = { "Omelette protéinée": [330, 25], "Bowl poulet riz légumes": [520, 45], "Overnight oats": [330, 22], "Dahl de lentilles corail": [480, 22], "Salade de thon complète": [400, 32], "Saumon au four et patate douce": [560, 36], "Wrap dinde avocat": [400, 28], "Shakshuka": [300, 17], "Smoothie récup'": [420, 17], "Poêlée de légumes et œufs": [260, 15], "Curry de poulet coco": [620, 42], "Pâtes complètes thon tomate": [520, 35], "Porridge banane cannelle": [400, 15], "Chili sin carne": [430, 22], "Riz sauté aux œufs": [450, 18], "Tartines avocat œuf": [420, 20] };
+// Jauges de carburant du jour : [clé, nom, unité, objectif, bonus obtenu].
+const FUEL = [["w", "Eau", "verres", 8, "Hydraté"], ["p", "Protéines", "portions", 3, "Muscles nourris"], ["v", "Fruits et légumes", "portions", 5, "Vitalité"]];
+const CHEF_RANKS = [[0, "Apprenti"], [3, "Commis"], [8, "Cuisinier"], [15, "Chef"], [30, "Maître cuisinier"]];
 RECIPES.forEach((r) => { const d = RECIPE_DETAILS[r.name]; if (d) { [r.emoji, r.art, r.steps] = d; } });
 
 // ---------- Jeux de l'esprit ----------

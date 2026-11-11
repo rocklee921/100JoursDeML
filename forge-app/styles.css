@@ -1425,3 +1425,50 @@ a.set-row { text-decoration: none; }
 .lootup.perfect .chest-open { color: #fbbf24; } .lootup.perfect .chest-open .rays { background: radial-gradient(circle, #fbbf2499, transparent 62%); }
 .loot-xp { font: 800 54px var(--display); line-height: 1.1; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; animation: hex-in .6s cubic-bezier(.2, 1.6, .4, 1) both .8s; }
 .lootup.perfect .loot-xp { background: linear-gradient(135deg, #fde68a, #f59e0b); -webkit-background-clip: text; background-clip: text; }
+
+/* ----- Nutrition : carburant, grimoire, mode cuisine ----- */
+.fuel-head { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+.fuel-head .dr-ring { width: 76px; height: 76px; flex: none; }
+.fuel-head small, .chef small, .rc-meta small { font: 600 10.5px var(--mono); letter-spacing: .2em; color: var(--gold); display: block; }
+.fuel-head b { display: block; font: 800 19px var(--display); line-height: 1.15; margin: 2px 0 4px; }
+.fuel-head em { font-style: normal; font-size: 12px; color: var(--muted); line-height: 1.35; display: block; }
+.fuel-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.fuel-row b { font: 700 14.5px var(--display); display: block; } .fuel-row small { font: 600 11px var(--mono); color: var(--muted); display: flex; gap: 4px; align-items: center; }
+.fuel-row small .ico { width: 12px; height: 12px; } .fuel-row.full small { color: var(--ok); }
+.pips { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+.pips button { width: 26px; height: 32px; padding: 0; border-radius: 7px 7px 11px 11px; border: 1.5px solid var(--line); background: var(--card2); transition: transform .12s, background .2s; }
+.pips button:active { transform: scale(.85); }
+.pips.k-w button.on { background: linear-gradient(180deg, #7dd3fc, #0ea5e9); border-color: #7dd3fc; box-shadow: 0 0 8px #0ea5e966; }
+.pips.k-p button { width: 38px; border-radius: 8px; } .pips.k-p button.on { background: linear-gradient(180deg, #fca5a5, #ef4444); border-color: #fca5a5; box-shadow: 0 0 8px #ef444466; }
+.pips.k-v button { width: 30px; border-radius: 50% 50% 46% 46%; } .pips.k-v button.on { background: linear-gradient(180deg, #86efac, #22c55e); border-color: #86efac; box-shadow: 0 0 8px #22c55e66; }
+.chef > div > b { font: 800 22px var(--display); display: block; }
+.chef .pr-next { letter-spacing: 0; color: var(--muted); margin-top: 5px; font-size: 11.5px; }
+.chef .stat-row, .rc-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.chef .stat-row span, .rc-stats span { font-size: 11.5px; color: var(--muted); } .chef .stat-row b, .rc-stats b { display: block; font: 800 19px var(--display); color: var(--gold); }
+.rc-stats { margin: 0 0 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.grimoire { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.rcard { display: flex; flex-direction: column; gap: 3px; padding: 0 0 10px; text-align: left; border-radius: 14px; overflow: hidden; background: var(--card); border: 1.5px solid color-mix(in srgb, var(--rc, var(--line)) 55%, var(--line)); color: var(--text); }
+.rcard:active { transform: scale(.97); }
+.rc-img { position: relative; aspect-ratio: 4 / 3; background: #000; margin-bottom: 5px; }
+.rc-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rc-img em { position: absolute; left: 7px; top: 7px; font: 800 9px var(--mono); font-style: normal; letter-spacing: .14em; text-transform: uppercase; padding: 3px 7px; border-radius: 7px; color: #05070d; background: var(--rc); }
+.rcard b { font: 700 13.5px var(--display); line-height: 1.2; padding: 0 10px; } .rcard small { font: 600 10.5px var(--mono); color: var(--muted); padding: 0 10px; } .rcard .stars { padding: 0 10px; }
+.rcard.new .rc-img img { filter: brightness(.75); }
+.rcard.locked { opacity: .75; } .rcard.locked .rc-img img { filter: brightness(.2) blur(4px); }
+.rcard.locked .rc-img span { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); } .rcard.locked .rc-img .ico { width: 26px; height: 26px; }
+.stars { display: inline-flex; gap: 2px; } .stars i { font-style: normal; font-size: 14px; color: var(--card2); -webkit-text-stroke: 1px var(--line); } .stars i.on { color: #fbbf24; -webkit-text-stroke: 0; text-shadow: 0 0 8px #fbbf2499; }
+.rc-meta { display: flex; align-items: center; gap: 10px; margin: 2px 0 6px; } .rc-meta small { letter-spacing: 0; color: var(--muted); }
+.rc-rar { font: 800 10px var(--mono); letter-spacing: .14em; text-transform: uppercase; padding: 3px 8px; border-radius: 7px; color: #05070d; background: var(--rc); }
+.cook-dots { display: flex; gap: 5px; margin: 6px 0 14px; } .cook-dots i { flex: 1; height: 5px; border-radius: 3px; background: var(--card2); } .cook-dots i.done { background: var(--ok); } .cook-dots i.cur { background: var(--grad); }
+.cook-step { font: 700 25px/1.35 var(--display); margin: 10px 0 22px; min-height: 30vh; }
+.cook-timer { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 16px; margin-bottom: 14px; border-radius: 14px; font: 700 16px var(--display); color: var(--gold); background: color-mix(in srgb, var(--gold) 10%, var(--card)); border: 1.5px dashed var(--gold); }
+.cook-timer .ico { width: 18px; height: 18px; }
+.cook-timer.on { flex-direction: column; gap: 2px; border-style: solid; } .cook-timer.on b { font: 800 54px var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+.cook-nav { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; } .cook-nav .btn { margin: 0; }
+.dishup .du-img { width: 220px; height: 150px; object-fit: cover; border-radius: 14px; margin: 12px auto 8px; display: block; border: 3px solid #fbbf24; box-shadow: 0 0 34px #fbbf2466; animation: hex-in .8s cubic-bezier(.2, 1.4, .4, 1) both; }
+.dishup .stars i { font-size: 34px; } .dishup .stars { margin-bottom: 4px; animation: hex-in .6s cubic-bezier(.2, 1.6, .4, 1) both .4s; }
+.rc-img img, .visual.mono img, .dishup .du-img { filter: grayscale(1) contrast(1.06); }
+.rcard.new .rc-img img { filter: grayscale(1) brightness(.75); }
+.rcard.locked .rc-img img { filter: grayscale(1) brightness(.2) blur(4px); }
+.pips { flex-wrap: nowrap; gap: 4px; } .pips button { width: 21px; height: 30px; } .pips.k-v button { width: 30px; height: 30px; }
+.fuel-row > div:first-child { min-width: 0; }
