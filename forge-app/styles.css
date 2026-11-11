@@ -1569,3 +1569,27 @@ a.set-row { text-decoration: none; }
 .td-row.on { color: var(--muted); text-decoration: line-through; } .td-row.on .q-check { background: var(--ok); border-color: transparent; color: #05240f; } .td-row.on .q-check svg { opacity: 1; }
 .tdaily .btn { width: 100%; margin-top: 10px; }
 .tool.pic b { font-size: 15px; line-height: 1.15; }
+
+/* ----- Arène : Les Ombres et Duo ----- */
+.arena-card { position: relative; display: block; width: 100%; height: 150px; padding: 0; border-radius: 16px; overflow: hidden; background: var(--card); border: 1px solid var(--line); color: #fff; text-align: left; }
+.arena-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.08); }
+.arena-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, #000e 8%, #0004 60%, transparent); }
+.arena-card div { position: absolute; z-index: 1; left: 16px; right: 16px; bottom: 14px; }
+.arena-card small { font: 600 10.5px var(--mono); letter-spacing: .18em; color: var(--gold); display: block; } .arena-card b { display: block; font: 800 24px var(--display); } .arena-card em { font-style: normal; font-size: 13px; opacity: .85; }
+.om-pass { text-align: center; padding: 36px 16px; border-radius: 18px; background: var(--card); border: 1px dashed var(--line); }
+.om-pass small, .om-card small { font: 600 10.5px var(--mono); letter-spacing: .2em; color: var(--gold); display: block; } .om-pass b { display: block; font: 800 40px var(--display); margin: 6px 0 10px; line-height: 1.1; }
+.om.night .om-pass { background: #05060c; border-color: #312e81; }
+.om-card { text-align: center; padding: 22px 18px; border-radius: 18px; background: color-mix(in srgb, var(--rc) 10%, var(--card)); border: 2px solid var(--rc); box-shadow: 0 0 30px color-mix(in srgb, var(--rc) 35%, transparent); }
+.om-card img { width: 100%; height: 170px; object-fit: cover; border-radius: 12px; margin-bottom: 12px; filter: grayscale(1) contrast(1.08); }
+.om-card b { display: block; font: 800 34px var(--display); color: var(--rc); margin: 4px 0 8px; } .om-card p { font-size: 15px; line-height: 1.45; } .om-card em { display: block; margin-top: 10px; font-style: normal; font-weight: 700; font-size: 13.5px; }
+.om-names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.om-name { width: 100%; padding: 13px 14px; font: 600 15px var(--body); color: var(--text); background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; } .om-name:focus { outline: none; border-color: var(--gold); }
+.om-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .om-grid button { padding: 16px 10px; border-radius: 12px; font: 700 15px var(--display); background: var(--card); border: 1.5px solid var(--line); color: var(--text); }
+.om-grid button.on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 16%, var(--card)); box-shadow: 0 0 12px color-mix(in srgb, var(--gold) 40%, transparent); }
+.om-alive { display: flex; flex-wrap: wrap; gap: 6px; } .om-alive span { padding: 6px 12px; border-radius: 20px; font: 600 13px var(--body); background: var(--card); border: 1px solid var(--line); } .om-alive .dead { opacity: .35; text-decoration: line-through; }
+.om-roles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .om-roles div { padding: 10px 12px; border-radius: 12px; background: var(--card); border-left: 4px solid var(--rc); }
+.om-roles b { display: block; font: 700 14.5px var(--display); } .om-roles small { font-size: 11.5px; color: var(--muted); line-height: 1.35; display: block; } .om-roles .dead { opacity: .45; } .om-roles.intro { grid-template-columns: 1fr; } .om-roles.intro b { color: var(--rc); }
+.duo-reveal { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .duo-reveal div { padding: 14px 12px; border-radius: 14px; background: var(--card); border: 1.5px solid #ff7a5c; text-align: center; }
+.duo-reveal.same div { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--card)); } .duo-reveal small { font: 600 10.5px var(--mono); color: var(--muted); display: block; margin-bottom: 4px; } .duo-reveal b { font: 700 15px var(--display); line-height: 1.25; }
+.duo-verdict { font: 700 17px var(--display); text-align: center; }
+.rankup .sys-tag + .ru-letter { margin-top: 12px; }

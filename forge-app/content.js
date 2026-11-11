@@ -328,6 +328,7 @@ const TOOL_MASTERY = {
   faith: [["faith-", "dhikr"], ["En chemin", "Fidèle", "Constant", "Recueilli", "Fervent", "Apaisé", "Cœur en paix"]],
   sleep: [["sleep"], ["Insomniaque", "Dormeur", "Régulier", "Reposé", "Récupéré", "Rechargé", "Maître du repos"]],
   look: [["look"], ["Négligé", "Soigné", "Net", "Élégant", "Stylé", "Charismatique", "Icône"]],
+  arena: [["arena-"], ["Solitaire", "Invité", "Joueur", "Stratège", "Meneur", "Maître du jeu", "Légende de l'Arène"]],
   games: [["game-"], ["Novice", "Joueur", "Malin", "Fin stratège", "Esprit vif", "Génie", "Grand maître"]],
 };
 // Défis du jour : trois sont tirés chaque jour. [type d'activité, consigne, outil à ouvrir].
@@ -335,7 +336,7 @@ const TOOL_DAILY = [
   ["focus", "Fais une session de focus", "focus"], ["breath", "Fais une séance de respiration", "breath"], ["journal", "Écris ta page de journal", "journal"],
   ["ego", "Vis ton scénario du jour", "ego"], ["cards", "Révise tes cartes mémoire", "revision"], ["look", "Complète ta routine Look", "look"],
   ["game-", "Gagne une partie d'un jeu de l'esprit", "games"], ["sport-", "Termine une séance de sport", "sport"], ["recipe", "Cuisine une recette du grimoire", "nutrition"],
-  ["fuel-", "Remplis une jauge de carburant", "nutrition"], ["art", "Valide ton défi de Voie", "path"], ["project", "Avance d'une étape sur ton projet", "project"],
+  ["fuel-", "Remplis une jauge de carburant", "nutrition"], ["art", "Valide ton défi de Voie", "path"], ["arena-", "Joue une partie dans l'Arène", "arena"], ["project", "Avance d'une étape sur ton projet", "project"],
 ];
 // ---------- Boss du jour ----------
 // Un ennemi par jour de la semaine (0 = dimanche) : [nom, ce qu'il incarne, provocation, quand il faiblit, une fois vaincu].

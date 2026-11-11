@@ -1386,6 +1386,7 @@ async function guildLoad() {
 const timer = { kind: null, endAt: 0, total: 0, paused: 0, iv: null };
 const TOOLS = [
   { id: "ego", ico: "mind", name: "Comportement", sub: "Un scénario par jour" },
+  { id: "arena", ico: "people", name: "Arène", sub: "Jeux à plusieurs" },
   { id: "focus", ico: "timer", name: "Focus", sub: "Minuteur de concentration" },
   { id: "breath", ico: "wind", name: "Respiration", sub: "Cohérence guidée, 2 min" },
   { id: "journal", ico: "pen", name: "Journal", sub: "Une question par jour" },
@@ -1406,7 +1407,7 @@ const TOOLS = [
 ];
 
 function viewTools() {
-  if (ui.tool) return `<button class="back-link" data-action="tool" data-v="">${BACK} Outils</button>${masteryStrip(ui.tool)}` + { focus: viewFocus, breath: viewBreath, journal: viewJournal, library: viewLibrary, sport: viewSport, nutrition: viewNutrition, revision: viewRevision, project: viewProject, coach: viewCoach, path: viewPathTool, report: viewReport, faith: viewFaith, listen: viewListen, sleep: viewSleep, games: viewGames, look: viewLook, share: viewShare, ego: viewEgo }[ui.tool]();
+  if (ui.tool) return `<button class="back-link" data-action="tool" data-v="">${BACK} Outils</button>${masteryStrip(ui.tool)}` + { focus: viewFocus, breath: viewBreath, journal: viewJournal, library: viewLibrary, sport: viewSport, nutrition: viewNutrition, revision: viewRevision, project: viewProject, coach: viewCoach, path: viewPathTool, report: viewReport, faith: viewFaith, listen: viewListen, sleep: viewSleep, games: viewGames, look: viewLook, share: viewShare, ego: viewEgo, arena: viewArena }[ui.tool]();
   const m = metrics();
   return `${hud()}
     <h1 class="page-title">Outils</h1>

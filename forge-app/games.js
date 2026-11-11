@@ -1,0 +1,183 @@
+// SOUL LEVELING — Arène : jeux à plusieurs sur un seul téléphone (Les Ombres, Duo).
+// ---------- Les Ombres : jeu de déduction, de 5 à 10 joueurs ----------
+const OM_ROLES = {
+  ombre: ["Ombre", "Chaque nuit, tu choisis un Chasseur à faire disparaître. Le jour, fais-toi passer pour l'un d'eux.", "#f43f5e"],
+  oracle: ["Oracle", "Chaque nuit, tu découvres si un joueur est une Ombre. Guide le groupe sans te faire repérer.", "#a78bfa"],
+  gardien: ["Gardien", "Chaque nuit, tu protèges un joueur. S'il est visé, il survit. Jamais le même deux nuits de suite.", "#38bdf8"],
+  chasseur: ["Chasseur", "Tu n'as pas de pouvoir, mais tu as ta voix. Observe, débats et vote pour démasquer les Ombres.", "#94a3b8"],
+};
+const omAlive = () => ui.om.players.filter((p) => p.alive);
+const omPass = (name, label, action) => `<div class="om-pass"><small>PASSE LE TÉLÉPHONE À</small><b>${esc(name)}</b><p class="sub">Personne d'autre ne doit regarder l'écran.</p><button class="btn primary" data-action="${action}">${label}</button></div>`;
+const omPick = (list, action, sel) => `<div class="om-grid">${list.map((p) => `<button class="${sel === p.id ? "on" : ""}" data-action="${action}" data-v="${p.id}">${esc(p.name)}</button>`).join("")}</div>`;
+actions.omsetup = () => { const names = state.omNames || ["", "", "", "", ""]; ui.om = { phase: "setup", names: [...names] }; render(); };
+actions.omcount = (el) => { omKeepNames(); const n = ui.om.names.length + Number(el.dataset.v); if (n >= 5 && n <= 10) ui.om.names = n > ui.om.names.length ? [...ui.om.names, ""] : ui.om.names.slice(0, n); render(); };
+function omKeepNames() { ui.om.names = ui.om.names.map((x, i) => { const el = document.getElementById("om-n-" + i); return el ? el.value.trim().slice(0, 14) : x; }); }
+actions.omstart = () => {
+  omKeepNames();
+  const names = ui.om.names.map((x, i) => x || `Joueur ${i + 1}`), n = names.length;
+  state.omNames = ui.om.names; save();
+  const roles = [...Array(n >= 10 ? 3 : n >= 7 ? 2 : 1).fill("ombre"), "oracle", ...(n >= 6 ? ["gardien"] : [])];
+  while (roles.length < n) roles.push("chasseur");
+  const deck = shuffled(roles);
+  ui.om = { phase: "reveal", players: names.map((name, id) => ({ id, name, role: deck[id], alive: true })), i: 0, shown: false, day: 0, lastGuard: null };
+  play("system"); render();
+};
+actions.omshow = () => { ui.om.shown = true; render(); };
+actions.omnextreveal = () => { const O = ui.om; O.shown = false; O.i++; if (O.i >= O.players.length) omNight(); render(); };
+function omNight() { const O = ui.om; O.phase = "night"; O.day++; O.order = omAlive().map((p) => p.id); O.i = 0; O.shown = false; O.votes = {}; O.guard = null; O.peek = null; O.sel = null; }
+actions.omsel = (el) => { ui.om.sel = Number(el.dataset.v); render(); };
+actions.omact = () => {
+  const O = ui.om, me = O.players[O.order[O.i]];
+  if (O.sel === null) return;
+  if (me.role === "ombre") O.votes[me.id] = O.sel;
+  if (me.role === "gardien") O.guard = O.sel;
+  if (me.role === "oracle" && O.peek === null) { O.peek = O.sel; render(); return; }
+  O.sel = null; O.peek = null; O.shown = false; O.i++;
+  if (O.i >= O.order.length) omDawn();
+  render();
+};
+function omDawn() {
+  const O = ui.om, tally = {};
+  Object.values(O.votes).forEach((v) => (tally[v] = (tally[v] || 0) + 1));
+  const top = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0], victim = top === undefined ? null : Number(top);
+  O.lastGuard = O.guard;
+  O.dead = victim !== null && victim !== O.guard ? O.players[victim] : null;
+  O.saved = victim !== null && victim === O.guard;
+  if (O.dead) O.dead.alive = false;
+  O.phase = omWinner() ? "end" : "dawn"; play(O.dead ? "error" : "system"); vibrate([60, 80, 160]);
+  if (O.phase === "end") omReward();
+}
+function omWinner() { const a = omAlive(), o = a.filter((p) => p.role === "ombre").length; return o === 0 ? "chasseurs" : o >= a.length - o ? "ombres" : ""; }
+function omReward() { awardExtra("arena-ombres", 20, "SOC", 1); }
+actions.omday = () => { ui.om.phase = "day"; ui.om.timer = null; render(); };
+let omTick = null;
+actions.omtimer = () => {
+  clearInterval(omTick); ui.om.timer = Date.now() + 180000;
+  omTick = setInterval(() => { const n = document.getElementById("om-timer"); if (!ui.om || ui.om.phase !== "day") return clearInterval(omTick); const left = Math.max(0, Math.round((ui.om.timer - Date.now()) / 1000)); if (n) n.textContent = mmss(left); if (!left) { clearInterval(omTick); play("levelup"); vibrate([200, 100, 200]); } }, 500);
+  render();
+};
+actions.omvote = () => { clearInterval(omTick); ui.om.phase = "vote"; ui.om.sel = null; render(); };
+actions.omexile = (el) => {
+  const O = ui.om, id = el.dataset.v === "none" ? null : O.sel;
+  if (el.dataset.v !== "none" && id === null) return;
+  O.exiled = id === null ? null : O.players[id];
+  if (O.exiled) O.exiled.alive = false;
+  O.phase = omWinner() ? "end" : "exile"; if (O.phase === "end") omReward();
+  play("system"); render();
+};
+actions.omnight = () => { omNight(); render(); };
+actions.omquit = () => { clearInterval(omTick); ui.om = null; render(); };
+function omView() {
+  const O = ui.om, quit = `<button class="back-link" data-action="omquit">${BACK} Quitter la partie</button>`, tag = (t) => `<div class="sys-tag">[LES OMBRES] ${t}</div>`;
+  if (O.phase === "setup") return `<div class="tool-view left om">${quit}${tag("PRÉPARATION")}<h2 class="big-title">Qui joue ?</h2>
+    <p class="sub">De 5 à 10 joueurs, un seul téléphone. Le Système distribue les rôles en secret.</p>
+    <div class="om-names">${O.names.map((x, i) => `<input id="om-n-${i}" class="om-name" maxlength="14" placeholder="Joueur ${i + 1}" value="${esc(x)}" autocomplete="off">`).join("")}</div>
+    <div class="cook-nav"><button class="btn ghost" data-action="omcount" data-v="-1" ${O.names.length <= 5 ? "disabled" : ""}>Un joueur de moins</button><button class="btn ghost" data-action="omcount" data-v="1" ${O.names.length >= 10 ? "disabled" : ""}>Un joueur de plus</button></div>
+    <button class="btn primary" data-action="omstart">Distribuer les rôles</button></div>`;
+  if (O.phase === "reveal") { const p = O.players[O.i], [rn, rd, col] = OM_ROLES[p.role], mates = O.players.filter((x) => x.role === "ombre" && x.id !== p.id).map((x) => x.name);
+    return `<div class="tool-view left om">${quit}${tag(`RÔLES · ${O.i + 1}/${O.players.length}`)}
+      ${O.shown ? `<div class="om-card" style="--rc:${col}"><img src="assets/art/om-${p.role}.jpg" alt="" onerror="this.remove()"><small>TON RÔLE</small><b>${rn}</b><p>${rd}</p>${p.role === "ombre" && mates.length ? `<em>Ton allié dans l'ombre : ${esc(mates.join(", "))}</em>` : ""}</div>
+        <button class="btn primary" data-action="omnextreveal">J'ai compris, cacher mon rôle</button>` : omPass(p.name, "Voir mon rôle", "omshow")}</div>`; }
+  if (O.phase === "night") { const me = O.players[O.order[O.i]], others = omAlive().filter((p) => p.id !== me.id);
+    if (!O.shown) return `<div class="tool-view left om night">${quit}${tag(`NUIT ${O.day} · ${O.i + 1}/${O.order.length}`)}${omPass(me.name, `Je suis ${esc(me.name)}`, "omshow")}</div>`;
+    let q, list = others, btn = "Valider", extra = "";
+    if (me.role === "ombre") { q = "Qui les Ombres font-elles disparaître cette nuit ?"; list = others.filter((p) => p.role !== "ombre"); const picks = Object.entries(O.votes).filter(([k]) => Number(k) !== me.id).map(([k, v]) => `${O.players[k].name} vise ${O.players[v].name}`); extra = picks.length ? `<p class="sub small">${esc(picks.join(" · "))}</p>` : ""; }
+    else if (me.role === "oracle") { q = "De qui veux-tu connaître la vraie nature ?"; if (O.peek !== null) return `<div class="tool-view left om night">${quit}${tag(`NUIT ${O.day}`)}<div class="om-card" style="--rc:${OM_ROLES.oracle[2]}"><small>VISION DE L'ORACLE</small><b>${esc(O.players[O.peek].name)}</b><p>${O.players[O.peek].role === "ombre" ? "C'est une Ombre." : "Ce n'est pas une Ombre."}</p></div><button class="btn primary" data-action="omact">Cacher et passer le téléphone</button></div>`; btn = "Voir sa nature"; }
+    else if (me.role === "gardien") { q = "Qui protèges-tu cette nuit ?"; list = omAlive().filter((p) => p.id !== O.lastGuard); }
+    else q = "Qui soupçonnes-tu le plus ? Ton choix reste secret et sert à garder ton rôle caché.";
+    return `<div class="tool-view left om night">${quit}${tag(`NUIT ${O.day} · ${OM_ROLES[me.role][0].toUpperCase()}`)}<h2 class="j-prompt">${q}</h2>${extra}${omPick(list, "omsel", O.sel)}
+      <button class="btn primary" data-action="omact" ${O.sel === null ? "disabled" : ""}>${btn}</button></div>`; }
+  if (O.phase === "dawn") return `<div class="tool-view left om">${quit}${tag(`JOUR ${O.day}`)}<h2 class="big-title">Le jour se lève.</h2>
+    <div class="om-card" style="--rc:${O.dead ? "#f43f5e" : "#4ade80"}"><small>CETTE NUIT</small><b>${O.dead ? esc(O.dead.name) : "Personne"}</b><p>${O.dead ? `a été emporté par les Ombres. Son rôle : ${OM_ROLES[O.dead.role][0]}.` : O.saved ? "n'a disparu. Le Gardien a protégé la bonne personne." : "n'a disparu."}</p></div>
+    <p class="sub">Il reste ${omAlive().length} joueurs. Lisez ce message à voix haute, puis débattez.</p><button class="btn primary" data-action="omday">Ouvrir le débat</button></div>`;
+  if (O.phase === "day") return `<div class="tool-view left om">${quit}${tag(`JOUR ${O.day} · DÉBAT`)}<h2 class="big-title">Qui ment ?</h2>
+    <p class="sub">Chacun peut accuser, se défendre ou se taire. Les joueurs éliminés ne parlent plus.</p>
+    <div class="om-alive">${O.players.map((p) => `<span class="${p.alive ? "" : "dead"}">${esc(p.name)}</span>`).join("")}</div>
+    ${O.timer ? `<div class="cook-timer on"><b id="om-timer">3:00</b><small>de débat</small></div>` : `<button class="btn ghost" data-action="omtimer">Lancer 3 minutes de débat</button>`}
+    <button class="btn primary" data-action="omvote">Passer au vote</button></div>`;
+  if (O.phase === "vote") return `<div class="tool-view left om">${quit}${tag(`JOUR ${O.day} · VOTE`)}<h2 class="j-prompt">Votez à main levée. Qui le groupe élimine-t-il ?</h2>${omPick(omAlive(), "omsel", O.sel)}
+    <button class="btn primary" data-action="omexile" data-v="pick" ${O.sel === null ? "disabled" : ""}>Éliminer ce joueur</button><button class="btn ghost" data-action="omexile" data-v="none">Égalité : personne n'est éliminé</button></div>`;
+  if (O.phase === "exile") return `<div class="tool-view left om">${quit}${tag(`JOUR ${O.day}`)}<div class="om-card" style="--rc:${O.exiled ? OM_ROLES[O.exiled.role][2] : "#94a3b8"}"><small>LE GROUPE A DÉCIDÉ</small><b>${O.exiled ? esc(O.exiled.name) : "Personne"}</b><p>${O.exiled ? `est éliminé. Son rôle était : ${OM_ROLES[O.exiled.role][0]}.` : "n'est éliminé aujourd'hui."}</p></div>
+    <button class="btn primary" data-action="omnight">La nuit tombe</button></div>`;
+  const w = omWinner();
+  return `<div class="tool-view left om">${tag("FIN DE PARTIE")}<h2 class="big-title">${w === "ombres" ? "Les Ombres ont gagné." : "Les Chasseurs ont gagné."}</h2>
+    <p class="sub">${w === "ombres" ? "Elles sont désormais aussi nombreuses que les autres." : "Toutes les Ombres ont été démasquées."} +20 XP de Lien, une fois par jour.</p>
+    <div class="om-roles">${O.players.map((p) => `<div class="${p.alive ? "" : "dead"}" style="--rc:${OM_ROLES[p.role][2]}"><b>${esc(p.name)}</b><small>${OM_ROLES[p.role][0]}</small></div>`).join("")}</div>
+    <button class="btn primary" data-action="omsetup">Rejouer</button><button class="btn ghost" data-action="omquit">Retour à l'Arène</button></div>`;
+}
+
+// ---------- Duo : le jeu des couples ----------
+const DUO_LEVELS = [[0, "Étincelle"], [3, "Complices"], [8, "Équipe"], [15, "Duo soudé"], [30, "Âmes liées"]];
+const duoState = () => (state.duo = state.duo || { games: 0, sync: 0, total: 0, missions: {} });
+const duoNames = () => (state.duoNames && state.duoNames[0] ? state.duoNames : ["Toi", "Ta moitié"]);
+actions.duonames = () => { const a = document.getElementById("duo-a"), b = document.getElementById("duo-b"); state.duoNames = [a.value.trim().slice(0, 14) || "Toi", b.value.trim().slice(0, 14) || "Ta moitié"]; save(); toast("Prénoms enregistrés"); render(); };
+actions.duostart = (el) => {
+  const mode = el.dataset.v;
+  ui.duo = { mode, list: shuffled(mode === "q" ? DUO_QUESTIONS : DUO_DILEMMAS).slice(0, mode === "q" ? 8 : 5), i: 0, step: 0, a: null, b: null, score: 0 };
+  play("system"); render();
+};
+actions.duogo = () => { ui.duo.step++; render(); };
+actions.duopick = (el) => {
+  const D = ui.duo, v = Number(el.dataset.v);
+  if (D.step === 1) { D.a = v; D.step = 2; } else if (D.step === 3) { D.b = v; D.step = 4; if (D.a === D.b) { D.score++; play("levelup"); } else play("select"); }
+  vibrate(15); render();
+};
+actions.duonext = () => {
+  const D = ui.duo; D.i++; D.step = 0; D.a = D.b = null;
+  if (D.i >= D.list.length) { const S = duoState(); S.games++; S.sync += D.score; S.total += D.list.length; awardExtra("arena-duo", 20, "SOC", 1); save(); D.step = 9; }
+  render();
+};
+actions.duoquit = () => { ui.duo = null; render(); };
+actions.duomission = () => { const S = duoState(), wk = weekKey(); if (S.missions[wk]) return; S.missions[wk] = today(); awardExtra("arena-mission", 25, "SOC", 1); play("levelup"); save(); render(); };
+function duoView() {
+  const D = ui.duo, [A, B] = duoNames(), quit = `<button class="back-link" data-action="duoquit">${BACK} Quitter</button>`, isQ = D.mode === "q";
+  if (D.step === 9) { const pct = Math.round((D.score / D.list.length) * 100);
+    return `<div class="tool-view left duo">${quit}<div class="sys-tag">[DUO] RÉSULTAT</div><div class="game-score won"><small>${isQ ? "CONNEXION" : "DILEMMES"}</small><b>${D.score}/${D.list.length} ${isQ ? "réponses devinées" : "choix alignés"}</b>
+      <p>${isQ ? (pct >= 75 ? "Vous vous connaissez vraiment bien." : pct >= 40 ? "Belle base. Chaque erreur est une découverte." : "Vous venez d'apprendre beaucoup l'un sur l'autre.") : "Être d'accord n'est pas le but. Le but est de comprendre pourquoi l'autre choisit autrement."} +20 XP de Lien, une fois par jour.</p></div>
+      <button class="btn primary" data-action="duostart" data-v="${D.mode}">Rejouer</button><button class="btn ghost" data-action="duoquit">Retour à Duo</button></div>`; }
+  const it = D.list[D.i], who = D.i % 2 === 0 ? [A, B] : [B, A], opts = isQ ? it[1] : [it[1], it[2]], q = isQ ? it[0] : it[0];
+  const head = `${quit}<div class="xpbar"><div style="width:${(D.i / D.list.length) * 100}%"></div></div><div class="sys-tag">[DUO] ${isQ ? "CONNEXION" : "DILEMME"} · ${D.i + 1}/${D.list.length}</div>`;
+  const choose = (title) => `<h2 class="j-prompt">${esc(q)}</h2><small class="game-count">${title}</small><div class="options">${opts.map((o, i) => `<button class="opt" data-action="duopick" data-v="${i}"><span>${esc(o)}</span></button>`).join("")}</div>`;
+  let body;
+  if (D.step === 0) body = omPass(who[0], "C'est moi", "duogo");
+  else if (D.step === 1) body = choose(isQ ? `${esc(who[0]).toUpperCase()}, RÉPONDS POUR TOI. C'EST SECRET.` : `${esc(who[0]).toUpperCase()}, TON CHOIX. C'EST SECRET.`);
+  else if (D.step === 2) body = omPass(who[1], "C'est moi", "duogo");
+  else if (D.step === 3) body = choose(isQ ? `${esc(who[1]).toUpperCase()}, QU'A RÉPONDU ${esc(who[0]).toUpperCase()} ?` : `${esc(who[1]).toUpperCase()}, TON CHOIX. C'EST SECRET.`);
+  else { const same = D.a === D.b;
+    body = `<h2 class="j-prompt">${esc(q)}</h2><div class="duo-reveal ${same ? "same" : ""}"><div><small>${esc(who[0])}${isQ ? " a répondu" : " choisit"}</small><b>${esc(opts[D.a])}</b></div><div><small>${esc(who[1])}${isQ ? " pensait" : " choisit"}</small><b>${esc(opts[D.b])}</b></div></div>
+      <p class="duo-verdict">${isQ ? (same ? "Deviné. Vous êtes connectés." : `Raté. ${esc(who[0])}, explique ta réponse en une phrase.`) : same ? "Alignés. Dites-vous pourquoi." : "Deux visions. Aucune n'est mauvaise."}</p>
+      ${isQ ? "" : `<section class="card"><small class="game-count">À VOUS DEUX</small><p>${esc(it[3])}</p></section>`}
+      <button class="btn primary" data-action="duonext">${D.i + 1 === D.list.length ? "Voir le résultat" : "Suite"}</button>`; }
+  return `<div class="tool-view left duo">${head}${body}</div>`;
+}
+function duoHome() {
+  const S = duoState(), [A, B] = duoNames(), lv = [...DUO_LEVELS].reverse().find(([m]) => S.games >= m), nx = DUO_LEVELS.find(([m]) => m > S.games), wk = weekKey();
+  const widx = Math.floor(parseYmd(wk).getTime() / 6048e5) % DUO_MISSIONS.length, [mt, md] = DUO_MISSIONS[widx], doneM = !!S.missions[wk];
+  return `<div class="tool-view left duo"><button class="back-link" data-action="arena" data-v="">${BACK} Arène</button><div class="sys-tag">[DUO] LE JEU DES COUPLES</div><h2 class="big-title">${esc(A)} et ${esc(B)}.</h2>
+    <section class="card chef"><div><small>NIVEAU DU COUPLE</small><b>${lv[1]}</b><i class="pg-bar"><em style="width:${nx ? Math.round(((S.games - lv[0]) / (nx[0] - lv[0])) * 100) : 100}%"></em></i>
+      <small class="pr-next">${nx ? `${S.games}/${nx[0]} parties pour devenir ${nx[1]}` : "Niveau maximal"}</small></div>
+      <div class="stat-row"><span><b>${S.games}</b>parties</span><span><b>${S.total ? Math.round((S.sync / S.total) * 100) : 0} %</b>d'accord</span><span><b>${Object.keys(S.missions).length}</b>missions</span></div></section>
+    <button class="program" data-action="duostart" data-v="q"><span class="pg-ico">${ico("people")}</span><b>Connexion</b><small>L'un répond pour lui, l'autre devine. 8 questions.</small></button>
+    <button class="program" data-action="duostart" data-v="d"><span class="pg-ico">${ico("compass")}</span><b>Dilemmes</b><small>Chacun choisit en secret, puis vous comparez. 5 situations.</small></button>
+    <section class="card ego-act"><small>MISSION DE LA SEMAINE · ${esc(mt).toUpperCase()}</small><p>${esc(md)}</p>${doneM ? `<p class="art-done">${ico("check")} Mission accomplie cette semaine.</p>` : `<button class="btn ghost" data-action="duomission">Mission accomplie (+25 XP)</button>`}</section>
+    <details class="art"><summary><b>Vos prénoms</b></summary><div class="om-names"><input id="duo-a" class="om-name" maxlength="14" value="${esc(A)}"><input id="duo-b" class="om-name" maxlength="14" value="${esc(B)}"></div><button class="btn ghost small" data-action="duonames">Enregistrer</button></details>
+    <p class="sub small">Un jeu pour se parler, pas pour se juger. Si un sujet fait mal, mettez-le de côté et reprenez-le plus tard, au calme.</p></div>`;
+}
+
+// ---------- Arène : accueil ----------
+actions.arena = (el) => { ui.arena = el.dataset.v || null; ui.om = null; ui.duo = null; render(); window.scrollTo(0, 0); };
+function viewArena() {
+  if (ui.om) return omView();
+  if (ui.duo) return duoView();
+  if (ui.arena === "duo") return duoHome();
+  if (ui.arena === "ombres") return `<div class="tool-view left om"><button class="back-link" data-action="arena" data-v="">${BACK} Arène</button>
+    <figure class="ego-panel"><img src="assets/art/game-ombres.jpg" alt="" onerror="this.remove()"><figcaption><small>5 À 10 JOUEURS · UN SEUL TÉLÉPHONE</small><b>Les Ombres</b></figcaption></figure>
+    <p class="sub">Des Ombres se cachent parmi les Chasseurs. La nuit, elles font disparaître un joueur. Le jour, tout le monde débat et vote pour les démasquer. Mentir, convaincre, déduire.</p>
+    <div class="om-roles intro">${Object.values(OM_ROLES).map(([n, d, c]) => `<div style="--rc:${c}"><b>${n}</b><small>${d}</small></div>`).join("")}</div>
+    <button class="btn primary" data-action="omsetup">Nouvelle partie</button></div>`;
+  return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] ARÈNE</div><h2 class="big-title">Joue avec les tiens.</h2>
+    <p class="sub">Des jeux de stratégie et de lien, à jouer ensemble sur un seul téléphone.</p>
+    <button class="arena-card" data-action="arena" data-v="ombres"><img src="assets/art/game-ombres.jpg" alt="" loading="lazy" onerror="this.remove()"><div><small>DÉDUCTION · 5 À 10 JOUEURS</small><b>Les Ombres</b><em>Qui ment autour de la table ?</em></div></button>
+    <button class="arena-card" data-action="arena" data-v="duo"><img src="assets/art/game-duo.jpg" alt="" loading="lazy" onerror="this.remove()"><div><small>COUPLE · 2 JOUEURS</small><b>Duo</b><em>Mieux se connaître, mieux décider à deux.</em></div></button>
+    <button class="arena-card" data-action="program" data-v="games"><img src="assets/art/tool-games.jpg" alt="" loading="lazy" onerror="this.remove()"><div><small>SOLO</small><b>Jeux de l'esprit</b><em>Culture, mots, psychologie, éloquence.</em></div></button></div>`;
+}

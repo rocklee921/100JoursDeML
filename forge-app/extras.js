@@ -420,7 +420,7 @@ function toolMastery(id) {
   return { n, lv, letter: TOOL_LETTERS[lv], title: cfg[1][lv], next: TOOL_STEPS[lv + 1] || 0, from: TOOL_STEPS[lv], streak, week };
 }
 function masteryStrip(id) {
-  const M = toolMastery(id); if (!M) return "";
+  const M = toolMastery(id); if (!M || ui.om || ui.duo) return ""; // pas de bandeau pendant une partie
   return `<div class="mastery" style="--rc:${ART_RANK_COLORS[M.letter]}"><span class="rank-badge sm">${M.letter}</span>
     <div><b>${M.title}</b><i class="pg-bar"><em style="width:${M.next ? Math.round(((M.n - M.from) / (M.next - M.from)) * 100) : 100}%"></em></i>
       <small>${M.next ? `${M.n}/${M.next} jours d'utilisation pour le rang ${TOOL_LETTERS[M.lv + 1]}` : "Rang maximal atteint"}</small></div>
