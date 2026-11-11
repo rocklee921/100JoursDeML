@@ -69,15 +69,32 @@ function sportRunReset() {
   ui.run = { start: Date.now(), sets: 0 };
   seanceBegin(sportDef(plan));
 }
+// Rappel de souffle selon le type de mouvement.
+function breathCue(e) {
+  if (/échauffement|marche|course|vélo|corde|cardio|retour au calme/i.test(e)) return "Respiration régulière, par le nez si tu peux.";
+  if (/\d+\s*s\b|gainage|hollow|suspension|l-sit|planche|chaise/i.test(e)) return "Respire lentement et régulièrement. Ne bloque jamais ton souffle.";
+  if (/traction|rowing|tirage|chin|australian|curl|face pull/i.test(e)) return "Expire en tirant, inspire en revenant.";
+  return "Inspire en descendant, expire en poussant.";
+}
+const firstSentence = (t) => { const m = (t || "").match(/^[^.!?]+[.!?]/); return (m ? m[0] : t || "").trim().slice(0, 110); };
 function sportDef(plan) {
   const [title, ex] = plan, steps = [];
-  ex.forEach((e) => {
-    const n = exSets(e), hold = e.match(/[×x]\s*(\d+)\s*s\b/), art = exArt(e);
-    for (let k = 0; k < n; k++) steps.push({ t: e, short: n > 1 ? `${e.replace(/\s+\d+\s*[×x].*$/, "")} · série ${k + 1}/${n}` : e, label: n > 1 ? `Série ${k + 1} sur ${n}` : "", s: exHow(e), gear: exGear(e), img: art ? `assets/art/${art}.jpg` : "", sec: hold ? Number(hold[1]) : n === 1 && stepSeconds(e) >= 30 ? stepSeconds(e) : 0, rest: exRest(e) });
+  ex.forEach((e, j) => {
+    const n = exSets(e), hold = e.match(/[×x]\s*(\d+)\s*s\b/), art = exArt(e), base = e.replace(/\s+\d+\s*[×x].*$/, "").replace(/\s+\d+\s*min.*$/, "");
+    const lift = /barre|haltère|kettlebell|poulie|machine|disque|charge/i.test(exGear(e)) ? base.toLowerCase() : "";
+    for (let k = 0; k < n; k++) steps.push({ t: e, grp: j, lift, short: n > 1 ? base : e, label: n > 1 ? `Série ${k + 1} sur ${n}` : "", s: exHow(e), cue: firstSentence(exHow(e)), br: breathCue(e), gear: exGear(e), img: art ? `assets/art/${art}.jpg` : "", sec: hold ? Number(hold[1]) : n === 1 && stepSeconds(e) >= 30 ? stepSeconds(e) : 0, rest: exRest(e) });
   });
   steps[steps.length - 1].rest = 0;
   return { kind: "sport", title, steps, doneLabel: "Séance terminée", quitLabel: "Arrêter la séance", note: "Douleur vive : on arrête. L'écran reste allumé pendant la séance.",
-    onDone: (S) => { ui.run.sets = S.done; sportFinish(plan); }, onQuit: () => { ui.session = null; ui.run = null; } };
+    onDone: (S) => {
+      ui.run.sets = S.done;
+      // Records : la meilleure charge de chaque exercice est gardée, un nouveau sommet est annoncé.
+      state.liftBest = state.liftBest || {};
+      const recs = [];
+      for (const [, lift, kg] of S.log || []) if (kg > (state.liftBest[lift] || 0)) { if (state.liftBest[lift]) recs.push(`${lift} ${kgTxt(kg)}`); state.liftBest[lift] = kg; }
+      sportFinish(plan);
+      if (recs.length) setTimeout(() => toast(`Nouveau record : ${[...new Set(recs)].join(", ")}`), 1800);
+    }, onQuit: () => { ui.session = null; ui.run = null; } };
 }
 function sportFinish(plan) {
   const R = ui.run, S = sportState(), wk = weekKey(), min = Math.max(1, Math.round((Date.now() - R.start) / 60000));

@@ -18,6 +18,9 @@ struct SeanceAttributes: ActivityAttributes {
         var phase: String
         var end: Date?
         var next: String
+        var cue = ""
+        var breath = ""
+        var done = 0
     }
     var title: String
     var kind: String
@@ -29,6 +32,8 @@ struct SeanceStep: Codable {
     var sec: Int
     var rest: Int
     var auto: Bool?
+    var cue: String?
+    var br: String?
 }
 
 struct SeanceSaved: Codable {
@@ -58,14 +63,17 @@ enum SeanceStore {
 
     static func content(_ s: SeanceSaved) -> SeanceAttributes.ContentState {
         let i = min(max(s.index, 0), max(s.steps.count - 1, 0))
-        let cur = s.steps.isEmpty ? SeanceStep(t: "", s: "", sec: 0, rest: 0, auto: nil) : s.steps[i]
+        let cur = s.steps.isEmpty ? SeanceStep(t: "", s: "", sec: 0, rest: 0, auto: nil, cue: nil, br: nil) : s.steps[i]
         let nextStep = s.phase == "rest" ? i + 1 : i + 1
         let next = nextStep < s.steps.count ? s.steps[nextStep].t : ""
         let end = s.end.map { Date(timeIntervalSince1970: $0 / 1000) }
         if s.phase == "rest" {
-            return .init(step: next, sub: nextStep < s.steps.count ? s.steps[nextStep].s : "", index: nextStep, count: s.steps.count, phase: "rest", end: end, next: next)
+            let up = nextStep < s.steps.count ? s.steps[nextStep] : cur
+            return .init(step: next, sub: up.s, index: nextStep, count: s.steps.count, phase: "rest", end: end, next: next,
+                         cue: "", breath: up.br ?? "", done: i + 1)
         }
-        return .init(step: cur.t, sub: cur.s, index: i, count: s.steps.count, phase: s.phase, end: end, next: next)
+        return .init(step: cur.t, sub: cur.s, index: i, count: s.steps.count, phase: s.phase, end: end, next: next,
+                     cue: cur.cue ?? "", breath: cur.br ?? "", done: s.phase == "fin" ? s.steps.count : i)
     }
 
     /// Bouton de l'écran verrouillé : termine l'étape, lance le repos ou passe à la suite.

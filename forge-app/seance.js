@@ -13,10 +13,15 @@ function seanceBegin(def) {
   clearInterval(seTick);
   seTick = setInterval(seLoop, 250);
 }
+// Poids soulevé : mémorisé par exercice, réglable pendant la séance, record battu signalé à la fin.
+const liftKg = (st) => (st.lift && (state.lifts || {})[st.lift]) || 0;
+const kgTxt = (k) => `${String(k).replace(".", ",")} kg`;
+const seInfo = (st) => [st.label, liftKg(st) ? kgTxt(liftKg(st)) : ""].filter(Boolean).join(" · ");
 function sePayload() {
   const S = ui.se;
   return JSON.stringify({ title: S.def.title, kind: S.def.kind, index: S.i, phase: S.phase, end: S.end, seq: S.seq,
-    steps: S.def.steps.map((st) => ({ t: st.short || st.t, s: st.short ? st.gear || "" : st.label || "", sec: st.sec || 0, rest: st.rest || 0, auto: !!st.auto })) });
+    steps: S.def.steps.map((st, i) => ({ t: st.short || st.t, s: seInfo(st), sec: st.sec || 0, rest: st.rest || 0, auto: !!st.auto,
+      cue: st.cue || (S.def.kind === "cook" && S.def.steps[i + 1] ? "Ensuite : " + S.def.steps[i + 1].t.slice(0, 70) : ""), br: st.br || "" })) });
 }
 function seSync(m = "update") { if (ui.se) live(m, { json: sePayload(), notify: document.hidden }); }
 function seStop() { clearInterval(seTick); seTick = null; ui.se = null; keepAwake(false); live("end"); }
@@ -31,7 +36,8 @@ function seNext() {
   const S = ui.se; if (!S) return;
   const st = S.def.steps[S.i], last = S.i >= S.def.steps.length - 1;
   if (S.phase === "step") {
-    S.done++; vibrate(20);
+    S.done++; vibrate(20); S.flash = Date.now();
+    if (st.lift) (S.log = S.log || []).push([st.grp, st.lift, liftKg(st)]);
     if (last) return seFinish();
     if (st.rest > 0) { S.phase = "rest"; S.total = st.rest; S.end = Date.now() + st.rest * 1000; }
     else seGo(S.i + 1);
@@ -77,6 +83,12 @@ actions.seprev = () => { if (ui.se && ui.se.i > 0) { seGo(ui.se.i - 1); seChange
 actions.serest = () => { const S = ui.se; if (S && S.phase === "rest") { S.end += 20000; S.total += 20; S.seq++; seSync(); } };
 actions.setimer = () => { const S = ui.se, st = S && S.def.steps[S.i]; if (!st || !st.sec) return; S.total = st.sec; S.end = Date.now() + st.sec * 1000; S.rang = false; seChanged(); };
 actions.setimeroff = () => { const S = ui.se; if (S) { S.end = null; seChanged(); } };
+actions.sekg = (el) => {
+  const S = ui.se, st = S && S.def.steps[S.i]; if (!st || !st.lift) return;
+  state.lifts = state.lifts || {};
+  state.lifts[st.lift] = Math.max(0, Math.round((liftKg(st) + Number(el.dataset.v)) * 2) / 2);
+  save(); vibrate(10); S.seq++; seSync(); render();
+};
 actions.sequit = () => { const S = ui.se; if (!S) return; seStop(); S.def.onQuit && S.def.onQuit(S); render(); };
 
 function seRing(left, total, cls = "") {
@@ -85,14 +97,20 @@ function seRing(left, total, cls = "") {
 function seanceView() {
   const S = ui.se, D = S.def, steps = D.steps, n = steps.length, st = steps[S.i], nx = steps[S.i + 1], last = S.i === n - 1;
   const left = S.end ? Math.max(0, Math.ceil((S.end - Date.now()) / 1000)) : 0, pct = Math.round(((S.i + (S.phase === "rest" ? 1 : 0)) / n) * 100);
+  // Bandeau des étapes : ce qui est fait passe en couleur, l'étape en cours brille, le reste attend en gris.
+  const doneTo = S.i + (S.phase === "rest" ? 1 : 0), groups = [];
+  steps.forEach((x, i) => { const g = x.grp === undefined ? i : x.grp, last = groups[groups.length - 1]; if (last && last.g === g) last.to = i; else groups.push({ g, from: i, to: i, img: x.img, t: x.short || x.t }); });
+  const strip = `<div class="se-strip">${groups.map((g) => { const st8 = g.to < doneTo ? "done" : g.from <= S.i ? "cur" : "";
+    return `<i class="${st8}">${g.img ? `<img src="${g.img}" alt="" onerror="this.remove()">` : ""}${st8 === "done" ? ico("check") : ""}</i>`; }).join("")}</div>`;
   const head = `<button class="back-link" data-action="sequit">${BACK} ${esc(D.quitLabel || "Quitter")}</button>
-    <div class="se-bar"><em style="width:${pct}%"></em></div>
+    ${strip}<div class="se-bar"><em style="width:${pct}%"></em></div>${S.flash && Date.now() - S.flash < 1200 ? `<div class="se-ok">${ico("check")} Validé</div>` : ""}
     <div class="sys-tag">${esc(D.title).toUpperCase()} · ÉTAPE ${Math.min(n, S.i + (S.phase === "rest" ? 2 : 1))}/${n}</div>`;
   const lock = NATIVE ? `<p class="se-lock">${ico("bolt")} Tu peux verrouiller ton téléphone : l'étape, le chrono et le bouton « Terminé » restent sur l'écran verrouillé.</p>` : "";
   if (S.phase === "rest") {
     const up = steps[S.i + 1];
     return `<div class="tool-view left run se">${head}<section class="rest"><small>REPOS</small>${seRing(left, S.total, "rest")}
-      <p class="sub">Ensuite : <b>${esc(up.t)}</b>${up.label ? ` · ${esc(up.label)}` : ""}</p>
+      <p class="sub">Ensuite : <b>${esc(up.t)}</b>${seInfo(up) ? ` · ${esc(seInfo(up))}` : ""}</p>
+      ${up.br ? `<p class="sub small">${esc(up.br)}</p>` : ""}
       ${up.img ? `<img class="se-peek" src="${up.img}" alt="" onerror="this.remove()">` : ""}
       <div class="cook-nav"><button class="btn ghost" data-action="serest">+20 s</button><button class="btn primary" data-action="senext">Je suis prêt</button></div></section>${lock}</div>`;
   }
@@ -102,7 +120,9 @@ function seanceView() {
     ${st.img ? `<img class="${D.kind === "cook" ? "cook-shot" : "run-shot"}" src="${st.img}" alt="" onerror="this.remove()">` : D.banner || ""}
     ${D.kind === "cook" ? `<p class="cook-step">${esc(st.t)}</p>` : `<h2 class="big-title">${esc(st.t)}</h2>`}
     ${st.label ? `<div class="se-label">${esc(st.label)}</div>` : ""}
-    ${st.gear ? `<p class="run-gear">${esc(st.gear)}</p>` : ""}${st.s ? `<p class="sub">${esc(st.s)}</p>` : ""}
+    ${st.lift ? `<div class="se-kg"><button data-action="sekg" data-v="-2.5">−</button><div><b>${liftKg(st) ? kgTxt(liftKg(st)) : "Poids ?"}</b><small>${liftKg(st) ? "charge de la série" : "règle ta charge"}</small></div><button data-action="sekg" data-v="2.5">+</button></div>` : ""}
+    ${st.cue || st.br ? `<div class="se-cues">${st.cue ? `<p><small>MOUVEMENT</small>${esc(st.cue)}</p>` : ""}${st.br ? `<p><small>SOUFFLE</small>${esc(st.br)}</p>` : ""}</div>` : ""}
+    ${st.gear ? `<p class="run-gear">${esc(st.gear)}</p>` : ""}${st.s && !st.cue ? `<p class="sub">${esc(st.s)}</p>` : ""}
     ${timer}
     <button class="btn primary se-done" data-action="senext">${last ? esc(D.doneLabel || "Terminer") : "Terminé"}</button>
     <div class="se-foot">${S.i > 0 ? `<button class="link" data-action="seprev">Étape précédente</button>` : "<span></span>"}

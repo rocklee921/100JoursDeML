@@ -20,6 +20,8 @@ struct SeanceLiveWidget: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(context.state.step).font(.headline).foregroundStyle(Palette.text).lineLimit(2)
+                        if !context.state.sub.isEmpty { Text(context.state.sub).font(.caption.weight(.bold)).foregroundStyle(Palette.cyan).lineLimit(1) }
+                        SeanceSegments(state: context.state)
                         SeanceButton(state: context.state)
                     }
                 }
@@ -63,11 +65,28 @@ struct SeanceButton: View {
     }
 }
 
+/// Une case par étape : ce qui est fait passe en couleur, l'étape en cours est soulignée.
+struct SeanceSegments: View {
+    let state: SeanceAttributes.ContentState
+    var body: some View {
+        if state.count <= 30 {
+            HStack(spacing: 2) {
+                ForEach(0..<max(state.count, 1), id: \.self) { i in
+                    Capsule().fill(i < state.done ? Color(red: 0.29, green: 0.87, blue: 0.5) : i == state.done ? Palette.cyan : Palette.muted.opacity(0.25))
+                        .frame(height: 5)
+                }
+            }
+        } else {
+            ProgressView(value: Double(state.done), total: Double(max(state.count, 1))).tint(Color(red: 0.29, green: 0.87, blue: 0.5))
+        }
+    }
+}
+
 struct SeanceLockView: View {
     let title: String
     let state: SeanceAttributes.ContentState
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("[SYSTÈME] \(title.uppercased())").font(.caption2.weight(.heavy)).foregroundStyle(Palette.cyan).lineLimit(1)
                 Spacer()
@@ -76,17 +95,23 @@ struct SeanceLockView: View {
             }
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    if state.phase == "rest" { Text("Ensuite").font(.caption2).foregroundStyle(Palette.muted) }
-                    Text(state.phase == "fin" ? "Séance terminée" : state.step).font(.headline).foregroundStyle(Palette.text).lineLimit(3)
-                    if !state.sub.isEmpty && state.phase != "fin" { Text(state.sub).font(.caption).foregroundStyle(Palette.muted).lineLimit(1) }
+                    Text(state.phase == "fin" ? "Séance terminée" : (state.phase == "rest" ? "Ensuite : " : "") + state.step)
+                        .font(.headline).foregroundStyle(Palette.text).lineLimit(state.breath.isEmpty ? 2 : 1)
+                    if !state.sub.isEmpty && state.phase != "fin" { Text(state.sub).font(.subheadline.weight(.bold)).foregroundStyle(Palette.cyan).lineLimit(1) }
                 }
                 Spacer(minLength: 0)
                 SeanceClock(state: state).font(.title.monospacedDigit().weight(.heavy)).frame(maxWidth: 110, alignment: .trailing)
             }
-            ProgressView(value: Double(min(state.index + (state.phase == "fin" ? 1 : 0), state.count)), total: Double(max(state.count, 1)))
-                .tint(Palette.cyan)
+            if state.phase != "fin" && (!state.cue.isEmpty || !state.breath.isEmpty) {
+                VStack(alignment: .leading, spacing: 1) {
+                    if !state.cue.isEmpty { Label(state.cue, systemImage: "figure.strengthtraining.traditional").lineLimit(1) }
+                    if !state.breath.isEmpty { Label(state.breath, systemImage: "wind").lineLimit(1) }
+                }
+                .font(.caption2).foregroundStyle(Palette.muted).labelStyle(.titleAndIcon)
+            }
+            SeanceSegments(state: state)
             SeanceButton(state: state)
         }
-        .padding(14)
+        .padding(12)
     }
 }
