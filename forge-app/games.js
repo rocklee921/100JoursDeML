@@ -107,13 +107,14 @@ function omView() {
 }
 
 // ---------- Duo : le jeu des couples ----------
-const DUO_LEVELS = [[0, "Étincelle"], [3, "Complices"], [8, "Équipe"], [15, "Duo soudé"], [30, "Âmes liées"]];
+const DUO_LEVELS = [[0, "Étincelle"], [3, "Complices"], [8, "Connexion"], [15, "Harmonie"], [30, "Alliance"]];
 const duoState = () => (state.duo = state.duo || { games: 0, sync: 0, total: 0, missions: {} });
 const duoNames = () => (state.duoNames && state.duoNames[0] ? state.duoNames : ["Toi", "Ta moitié"]);
 actions.duonames = () => { const a = document.getElementById("duo-a"), b = document.getElementById("duo-b"); state.duoNames = [a.value.trim().slice(0, 14) || "Toi", b.value.trim().slice(0, 14) || "Ta moitié"]; save(); toast("Prénoms enregistrés"); render(); };
 actions.duostart = (el) => {
   const mode = el.dataset.v;
-  ui.duo = { mode, list: shuffled(mode === "q" ? DUO_QUESTIONS : DUO_DILEMMAS).slice(0, mode === "q" ? 8 : 5), i: 0, step: 0, a: null, b: null, score: 0 };
+  const src = { q: [DUO_QUESTIONS, 8], d: [DUO_DILEMMAS, 5], s: [DUO_SYNC, 8], m: [DUO_MEMORIES, 5] }[mode];
+  ui.duo = { mode, list: shuffled(src[0]).slice(0, src[1]), i: 0, step: 0, a: null, b: null, score: 0 };
   play("system"); render();
 };
 actions.duogo = () => { ui.duo.step++; render(); };
@@ -122,6 +123,7 @@ actions.duopick = (el) => {
   if (D.step === 1) { D.a = v; D.step = 2; } else if (D.step === 3) { D.b = v; D.step = 4; if (D.a === D.b) { D.score++; play("levelup"); } else play("select"); }
   vibrate(15); render();
 };
+actions.duomem = (el) => { const D = ui.duo; if (el.dataset.v === "1") { D.score++; play("levelup"); } else play("select"); vibrate(15); actions.duonext(); };
 actions.duonext = () => {
   const D = ui.duo; D.i++; D.step = 0; D.a = D.b = null;
   if (D.i >= D.list.length) { const S = duoState(); S.games++; S.sync += D.score; S.total += D.list.length; awardExtra("arena-duo", 20, "SOC", 1); save(); D.step = 9; }
@@ -130,13 +132,20 @@ actions.duonext = () => {
 actions.duoquit = () => { ui.duo = null; render(); };
 actions.duomission = () => { const S = duoState(), wk = weekKey(); if (S.missions[wk]) return; S.missions[wk] = today(); awardExtra("arena-mission", 25, "SOC", 1); play("levelup"); save(); render(); };
 function duoView() {
-  const D = ui.duo, [A, B] = duoNames(), quit = `<button class="back-link" data-action="duoquit">${BACK} Quitter</button>`, isQ = D.mode === "q";
+  const D = ui.duo, [A, B] = duoNames(), quit = `<button class="back-link" data-action="duoquit">${BACK} Quitter</button>`, isQ = D.mode === "q", isS = D.mode === "s", isM = D.mode === "m";
+  const NAME = { q: "CONNEXION", d: "DILEMMES", s: "SYNCHRONISATION", m: "SOUVENIRS" }[D.mode];
   if (D.step === 9) { const pct = Math.round((D.score / D.list.length) * 100);
-    return `<div class="tool-view left duo">${quit}<div class="sys-tag">[DUO] RÉSULTAT</div><div class="game-score won"><small>${isQ ? "CONNEXION" : "DILEMMES"}</small><b>${D.score}/${D.list.length} ${isQ ? "réponses devinées" : "choix alignés"}</b>
-      <p>${isQ ? (pct >= 75 ? "Vous vous connaissez vraiment bien." : pct >= 40 ? "Belle base. Chaque erreur est une découverte." : "Vous venez d'apprendre beaucoup l'un sur l'autre.") : "Être d'accord n'est pas le but. Le but est de comprendre pourquoi l'autre choisit autrement."} +20 XP de Lien, une fois par jour.</p></div>
+    return `<div class="tool-view left duo">${quit}<div class="sys-tag">[DUO] RÉSULTAT</div><div class="game-score won"><small>${NAME}</small><b>${D.score}/${D.list.length} ${isQ ? "réponses devinées" : isS ? "fois synchronisés" : isM ? "souvenirs communs" : "choix alignés"}</b>
+      <p>${isS ? "Penser pareil sans se parler, ça se travaille aussi. Rejouez dans quelques jours pour voir si vous progressez." : isM ? "Les souvenirs racontés différemment sont les plus précieux : ils montrent ce que chacun a retenu." : isQ ? (pct >= 75 ? "Vous vous connaissez vraiment bien." : pct >= 40 ? "Belle base. Chaque erreur est une découverte." : "Vous venez d'apprendre beaucoup l'un sur l'autre.") : "Être d'accord n'est pas le but. Le but est de comprendre pourquoi l'autre choisit autrement."} +20 XP de Lien, une fois par jour.</p></div>
       <button class="btn primary" data-action="duostart" data-v="${D.mode}">Rejouer</button><button class="btn ghost" data-action="duoquit">Retour à Duo</button></div>`; }
-  const it = D.list[D.i], who = D.i % 2 === 0 ? [A, B] : [B, A], opts = isQ ? it[1] : [it[1], it[2]], q = isQ ? it[0] : it[0];
-  const head = `${quit}<div class="xpbar"><div style="width:${(D.i / D.list.length) * 100}%"></div></div><div class="sys-tag">[DUO] ${isQ ? "CONNEXION" : "DILEMME"} · ${D.i + 1}/${D.list.length}</div>`;
+  if (isM) {
+    const it = D.list[D.i];
+    return `<div class="tool-view left duo">${quit}<div class="xpbar"><div style="width:${(D.i / D.list.length) * 100}%"></div></div><div class="sys-tag">[DUO] SOUVENIRS · ${D.i + 1}/${D.list.length}</div>
+      <h2 class="j-prompt">${esc(it)}</h2><p class="sub">Chacun raconte sa version, sans être interrompu. Puis comparez : vous souvenez-vous de la même chose ?</p>
+      <div class="cook-nav"><button class="btn ghost" data-action="duomem" data-v="0">Pas pareil, on en parle</button><button class="btn primary" data-action="duomem" data-v="1">Même souvenir</button></div></div>`;
+  }
+  const it = D.list[D.i], who = D.i % 2 === 0 ? [A, B] : [B, A], opts = isQ || isS ? it[1] : [it[1], it[2]], q = isQ ? it[0] : it[0];
+  const head = `${quit}<div class="xpbar"><div style="width:${(D.i / D.list.length) * 100}%"></div></div><div class="sys-tag">[DUO] ${NAME} · ${D.i + 1}/${D.list.length}</div>${isS ? `<p class="sub small">Sans vous parler : choisissez la même réponse que l'autre.</p>` : ""}`;
   const choose = (title) => `<h2 class="j-prompt">${esc(q)}</h2><small class="game-count">${title}</small><div class="options">${opts.map((o, i) => `<button class="opt" data-action="duopick" data-v="${i}"><span>${esc(o)}</span></button>`).join("")}</div>`;
   let body;
   if (D.step === 0) body = omPass(who[0], "C'est moi", "duogo");
@@ -145,8 +154,8 @@ function duoView() {
   else if (D.step === 3) body = choose(isQ ? `${esc(who[1]).toUpperCase()}, QU'A RÉPONDU ${esc(who[0]).toUpperCase()} ?` : `${esc(who[1]).toUpperCase()}, TON CHOIX. C'EST SECRET.`);
   else { const same = D.a === D.b;
     body = `<h2 class="j-prompt">${esc(q)}</h2><div class="duo-reveal ${same ? "same" : ""}"><div><small>${esc(who[0])}${isQ ? " a répondu" : " choisit"}</small><b>${esc(opts[D.a])}</b></div><div><small>${esc(who[1])}${isQ ? " pensait" : " choisit"}</small><b>${esc(opts[D.b])}</b></div></div>
-      <p class="duo-verdict">${isQ ? (same ? "Deviné. Vous êtes connectés." : `Raté. ${esc(who[0])}, explique ta réponse en une phrase.`) : same ? "Alignés. Dites-vous pourquoi." : "Deux visions. Aucune n'est mauvaise."}</p>
-      ${isQ ? "" : `<section class="card"><small class="game-count">À VOUS DEUX</small><p>${esc(it[3])}</p></section>`}
+      <p class="duo-verdict">${isS ? (same ? "Synchronisés." : "Pas cette fois. Qu'est-ce qui t'a fait choisir ça ?") : isQ ? (same ? "Deviné. Vous êtes connectés." : `Raté. ${esc(who[0])}, explique ta réponse en une phrase.`) : same ? "Alignés. Dites-vous pourquoi." : "Deux visions. Aucune n'est mauvaise."}</p>
+      ${isQ || isS ? "" : `<section class="card"><small class="game-count">À VOUS DEUX</small><p>${esc(it[3])}</p></section>`}
       <button class="btn primary" data-action="duonext">${D.i + 1 === D.list.length ? "Voir le résultat" : "Suite"}</button>`; }
   return `<div class="tool-view left duo">${head}${body}</div>`;
 }
@@ -159,6 +168,8 @@ function duoHome() {
       <div class="stat-row"><span><b>${S.games}</b>parties</span><span><b>${S.total ? Math.round((S.sync / S.total) * 100) : 0} %</b>d'accord</span><span><b>${Object.keys(S.missions).length}</b>missions</span></div></section>
     <button class="program" data-action="duostart" data-v="q"><span class="pg-ico">${ico("people")}</span><b>Connexion</b><small>L'un répond pour lui, l'autre devine. 8 questions.</small></button>
     <button class="program" data-action="duostart" data-v="d"><span class="pg-ico">${ico("compass")}</span><b>Dilemmes</b><small>Chacun choisit en secret, puis vous comparez. 5 situations.</small></button>
+    <button class="program" data-action="duostart" data-v="s"><span class="pg-ico">${ico("bolt")}</span><b>Synchronisation</b><small>Sans vous parler, choisissez la même réponse. 8 manches.</small></button>
+    <button class="program" data-action="duostart" data-v="m"><span class="pg-ico">${ico("light")}</span><b>Souvenirs</b><small>Racontez chacun votre version d'un moment partagé. 5 souvenirs.</small></button>
     <section class="card ego-act"><small>MISSION DE LA SEMAINE · ${esc(mt).toUpperCase()}</small><p>${esc(md)}</p>${doneM ? `<p class="art-done">${ico("check")} Mission accomplie cette semaine.</p>` : `<button class="btn ghost" data-action="duomission">Mission accomplie (+25 XP)</button>`}</section>
     <details class="art"><summary><b>Vos prénoms</b></summary><div class="om-names"><input id="duo-a" class="om-name" maxlength="14" value="${esc(A)}"><input id="duo-b" class="om-name" maxlength="14" value="${esc(B)}"></div><button class="btn ghost small" data-action="duonames">Enregistrer</button></details>
     <p class="sub small">Un jeu pour se parler, pas pour se juger. Si un sujet fait mal, mettez-le de côté et reprenez-le plus tard, au calme.</p></div>`;

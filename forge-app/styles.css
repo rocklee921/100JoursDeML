@@ -2064,3 +2064,15 @@ body.calm *, body.calm *::before, body.calm *::after { animation-duration: .001m
 .tt-aura-h { margin: 14px 0 8px !important; } .tt-auras { display: flex; flex-wrap: wrap; gap: 6px; }
 .tt-auras button { padding: 7px 12px; border-radius: 999px; background: var(--card2); border: 1.5px solid color-mix(in srgb, var(--a) 60%, transparent); color: var(--text); font: 700 12px var(--body); }
 .tt-auras button.on { background: color-mix(in srgb, var(--a) 22%, var(--card2)); box-shadow: 0 0 12px color-mix(in srgb, var(--a) 55%, transparent); }
+
+/* Les Ombres : interrogatoire, journal, révélation */
+.ob-askbtn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 0 10px; } .ob-askbtn .ico { width: 16px; height: 16px; }
+.ob-answer { padding: 12px; border-radius: 14px; margin: 6px 0 10px; background: color-mix(in srgb, #9c56ff 10%, var(--card)); border: 1px solid color-mix(in srgb, #9c56ff 45%, var(--line)); }
+.ob-answer small { font: 800 10px var(--mono); letter-spacing: .16em; color: #c4a1ff; } .ob-answer p { margin: 4px 0; font-size: 15px; line-height: 1.4; } .ob-answer em { font-size: 12px; color: var(--muted); }
+.ob-answer.asking { border-style: dashed; }
+.st-char.asking img { filter: drop-shadow(0 0 8px #9c56ff) !important; }
+.ob-journal p { margin: 6px 0; font-size: 13px; line-height: 1.4; color: var(--text); padding-left: 10px; border-left: 2px solid var(--line); }
+.om-roles.flip > div { animation: om-flip .7s cubic-bezier(.2, .8, .2, 1) backwards; transform-origin: 50% 50%; }
+.om-roles.flip > div:nth-child(2) { animation-delay: .12s; } .om-roles.flip > div:nth-child(3) { animation-delay: .24s; } .om-roles.flip > div:nth-child(4) { animation-delay: .36s; } .om-roles.flip > div:nth-child(5) { animation-delay: .48s; }
+.om-roles.flip > div:nth-child(6) { animation-delay: .6s; } .om-roles.flip > div:nth-child(7) { animation-delay: .72s; } .om-roles.flip > div:nth-child(8) { animation-delay: .84s; }
+@keyframes om-flip { from { transform: perspective(600px) rotateY(90deg); opacity: 0; } to { transform: perspective(600px) rotateY(0); opacity: 1; } }

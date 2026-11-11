@@ -123,3 +123,59 @@ netView = function () {
   const fx = S.phase === "dawn" && find(S.info.dead) ? { id: find(S.info.dead).id, kind: "kill" } : S.phase === "exile" && find(S.info.exiled) ? { id: find(S.info.exiled).id, kind: "exile" } : null;
   return withStage(html, stage({ mode: STAGE_MODE[S.phase], players, heroId: net.me && net.me.id, fx }));
 };
+
+// ---------- Les Ombres en solo : interrogatoire, journal des indices, révélation en cartes ----------
+// Chaque bot répond selon ce que son rôle sait vraiment : une Ombre ment, l'Oracle dit ce qu'il a vu, un Chasseur donne ses soupçons.
+const OB_TEMPER = { Yanis: "Prudent", "Léa": "Directe", Karim: "Impulsif", "Inès": "Calme", Tom: "Bavard", "Aïcha": "Observatrice", Lucas: "Méfiant", Fatou: "Franche", Mehdi: "Discret" };
+function obJournal(line) { const O = ui.ob; (O.journal = O.journal || []).push(line); }
+const obResolveFlat = obResolveNight;
+obResolveNight = function (mine) {
+  obResolveFlat(mine);
+  const O = ui.ob, I = O.info;
+  obJournal(`Nuit ${O.day} : ${I.dead ? `${I.dead.name} emporté, c'était ${OM_ROLES[I.dead.role][0]}.` : I.saved ? "personne, le Gardien a protégé la cible." : "personne n'a disparu."}`);
+};
+const obVoteFlat = actions.obvote;
+actions.obvote = (el) => {
+  const O = ui.ob, before = O.phase;
+  obVoteFlat(el);
+  if (before === "day" && O.info && O.info.votes) obJournal(`Jour ${O.day} : ${O.info.votes.map(([a, b]) => `${a} → ${b}`).join(", ")}. ${O.info.exiled ? `${O.info.exiled.name} exilé, c'était ${OM_ROLES[O.info.exiled.role][0]}.` : "Égalité, personne n'est exilé."}`);
+};
+function obAnswer(p) {
+  const O = ui.ob, alive = obAlive().filter((x) => x.id !== p.id && x.id !== 0), top = (pool) => pool.sort((a, b) => (p.sus[b.id] || 0) - (p.sus[a.id] || 0) + Math.random() - 0.5)[0];
+  if (p.role === "ombre") { const t = top(alive.filter((x) => x.role !== "ombre")) || alive[0]; return `Je suis Chasseur, comme toi. Moi, je surveille ${t.name} : son vote d'hier ne colle pas.`; }
+  if (p.role === "oracle") {
+    const bad = alive.find((x) => p.known[x.id] === true), good = alive.find((x) => p.known[x.id] === false);
+    return bad ? `Je ne peux pas tout te dire. Mais méfie-toi de ${bad.name}.` : good ? `Une seule certitude : ${good.name} n'est pas une Ombre.` : "Je n'ai encore rien vu de clair. Laisse-moi une nuit de plus.";
+  }
+  if (p.role === "gardien") { const t = top(alive); return `J'ai veillé sur quelqu'un cette nuit, je ne dirai pas qui. ${t ? `Par contre, ${t.name} m'inquiète.` : ""}`; }
+  const t = top(alive); return t ? `Franchement ? ${t.name}. Je ne sais pas encore pourquoi, mais je le sens.` : "Je ne soupçonne personne pour l'instant.";
+}
+actions.obask = () => { const O = ui.ob; if (O.asked === O.day) return; O.asking = !O.asking; O.sel = null; render(); };
+const obSelFlat = actions.obsel;
+actions.obsel = (el) => {
+  const O = ui.ob;
+  if (!O.asking) return obSelFlat(el);
+  const p = O.players[Number(el.dataset.v)]; if (!p || !p.bot || !p.alive) return;
+  const text = obAnswer(p);
+  O.asking = false; O.asked = O.day; O.answer = { id: p.id, text };
+  obJournal(`Interrogatoire, jour ${O.day} : ${p.name} dit « ${text} »`);
+  play("type"); render();
+};
+const obViewPlus = obView;
+obView = function () {
+  const O = ui.ob; let html = obViewPlus();
+  if (!O || O.phase === "setup") return html;
+  // Interrogatoire : après le débat, une question par jour, posée en touchant un villageois.
+  if (O.phase === "day" && O.talkI >= O.talk.length && O.players[0].alive) {
+    const ans = O.answer && O.answer.id !== undefined && O.asked === O.day ? O.answer : null;
+    const box = ans ? `<div class="ob-answer"><small>INTERROGATOIRE · ${esc(O.players[ans.id].name).toUpperCase()}${OB_TEMPER[O.players[ans.id].name] ? ` · ${OB_TEMPER[O.players[ans.id].name].toUpperCase()}` : ""}</small><p>« ${esc(ans.text)} »</p><em>Il peut mentir. Compare avec le journal.</em></div>`
+      : O.asking ? `<div class="ob-answer asking"><small>INTERROGATOIRE</small><p>Touche le villageois que tu veux interroger.</p><button class="link" data-action="obask">Annuler</button></div>`
+      : `<button class="btn ghost ob-askbtn" data-action="obask">${ico("eye")} Interroger un villageois (1 par jour)</button>`;
+    html = html.replace('<div class="ob-talk">', `${box}<div class="ob-talk">`);
+    if (O.asking) html = html.replace(/class="st-char ([^"]*)" data-action="obsel"/g, 'class="st-char $1 asking" data-action="obsel"');
+  }
+  const J = O.journal || [];
+  const journal = J.length && O.phase !== "end" ? `<details class="art ob-journal"><summary><b>Journal des indices · ${J.length}</b></summary>${J.map((l) => `<p>${esc(l)}</p>`).join("")}</details>` : "";
+  if (O.phase === "end") html = html.replace('<div class="om-roles">', '<div class="om-roles flip">');
+  return journal ? html.replace(/<\/div>\s*$/, `${journal}</div>`) : html;
+};
