@@ -53,6 +53,84 @@ setInterval(() => {
   if (el.textContent !== next) { el.textContent = next; play("type"); }
 }, 500);
 
+// ---------- Sport : séance guidée, repos chronométré, objectif de la semaine ----------
+const SPORT_RANKS = [[0, "Recrue"], [5, "Combattant"], [15, "Guerrier"], [30, "Champion"], [60, "Titan"]];
+const WEEK_GOAL = 3;
+const weekKey = () => { const d = parseYmd(today()); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d); };
+const sportState = () => (state.sport = state.sport || { n: 0, weeks: {}, hist: [] });
+// « Squat 4×10 » donne 4 séries ; un exercice sans séries compte pour une seule.
+const exSets = (e) => { const m = e.match(/(\d+)\s*[×x]\s*\d+/); return m ? Math.min(8, Number(m[1])) : 1; };
+const exRest = (e) => (/\d+\s*s\b|gainage|mobilité|étirement|échauffement/i.test(e) ? 45 : 75);
+let restTick = null;
+function restStop() { clearInterval(restTick); restTick = null; if (ui.run) ui.run.rest = null; }
+function sportRunReset() { restStop(); ui.run = ui.session == null ? null : { ex: 0, set: 0, rest: null, start: Date.now(), sets: 0 }; keepAwake(ui.session != null); }
+function restStart(sec) {
+  restStop();
+  ui.run.rest = Date.now() + sec * 1000; ui.run.restTotal = sec;
+  restTick = setInterval(() => {
+    if (!ui.run || !ui.run.rest) return restStop();
+    const left = Math.max(0, Math.round((ui.run.rest - Date.now()) / 1000)), node = document.getElementById("rest-t"), ring = document.getElementById("rest-ring");
+    if (node) node.textContent = left;
+    if (ring) ring.style.strokeDashoffset = String(289 * (1 - left / ui.run.restTotal));
+    if (!left) { restStop(); play("levelup"); vibrate([120, 80, 220]); render(); }
+  }, 250);
+}
+actions.runset = () => {
+  const R = ui.run, plan = (SPORT_PLANS[ui.sport] || SPORT_PLANS.other)[ui.session], ex = plan[1]; if (!R) return;
+  R.sets++; vibrate(20); play("select");
+  if (R.set + 1 < exSets(ex[R.ex])) { R.set++; restStart(exRest(ex[R.ex])); }
+  else if (R.ex + 1 < ex.length) { R.ex++; R.set = 0; restStart(exRest(ex[R.ex])); }
+  else return sportFinish(plan);
+  render(); window.scrollTo(0, 0);
+};
+actions.runskip = () => { const R = ui.run, ex = (SPORT_PLANS[ui.sport] || SPORT_PLANS.other)[ui.session][1]; restStop(); if (R.ex + 1 < ex.length) { R.ex++; R.set = 0; render(); } else sportFinish((SPORT_PLANS[ui.sport] || SPORT_PLANS.other)[ui.session]); };
+actions.restskip = () => { restStop(); render(); };
+actions.restmore = () => { if (ui.run && ui.run.rest) { ui.run.rest += 20000; ui.run.restTotal += 20; } };
+function sportFinish(plan) {
+  const R = ui.run, S = sportState(), wk = weekKey(), min = Math.max(1, Math.round((Date.now() - R.start) / 60000));
+  const counted = awardExtra("sport-" + (ui.sport || "x"), 30, "FOR", 1), rk0 = [...SPORT_RANKS].reverse().find(([m]) => S.n >= m);
+  if (counted) { S.n++; S.weeks[wk] = (S.weeks[wk] || 0) + 1; }
+  S.hist = [{ d: today(), t: plan[0], min, sets: R.sets }, ...S.hist].slice(0, 20);
+  for (const k of Object.keys(S.weeks).sort().slice(0, -8)) delete S.weeks[k];
+  const week = S.weeks[wk] || 0, bonus = counted && week === WEEK_GOAL && awardExtra("sport-week", 50, "FOR", 1), rk1 = [...SPORT_RANKS].reverse().find(([m]) => S.n >= m);
+  restStop(); keepAwake(false); ui.session = null; ui.run = null; save(); render();
+  vibrate([40, 60, 40, 60, 160]); play("levelup");
+  const el = document.createElement("div");
+  el.className = "levelup sportup";
+  el.innerHTML = `<div class="speedlines"></div><div class="lu-inner frame"><div class="sys-tag">[SYSTÈME] SÉANCE TERMINÉE</div>
+    <div class="lu-title">${esc(plan[0])}</div>
+    <div class="stat-row su-stats"><span><b>${min}</b>minutes</span><span><b>${R.sets}</b>séries</span><span><b>${week}/${WEEK_GOAL}</b>cette semaine</span></div>
+    ${rk1[1] !== rk0[1] ? `<div class="lu-rank">Nouveau rang : <b>${rk1[1]}</b></div>` : ""}
+    ${bonus ? `<div class="ru-unlock">${ico("trophy")} Objectif de la semaine atteint : <b>+50 XP</b></div>` : counted ? "" : `<p class="sub small">Séance déjà comptée aujourd'hui pour ce sport.</p>`}
+    <small>Touchez pour continuer</small></div>`;
+  el.addEventListener("click", () => { el.remove(); checkLevelUp(); });
+  document.body.appendChild(el);
+}
+function sportHead() {
+  const S = sportState(), week = S.weeks[weekKey()] || 0, rk = [...SPORT_RANKS].reverse().find(([m]) => S.n >= m), nx = SPORT_RANKS.find(([m]) => m > S.n);
+  return `<section class="card sport-head"><div class="sh-top"><div><small>RANG DE COMBAT</small><b>${rk[1]}</b></div><div class="week-pips">${Array.from({ length: WEEK_GOAL }, (_, i) => `<i class="${i < week ? "on" : ""}"></i>`).join("")}<small>${week >= WEEK_GOAL ? "Semaine validée" : `${week}/${WEEK_GOAL} cette semaine`}</small></div></div>
+    <i class="pg-bar"><em style="width:${nx ? Math.round(((S.n - rk[0]) / (nx[0] - rk[0])) * 100) : 100}%"></em></i>
+    <small class="pr-next">${nx ? `${S.n}/${nx[0]} séances pour devenir ${nx[1]}` : "Rang maximal atteint"} · 3 séances dans la semaine : +50 XP</small>
+    ${S.hist.length ? `<details class="art"><summary><b>Tes dernières séances</b></summary>${S.hist.slice(0, 6).map((h) => `<p><b>${h.d.slice(8)}/${h.d.slice(5, 7)}</b> ${esc(h.t)} · ${h.min} min · ${h.sets} séries</p>`).join("")}</details>` : ""}</section>`;
+}
+function sportSession(name, [title, ex], banner) {
+  const R = ui.run || (sportRunReset(), ui.run), e = ex[R.ex], sets = exSets(e), resting = !!R.rest, left = resting ? Math.max(0, Math.round((R.rest - Date.now()) / 1000)) : 0;
+  const how = exHow(e), gear = exGear(e), art = exArt(e);
+  return `<div class="tool-view left run"><button class="back-link" data-action="session" data-v="">${BACK} ${esc(name)}</button>
+    <div class="cook-dots">${ex.map((_, i) => `<i class="${i < R.ex ? "done" : i === R.ex ? "cur" : ""}"></i>`).join("")}</div>
+    <div class="sys-tag">${esc(title).toUpperCase()} · EXERCICE ${R.ex + 1}/${ex.length}</div>
+    ${resting ? `<section class="rest"><small>REPOS</small><div class="rest-ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" class="bg"/><circle id="rest-ring" cx="50" cy="50" r="46" class="fg" stroke-dasharray="289" stroke-dashoffset="${289 * (1 - left / R.restTotal)}"/></svg><b id="rest-t">${left}</b></div>
+      <p class="sub">Ensuite : <b>${esc(e)}</b>${sets > 1 ? ` · série ${R.set + 1}/${sets}` : ""}</p>
+      <div class="cook-nav"><button class="btn ghost" data-action="restmore">+20 s</button><button class="btn primary" data-action="restskip">Je suis prêt</button></div></section>`
+      : `${art ? `<img class="run-shot" src="assets/art/${art}.jpg" alt="" onerror="this.remove()">` : banner}
+      <h2 class="big-title">${esc(e)}</h2>
+      ${gear ? `<p class="run-gear">${esc(gear)}</p>` : ""}${how ? `<p class="sub">${esc(how)}</p>` : ""}
+      ${sets > 1 ? `<div class="set-pips">${Array.from({ length: sets }, (_, i) => `<i class="${i < R.set ? "done" : i === R.set ? "cur" : ""}">${i + 1}</i>`).join("")}</div>` : ""}
+      <button class="btn primary" data-action="runset">${sets > 1 ? `Série ${R.set + 1} terminée` : "Exercice terminé"}</button>
+      <button class="link" data-action="runskip">Passer cet exercice</button>`}
+    <p class="sub small">Douleur vive : on arrête. L'écran reste allumé pendant la séance.</p></div>`;
+}
+
 // ---------- Nutrition : carburant du jour, grimoire de recettes, mode cuisine ----------
 const fuelOf = (d = today()) => (state.fuel || {})[d] || {};
 const cookedN = (name) => (state.cooked || {})[name] || 0;
@@ -135,11 +213,56 @@ function cookView(r) {
   const text = r.steps[C.step], sec = stepSeconds(text), T = ui.cookTimer, last = C.step === n - 1;
   return `<div class="tool-view left cook"><button class="back-link" data-action="cookquit">${BACK} Quitter la cuisine</button>
     ${dots}<div class="sys-tag">ÉTAPE ${C.step + 1}/${n}</div>
+    <img class="cook-shot" src="assets/art/step-${r.art}-${C.step}.jpg" alt="" onerror="this.remove()">
     <p class="cook-step">${esc(text)}</p>
     ${T ? `<div class="cook-timer on"><b id="cook-timer">${mmss(Math.max(0, Math.round((T.end - Date.now()) / 1000)))}</b><button class="link" data-action="cooktimerstop">Arrêter le minuteur</button></div>`
       : sec >= 30 ? `<button class="cook-timer" data-action="cooktimer" data-v="${sec}">${ico("bolt")} Lancer le minuteur · ${mmss(sec)}</button>` : ""}
     <div class="cook-nav"><button class="btn ghost" data-action="cookstep" data-v="-1">Précédent</button>
       ${last ? `<button class="btn primary" data-action="cooked">Plat terminé</button>` : `<button class="btn primary" data-action="cookstep" data-v="1">Étape suivante</button>`}</div></div>`;
+}
+// Scan d'assiette : la photo part au serveur, qui renvoie une estimation des calories et des macros.
+const scanInput = pickerInput(true);
+actions.platescan = () => {
+  if (!cloud.enabled || !cloud.user) { toast("Connecte-toi dans l'onglet Guilde pour scanner une assiette."); return; }
+  scanInput.value = ""; scanInput.click();
+};
+scanInput.addEventListener("change", async () => {
+  const file = scanInput.files && scanInput.files[0];
+  if (!file || ui.scanBusy) return;
+  ui.scanBusy = true; ui.scan = null; render();
+  try {
+    const [image, thumb] = [await shrinkSelfie(file), await shrinkPhoto(file)];
+    const r = await cloud.api.coach({ mode: "assiette", image }), p = r.plate || {};
+    if (!p.ok) toast("Je ne vois pas de nourriture sur cette photo. Réessaie de plus près.");
+    else {
+      const num = (x) => Math.max(0, Math.round(Number(x) || 0));
+      ui.scan = { name: String(p.nom || "Plat").slice(0, 60), kcal: num(p.kcal), prot: num(p.proteines), carb: num(p.glucides), fat: num(p.lipides), conf: String(p.confiance || "moyenne"),
+        tip: String(p.conseil || "").slice(0, 240), items: (Array.isArray(p.aliments) ? p.aliments : []).slice(0, 6).map((a) => ({ n: String(a.nom || "").slice(0, 40), q: String(a.quantite || "").slice(0, 20), k: num(a.kcal) })), photo: thumb };
+      play("system");
+    }
+  } catch (e) { toast(esc((e && e.message) || "L'analyse n'a pas abouti. Réessaie.")); }
+  ui.scanBusy = false; render();
+});
+actions.platekeep = () => {
+  const P = ui.scan; if (!P) return;
+  state.meals = [{ d: today(), name: P.name, kcal: P.kcal, prot: P.prot, carb: P.carb, fat: P.fat, photo: P.photo }, ...(state.meals || [])].slice(0, 30);
+  awardExtra("plate", 10, "ENE", 3); ui.scan = null; save(); render();
+};
+actions.platedrop = () => { ui.scan = null; render(); };
+actions.mealdel = (el) => { state.meals.splice(Number(el.dataset.v), 1); save(); render(); };
+function scanCard() {
+  const P = ui.scan, meals = (state.meals || []).map((m, i) => [m, i]).filter(([m]) => m.d === today()), sum = (k) => meals.reduce((n, [m]) => n + (m[k] || 0), 0);
+  const macro = (label, g, kcalPerG, total) => `<div class="macro"><span><b>${g} g</b>${label}</span><i class="pg-bar"><em style="width:${total ? Math.round(((g * kcalPerG) / total) * 100) : 0}%"></em></i></div>`;
+  return `<section class="card scan"><div class="scan-head"><div><small>SCANNER D'ASSIETTE</small><b>Photographie ton repas.</b><em>Le Système estime les calories, les protéines, les glucides et les lipides.</em></div></div>
+    ${ui.scanBusy ? `<div class="scan-busy"><i></i>Analyse de la photo en cours…</div>`
+      : P ? `<div class="scan-res"><img src="${P.photo}" alt=""><div><b>${esc(P.name)}</b><span class="scan-kcal">${P.kcal}<small> kcal</small></span></div></div>
+      ${macro("protéines", P.prot, 4, P.kcal)}${macro("glucides", P.carb, 4, P.kcal)}${macro("lipides", P.fat, 9, P.kcal)}
+      ${P.items.length ? `<ul class="scan-items">${P.items.map((a) => `<li><span>${esc(a.n)}${a.q ? ` · ${esc(a.q)}` : ""}</span><b>${a.k} kcal</b></li>`).join("")}</ul>` : ""}
+      ${P.tip ? `<p class="scan-tip">${esc(P.tip)}</p>` : ""}
+      <p class="sub small">Estimation à partir de la photo, fiabilité ${esc(P.conf)}. Ce n'est pas une pesée.</p>
+      <div class="cook-nav"><button class="btn ghost" data-action="platedrop">Ignorer</button><button class="btn primary" data-action="platekeep">Ajouter à ma journée</button></div>`
+      : `<button class="btn primary" data-action="platescan">${ico("eye")} Scanner une assiette</button>`}
+    ${meals.length ? `<div class="scan-day"><small>AUJOURD'HUI · ${sum("kcal")} KCAL · ${sum("prot")} G DE PROTÉINES</small>${meals.map(([m, i]) => `<div><img src="${m.photo}" alt=""><span><b>${esc(m.name)}</b><em>${m.kcal} kcal · P ${m.prot} g · G ${m.carb} g · L ${m.fat} g</em></span><button data-action="mealdel" data-v="${i}" aria-label="Retirer">×</button></div>`).join("")}</div>` : ""}</section>`;
 }
 function viewNutrition() {
   const a = state.answers;
@@ -156,7 +279,7 @@ function viewNutrition() {
       ${doneToday ? `<p class="art-done">${ico("check")} Cuisinée aujourd'hui. Bon appétit.</p><button class="btn primary" data-action="dishphoto">${ico("eye")} Ajouter la photo du plat (+10 XP)</button>`
         : `<button class="btn primary" data-action="cookstart">Lancer le mode cuisine</button>
       <p class="sub small">Une étape à la fois, en gros, avec les minuteurs déjà réglés. ${n < 5 ? `Encore ${(n >= 3 ? 5 : n >= 1 ? 3 : 1) - n} fois pour la prochaine étoile.` : "Recette maîtrisée."}</p>
-      <details class="art"><summary><b>Voir toutes les étapes</b></summary><ol class="ideas">${r.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+      <details class="art"><summary><b>Voir toutes les étapes</b></summary><ol class="step-thumbs">${r.steps.map((x, i) => `<li><img src="assets/art/step-${r.art}-${i}.jpg" alt="" loading="lazy" onerror="this.remove()"><span><b>${i + 1}.</b> ${esc(x)}</span></li>`).join("")}</ol>
         <button class="btn ghost small" data-action="cooked">Je l'ai déjà cuisinée (+20 XP)</button></details>`}</div>`;
   }
   const tags = ["Tout", ...new Set(RECIPES.flatMap((r) => r.tags))], tag = ui.rtag || "Tout", open = recipesOpen(), total = cookedTotal();
@@ -164,6 +287,7 @@ function viewNutrition() {
   const list = RECIPES.map((r, k) => [r, k]).filter(([r]) => tag === "Tout" || r.tags.includes(tag));
   return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] NUTRITION</div><h2 class="big-title">Ton carburant.</h2>
     ${fuelCard()}
+    ${scanCard()}
     <section class="card chef"><div><small>RANG EN CUISINE</small><b>${rk[1]}</b><i class="pg-bar"><em style="width:${nx ? Math.round(((total - rk[0]) / (nx[0] - rk[0])) * 100) : 100}%"></em></i>
       <small class="pr-next">${nx ? `${total}/${nx[0]} plats cuisinés pour devenir ${nx[1]}` : "Rang maximal atteint"}</small></div>
       <div class="stat-row"><span><b>${known}/${RECIPES.length}</b>recettes apprises</span><span><b>${RECIPES.filter((r) => cookedN(r.name) >= 5).length}</b>maîtrisées</span><span><b>${total}</b>plats</span></div></section>
@@ -384,6 +508,7 @@ function syncWidget() {
     ymd: d, day: Math.min(dayNumber(), CHALLENGE_DAYS), total: CHALLENGE_DAYS, pct: all.length ? Math.round((n / all.length) * 100) : 0,
     done: n, count: all.length, validated: dayValidated(d), main: main ? mission(main) : null,
     side: all.filter((q) => q !== main).slice(0, 6).map(mission), secret: { hint: m.hint, title: found ? m.title : "", found },
+    boss: (() => { const B = bossState(d), b = BOSSES[bossIndex(d)], left = B.max - B.hits; return { name: b[0], hp: left, max: B.max, say: B.dead ? b[4] : left <= Math.ceil(B.max / 3) ? b[3] : b[2] }; })(),
     streak: globalStreak(), level: L.lvl, rank: rankFor(L.lvl).letter, xpToday: xpToday(),
   });
   if (json === lastWidget) return;

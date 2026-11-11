@@ -20,6 +20,13 @@ struct Secret: Codable, Hashable {
     let found: Bool
 }
 
+struct Boss: Codable, Hashable {
+    var name = ""
+    var hp = 0
+    var max = 0
+    var say = ""
+}
+
 struct Snapshot: Codable {
     var ymd = ""
     var day = 1
@@ -31,6 +38,7 @@ struct Snapshot: Codable {
     var main: Mission? = nil
     var side: [Mission] = []
     var secret: Secret? = nil
+    var boss: Boss? = nil
     var streak = 0
     var level = 1
     var rank = "E"
@@ -65,7 +73,7 @@ struct Snapshot: Codable {
 // MARK: - Réglage du widget (appui long > Modifier le widget)
 
 enum WidgetContent: String, AppEnum {
-    case missions, progress, secret, streak
+    case missions, progress, secret, streak, boss
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Contenu"
     static var caseDisplayRepresentations: [WidgetContent: DisplayRepresentation] = [
@@ -73,6 +81,7 @@ enum WidgetContent: String, AppEnum {
         .progress: "Avancée du jour",
         .secret: "Mission secrète",
         .streak: "Série et niveau",
+        .boss: "Boss du jour",
     ]
 }
 
@@ -293,6 +302,29 @@ struct StreakView: View {
     }
 }
 
+/// Boss du jour : une barre de vie en segments, qui se vide à chaque quête validée.
+struct BossView: View {
+    let boss: Boss
+    @Environment(\.widgetFamily) var family
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Tag(text: boss.hp > 0 ? "BOSS DU JOUR" : "BOSS VAINCU")
+            Text(boss.name).font(.system(size: family == .systemSmall ? 16 : 20, weight: .heavy)).foregroundStyle(Palette.text).lineLimit(2).minimumScaleFactor(0.8)
+            HStack(spacing: 3) {
+                ForEach(0..<max(boss.max, 1), id: \.self) { i in
+                    Capsule().fill(i < boss.hp ? Palette.ember : Palette.muted.opacity(0.25)).frame(height: 8)
+                }
+            }
+            Text(boss.hp > 0 ? "\(boss.hp) PV · 1 quête = 1 coup" : "Ouvre ton coffre dans l'appli")
+                .font(.system(size: 10.5, weight: .bold, design: .monospaced)).foregroundStyle(boss.hp > 0 ? Palette.ember : Palette.cyan)
+            if family != .systemSmall, !boss.say.isEmpty {
+                Text("« \(boss.say) »").font(.system(size: 12).italic()).foregroundStyle(Palette.muted).lineLimit(2)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
 // MARK: - Écran verrouillé
 
 struct AccessoryView: View {
@@ -332,6 +364,7 @@ struct SoulWidgetView: View {
                 case .progress: ProgressCard(s: entry.snap)
                 case .secret: if let secret = entry.snap.secret { SecretBlock(secret: secret) } else { EmptyState(stale: false) }
                 case .streak: StreakView(s: entry.snap)
+                case .boss: if let boss = entry.snap.boss { BossView(boss: boss) } else { EmptyState(stale: false) }
                 }
             }
         }

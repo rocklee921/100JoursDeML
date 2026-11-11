@@ -1385,6 +1385,7 @@ async function guildLoad() {
 // ---------- Outils ----------
 const timer = { kind: null, endAt: 0, total: 0, paused: 0, iv: null };
 const TOOLS = [
+  { id: "ego", ico: "mind", name: "Comportement", sub: "Un scénario par jour" },
   { id: "focus", ico: "timer", name: "Focus", sub: "Minuteur de concentration" },
   { id: "breath", ico: "wind", name: "Respiration", sub: "Cohérence guidée, 2 min" },
   { id: "journal", ico: "pen", name: "Journal", sub: "Une question par jour" },
@@ -1405,7 +1406,7 @@ const TOOLS = [
 ];
 
 function viewTools() {
-  if (ui.tool) return `<button class="back-link" data-action="tool" data-v="">${BACK} Outils</button>` + { focus: viewFocus, breath: viewBreath, journal: viewJournal, library: viewLibrary, sport: viewSport, nutrition: viewNutrition, revision: viewRevision, project: viewProject, coach: viewCoach, path: viewPathTool, report: viewReport, faith: viewFaith, listen: viewListen, sleep: viewSleep, games: viewGames, look: viewLook, share: viewShare }[ui.tool]();
+  if (ui.tool) return `<button class="back-link" data-action="tool" data-v="">${BACK} Outils</button>` + { focus: viewFocus, breath: viewBreath, journal: viewJournal, library: viewLibrary, sport: viewSport, nutrition: viewNutrition, revision: viewRevision, project: viewProject, coach: viewCoach, path: viewPathTool, report: viewReport, faith: viewFaith, listen: viewListen, sleep: viewSleep, games: viewGames, look: viewLook, share: viewShare, ego: viewEgo }[ui.tool]();
   const m = metrics();
   return `${hud()}
     <h1 class="page-title">Outils</h1>
@@ -1516,16 +1517,9 @@ function viewSport() {
   const name = sportName(sp);
   const plan = SPORT_PLANS[sp] || SPORT_PLANS.other;
   const banner = visual(`sport-${sp.startsWith("c:") ? "other" : sp}`, SPORT_ICO[sp] || SPORT_ICO.other, "", "sport-other");
-  if (ui.session != null) {
-    const [title, ex] = plan[ui.session];
-    const done = ui.exDone || [];
-    return `<div class="tool-view left"><button class="back-link" data-action="session" data-v="">${BACK} ${esc(name)}</button>
-      ${banner}<div class="sys-tag">[SYSTÈME] SÉANCE</div><h2 class="big-title">${esc(title)}</h2>
-      <p class="sub small">Repos : 60 à 90 s entre les séries, 2 min sur les exercices lourds. Douleur vive = on arrête.</p>
-      <div class="checklist">${ex.map((e, k) => `<button class="chk ${done.includes(k) ? "on" : ""}" data-action="exdone" data-v="${k}"><span class="q-check">${CHECK}</span><span class="chk-body">${shot(exArt(e))}${esc(e)}${exGear(e) ? `<small class="gear">${esc(exGear(e))}</small>` : ""}${exHow(e) ? `<small>${esc(exHow(e))}</small>` : ""}</span></button>`).join("")}</div>
-      <button class="btn primary" data-action="sessiondone" ${done.length < ex.length ? "disabled" : ""}>Séance terminée (+30 XP)</button></div>`;
-  }
+  if (ui.session != null) return sportSession(name, plan[ui.session], banner);
   return `<div class="tool-view left">${banner}<div class="sys-tag">[SYSTÈME] SPORT</div><h2 class="big-title">${esc(name)}</h2>
+    ${sportHead()}
     <div class="sugg sport-list">${list.map((x) => `<button class="chip-s ${x === sp ? "on" : ""}" data-action="sportpick" data-v="${esc(x)}">${esc(sportName(x))}${mine.includes(x) ? " ★" : ""}</button>`).join("")}</div>
     <form class="g-add" id="sport-form"><label class="text-wrap">${ico("pen")}<input class="text-in" name="s" maxlength="30" placeholder="Ton sport n'y est pas ? Écris-le" autocomplete="off" required></label><button class="btn small" type="submit">Ajouter</button></form>
     <div class="sessions">${plan.map(([t, ex], k) => `<button class="session" data-action="session" data-v="${k}"><b>Séance ${k + 1} · ${esc(t)}</b><small>${ex.length} exercices · ${esc(ex.slice(0, 2).join(", "))}…</small></button>`).join("")}</div>
@@ -2197,7 +2191,7 @@ const actions = {
     render();
   },
   sportpick(el) { ui.sport = el.dataset.v; ui.session = null; render(); },
-  session(el) { ui.session = el.dataset.v === "" ? null : Number(el.dataset.v); ui.exDone = []; render(); },
+  session(el) { ui.session = el.dataset.v === "" ? null : Number(el.dataset.v); ui.exDone = []; sportRunReset(); render(); },
   exdone(el) { const k = Number(el.dataset.v); ui.exDone = ui.exDone.includes(k) ? ui.exDone.filter((x) => x !== k) : [...ui.exDone, k]; render(); },
   sessiondone() { if (!awardExtra("sport-" + (ui.sport || "x"), 30, "FOR", 1)) toast("Séance déjà comptée aujourd'hui pour ce sport."); ui.session = null; render(); },
   recipe(el) { ui.recipe = el.dataset.v === "" ? null : Number(el.dataset.v); ui.cook = null; cookTimerStop(); render(); },
