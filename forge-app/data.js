@@ -669,6 +669,8 @@ const JOURNAL_PROMPTS = [
 
 // Icônes dessinées (traits SVG 24×24) qui remplacent les emojis.
 const ICONS = {
+  arrow: "M5 12h14M13 6l6 6-6 6",
+  chat: "M4 5h16v11H9l-5 4z",
   body: "M6 7v10M18 7v10M3 9.5v5M21 9.5v5M6 12h12",
   food: "M5 19c0-8 6-14 14-14 0 8-6 14-14 14zM5 19l8-8",
   sleep: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",

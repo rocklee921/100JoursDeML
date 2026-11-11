@@ -341,7 +341,7 @@ const obWinner = () => { const a = obAlive(), o = a.filter((p) => p.role === "om
 actions.obsetup = () => { ui.ob = { phase: "setup", n: 6 }; render(); };
 actions.obcount = (el) => { ui.ob.n = Math.max(5, Math.min(8, ui.ob.n + Number(el.dataset.v))); render(); };
 actions.obstart = () => {
-  const el = document.getElementById("ob-name"), me = ((el && el.value.trim()) || state.netName || "Toi").slice(0, 14), n = ui.ob.n;
+  const el = document.getElementById("ob-name"), me = ((el && el.value.trim()) || state.netName || (state.name && state.name !== "Héros" ? state.name : "") || "Toi").slice(0, 14), n = ui.ob.n;
   state.netName = me; save();
   const roles = [...Array(n >= 7 ? 2 : 1).fill("ombre"), "oracle", ...(n >= 6 ? ["gardien"] : [])];
   while (roles.length < n) roles.push("chasseur");
@@ -421,7 +421,7 @@ function obView() {
     <input id="ob-name" class="om-name" maxlength="14" placeholder="Ton prénom" value="${esc(state.netName || "")}" autocomplete="off">
     <div class="ob-count"><button data-action="obcount" data-v="-1" ${O.n <= 5 ? "disabled" : ""}>−</button><div><b>${O.n}</b><small>joueurs dont toi</small></div><button data-action="obcount" data-v="1" ${O.n >= 8 ? "disabled" : ""}>+</button></div>
     <button class="btn primary" data-action="obstart">Lancer la partie</button></div>`;
-  const me = O.players[0], [rn, rd, col] = OM_ROLES[me.role], alive = obAlive(), others = alive.filter((p) => p.id !== 0), mates = O.players.filter((p) => p.role === "ombre" && p.id !== 0);
+  const me = O.players[0], [rn, rd, col] = OM_ROLES[me.role], alive = obAlive(), others = alive.filter((p) => p.id !== 0), mates = me.role === "ombre" ? O.players.filter((p) => p.role === "ombre" && p.id !== 0) : [];
   const roster = `<div class="om-alive">${O.players.map((p) => `<span class="${p.alive ? "" : "dead"}">${esc(p.name)}${p.id === 0 && p.name !== "Toi" ? " · toi" : ""}${!p.alive ? ` · ${OM_ROLES[p.role][0]}` : me.role === "ombre" && p.role === "ombre" && p.id ? " · Ombre" : me.known[p.id] === true ? " · Ombre" : me.known[p.id] === false ? " · sûr" : ""}</span>`).join("")}</div>`;
   const mine = `<div class="net-me" style="--rc:${col}"><small>TON RÔLE</small><b>${rn}</b>${me.alive ? "" : "<small>ÉLIMINÉ</small>"}</div>`;
   const pick = (list, action) => `<div class="om-grid">${list.map((p) => `<button class="${O.sel === p.id ? "on" : ""}" data-action="${action}" data-v="${p.id}">${esc(p.name)}</button>`).join("")}</div>`;
