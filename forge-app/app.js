@@ -1228,6 +1228,7 @@ function hud() {
 }
 
 function viewQuests() {
+  if (ui.se && ui.se.def.host === "quests") return `${hud()}${seanceView()}`;
   const d = today();
   const day = dayNumber();
   const done = doneOn(d);
@@ -1252,6 +1253,7 @@ function viewQuests() {
       <div class="xpbar-label"><span>Niv. ${L.lvl}</span><span>${L.cur} / ${L.need} XP</span></div>
     </header>
     ${dayProgress()}
+    ${ritualCard()}
     ${state.answers.mainGoal ? `<div class="goal-pin">${ico("target")}<span><small>TON OBJECTIF</small>${esc(state.answers.mainGoal)}</span></div>` : ""}
     ${eventCard()}
     <div class="seg">
@@ -1428,6 +1430,7 @@ function timerLeft() {
 }
 
 function viewFocus() {
+  if (ui.se && ui.se.def.kind === "focus") return seanceView();
   const running = timer.kind === "focus";
   const left = running ? timerLeft() : (ui.focusMin || 25) * 60;
   const total = running ? timer.total : left;
@@ -1444,7 +1447,8 @@ function viewFocus() {
     ${running ? `<div class="ask-row"><button class="btn ghost" data-action="tstop">Abandonner</button>
       <button class="btn primary" data-action="tpause">${timer.paused ? "Reprendre" : "Pause"}</button></div>`
       : `<div class="seg wide">${[15, 25, 50].map((n) => `<button class="${(ui.focusMin || 25) === n ? "on" : ""}" data-action="fmin" data-v="${n}">${n} min</button>`).join("")}</div>
-      <button class="btn primary" data-action="tstart" data-v="focus">Lancer</button>${focusForge()}`}
+      <button class="btn primary" data-action="tstart" data-v="focus">Lancer</button>
+      <button class="btn ghost guide-btn" data-action="focusguide">${ico("timer")} Focus guidé · 4 blocs de 25 min avec pauses</button>${focusForge()}`}
   </div>`;
 }
 

@@ -28,6 +28,7 @@ struct SeanceStep: Codable {
     var s: String
     var sec: Int
     var rest: Int
+    var auto: Bool?
 }
 
 struct SeanceSaved: Codable {
@@ -57,7 +58,7 @@ enum SeanceStore {
 
     static func content(_ s: SeanceSaved) -> SeanceAttributes.ContentState {
         let i = min(max(s.index, 0), max(s.steps.count - 1, 0))
-        let cur = s.steps.isEmpty ? SeanceStep(t: "", s: "", sec: 0, rest: 0) : s.steps[i]
+        let cur = s.steps.isEmpty ? SeanceStep(t: "", s: "", sec: 0, rest: 0, auto: nil) : s.steps[i]
         let nextStep = s.phase == "rest" ? i + 1 : i + 1
         let next = nextStep < s.steps.count ? s.steps[nextStep].t : ""
         let end = s.end.map { Date(timeIntervalSince1970: $0 / 1000) }
@@ -76,13 +77,20 @@ enum SeanceStore {
             else if s.steps[s.index].rest > 0 {
                 s.phase = "rest"
                 s.end = (Date().timeIntervalSince1970 + Double(s.steps[s.index].rest)) * 1000
-            } else { s.index += 1; s.phase = "step"; s.end = nil }
+            } else { goTo(&s, s.index + 1) }
         } else if s.phase == "rest" {
-            s.index = min(s.index + 1, s.steps.count - 1); s.phase = "step"; s.end = nil
+            goTo(&s, s.index + 1)
         }
         s.seq += 1
         save(s)
         await push(s, notify: true)
+    }
+
+    /// Étape suivante ; une étape minutée automatique lance son chrono tout de suite.
+    static func goTo(_ s: inout SeanceSaved, _ i: Int) {
+        s.index = min(i, s.steps.count - 1); s.phase = "step"; s.end = nil
+        let st = s.steps[s.index]
+        if st.auto == true && st.sec > 0 { s.end = (Date().timeIntervalSince1970 + Double(st.sec)) * 1000 }
     }
 
     static func push(_ s: SeanceSaved, notify: Bool) async {

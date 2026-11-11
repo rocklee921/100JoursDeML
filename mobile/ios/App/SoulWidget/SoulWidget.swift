@@ -9,9 +9,10 @@ let appGroup = "group.com.rocklee921.levelapp"
 // MARK: - Données envoyées par l'appli
 
 struct Mission: Codable, Hashable {
-    let title: String
-    let xp: Int
-    let done: Bool
+    var id: String? = nil
+    var title: String
+    var xp: Int
+    var done: Bool
 }
 
 struct Secret: Codable, Hashable {
@@ -67,6 +68,39 @@ struct Snapshot: Codable {
     }
 
     var left: Int { max(0, count - done) }
+
+    /// Coche une mission tout de suite dans le widget ; l'appli la validera pour de bon à sa prochaine ouverture.
+    mutating func markDone(_ id: String) {
+        var hit = false
+        if main?.id == id, main?.done == false { main?.done = true; hit = true }
+        for k in side.indices where side[k].id == id && !side[k].done { side[k].done = true; hit = true }
+        guard hit else { return }
+        done = min(count, done + 1)
+        pct = count > 0 ? done * 100 / count : 0
+        if let b = boss, b.hp > 0 { boss?.hp = b.hp - 1 }
+    }
+}
+
+struct CompleteMissionIntent: AppIntent {
+    static var title: LocalizedStringResource = "Valider la mission"
+    @Parameter(title: "Mission") var id: String
+    init() {}
+    init(id: String) { self.id = id }
+
+    func perform() async throws -> some IntentResult {
+        let shared = UserDefaults(suiteName: appGroup)
+        guard var snap = Snapshot.load() else { return .result() }
+        snap.markDone(id)
+        if let data = try? JSONEncoder().encode(snap) { shared?.set(data, forKey: "snapshot") }
+        var pending = shared?.stringArray(forKey: "pendingDone") ?? []
+        let key = "\(snap.ymd)|\(id)"
+        if !pending.contains(key) { pending.append(key) }
+        shared?.set(pending, forKey: "pendingDone")
+        return .result()
+    }
+}
+
+extension Snapshot {
     var streakAtRisk: Bool { !validated && streak > 0 && Calendar.current.component(.hour, from: .now) >= 18 }
 }
 
@@ -162,6 +196,11 @@ struct MissionRow: View {
     let mission: Mission
     var main = false
     var body: some View {
+        if let id = mission.id, !mission.done {
+            Button(intent: CompleteMissionIntent(id: id)) { row }.buttonStyle(.plain)
+        } else { row }
+    }
+    var row: some View {
         HStack(spacing: 7) {
             Image(systemName: mission.done ? "checkmark.circle.fill" : (main ? "diamond.fill" : "circle"))
                 .font(.system(size: main ? 11 : 12, weight: .bold))

@@ -1693,3 +1693,16 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; }
 .se-peek { width: 60%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; opacity: .7; margin: 4px auto 12px; display: block; border: 1px solid var(--line); }
 .se-lock { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--muted); padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; margin-top: 12px; }
 .se-lock .ico { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--ember); }
+
+/* Rituels guidés et boutons de programmes */
+.rituals > small { font: 800 11px var(--mono); letter-spacing: .25em; color: var(--gold); }
+.rit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.rit { position: relative; display: flex; flex-direction: column; text-align: left; padding: 0; border-radius: 14px; overflow: hidden; background: var(--card2); border: 1px solid var(--line); color: var(--text); }
+.rit img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; filter: grayscale(1) contrast(1.05); }
+.rit span { display: flex; flex-direction: column; gap: 2px; padding: 9px 10px 11px; }
+.rit b { font: 700 14px var(--display); } .rit em { font-style: normal; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.rit em .ico { width: 13px; height: 13px; color: var(--ok); }
+.rit.now { border-color: var(--gold); box-shadow: 0 0 18px color-mix(in srgb, var(--gold) 30%, transparent); }
+.rit.done { opacity: .6; } .rit.done.now { box-shadow: none; border-color: var(--line); }
+.guide-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px 0; }
+.guide-btn .ico { width: 18px; height: 18px; }

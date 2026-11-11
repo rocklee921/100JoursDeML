@@ -529,7 +529,7 @@ let lastWidget = "";
 function syncWidget() {
   if (!widgetBridge || !state) return;
   const d = today(), all = questsFor(d), done = doneOn(d), main = mainMissionOf(all), L = levelInfo(totalXp());
-  const mission = (q) => ({ title: q.title, xp: q.xp, done: done.includes(q.id) });
+  const mission = (q) => ({ id: q.id, title: q.title, xp: q.xp, done: done.includes(q.id) });
   const n = all.filter((q) => done.includes(q.id)).length, m = dailySecret(), found = secretDone();
   const json = JSON.stringify({
     ymd: d, day: Math.min(dayNumber(), CHALLENGE_DAYS), total: CHALLENGE_DAYS, pct: all.length ? Math.round((n / all.length) * 100) : 0,
@@ -1187,10 +1187,12 @@ actions.lookdo = (el) => {
   render();
 };
 function viewLook() {
+  if (ui.se && ui.se.def.kind === "look") return seanceView();
   const done = state.look && state.look.date === today() ? state.look.done : [];
   return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] LOOK</div><h2 class="big-title">Soigne ton image.</h2>
     <p class="sub">5 gestes simples chaque jour pour une peau nette, une meilleure posture et une allure soignée. Coche-les au fil de la journée : les 5 faits rapportent 15 XP de Lien.</p>
     ${lookPlus()}
+    <button class="btn primary guide-btn" data-action="lookguide">${ico("bolt")} Routine guidée · 9 étapes, 8 min</button>
     <section class="card"><h3>Routine du jour · ${done.length}/${LOOK_DAILY.length}</h3><div class="checklist">${LOOK_DAILY.map(([t, how], k) => `<button class="chk ${done.includes(k) ? "on" : ""}" data-action="lookdo" data-v="${k}"><span class="q-check">${CHECK}</span><span class="chk-body">${shot(`look-day-${k}`)}${esc(t)}<small>${esc(how)}</small></span></button>`).join("")}</div></section>
     <h3 class="j-past-title">Les conseils par thème</h3>
     <div class="arts">${LOOK_AREAS.map(([e, n, tips], k) => `<details class="art"><summary>${ico(e)} ${esc(n)}</summary>${shot(`look-area-${k}`)}<ul class="plain">${tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>`).join("")}</div>

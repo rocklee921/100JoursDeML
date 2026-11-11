@@ -7,7 +7,8 @@ public class WidgetBridgePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "WidgetBridgePlugin"
     public let jsName = "WidgetBridge"
     public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pending", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func update(_ call: CAPPluginCall) {
@@ -19,5 +20,13 @@ public class WidgetBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         shared.set(data, forKey: "snapshot")
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
+    }
+
+    /// Missions cochées depuis le widget (« jour|identifiant »), à valider dans l'appli.
+    @objc func pending(_ call: CAPPluginCall) {
+        let shared = UserDefaults(suiteName: "group.com.rocklee921.levelapp")
+        let ids = shared?.stringArray(forKey: "pendingDone") ?? []
+        shared?.removeObject(forKey: "pendingDone")
+        call.resolve(["ids": ids])
     }
 }

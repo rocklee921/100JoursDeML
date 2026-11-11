@@ -7,6 +7,7 @@ let seTick = null, sePoll = 0, seBack = false;
 function seanceBegin(def) {
   if (ui.se) { const old = ui.se; seStop(); old.def.onQuit && old.def.onQuit(old); }
   ui.se = { def, i: 0, phase: "step", end: null, total: 0, start: Date.now(), seq: 1, done: 0 };
+  seGo(0);
   keepAwake(true);
   seSync("start");
   clearInterval(seTick);
@@ -15,11 +16,15 @@ function seanceBegin(def) {
 function sePayload() {
   const S = ui.se;
   return JSON.stringify({ title: S.def.title, kind: S.def.kind, index: S.i, phase: S.phase, end: S.end, seq: S.seq,
-    steps: S.def.steps.map((st) => ({ t: st.short || st.t, s: st.short ? st.gear || "" : st.label || "", sec: st.sec || 0, rest: st.rest || 0 })) });
+    steps: S.def.steps.map((st) => ({ t: st.short || st.t, s: st.short ? st.gear || "" : st.label || "", sec: st.sec || 0, rest: st.rest || 0, auto: !!st.auto })) });
 }
 function seSync(m = "update") { if (ui.se) live(m, { json: sePayload(), notify: document.hidden }); }
 function seStop() { clearInterval(seTick); seTick = null; ui.se = null; keepAwake(false); live("end"); }
-function seGo(i) { const S = ui.se; S.i = Math.max(0, Math.min(S.def.steps.length - 1, i)); S.phase = "step"; S.end = null; S.total = 0; S.rang = false; }
+function seGo(i) {
+  const S = ui.se; S.i = Math.max(0, Math.min(S.def.steps.length - 1, i)); S.phase = "step"; S.end = null; S.total = 0; S.rang = false;
+  const st = S.def.steps[S.i];
+  if (st.auto && st.sec) { S.total = st.sec; S.end = Date.now() + st.sec * 1000; }
+}
 function seChanged(sound = "select") { const S = ui.se; S.seq++; seSync(); play(sound); render(); window.scrollTo(0, 0); }
 
 function seNext() {
@@ -44,6 +49,7 @@ async function seLoop() {
     if (ring) ring.style.strokeDashoffset = String(289 * (1 - left / Math.max(1, S.total)));
     if (!left) {
       if (S.phase === "rest") { vibrate([120, 80, 220]); seGo(S.i + 1); seChanged("levelup"); }
+      else if (S.def.steps[S.i].auto) { vibrate([200, 100, 200]); seNext(); }
       else { S.end = null; S.rang = true; vibrate([200, 100, 200, 100, 300]); toast("Minuteur terminé · passe à la suite"); seChanged("levelup"); }
       return;
     }
@@ -103,3 +109,104 @@ function seanceView() {
       ${nx ? `<small>Après : ${esc(nx.short || nx.t).slice(0, 48)}${st.rest ? ` · repos ${st.rest} s` : ""}</small>` : ""}</div>
     ${lock}${D.note ? `<p class="sub small">${esc(D.note)}</p>` : ""}</div>`;
 }
+
+// Écran de victoire commun aux programmes guidés.
+function seReward(tag, title, lines) {
+  vibrate([40, 60, 40, 60, 160]); play("levelup");
+  const el = document.createElement("div");
+  el.className = "levelup sportup";
+  el.innerHTML = `<div class="speedlines"></div><div class="lu-inner frame"><div class="sys-tag">[SYSTÈME] ${esc(tag)}</div><div class="lu-title">${esc(title)}</div>
+    ${lines.map((l) => `<p class="sub">${l}</p>`).join("")}<small>Touchez pour continuer</small></div>`;
+  el.addEventListener("click", () => { el.remove(); checkLevelUp(); });
+  document.body.appendChild(el);
+}
+
+// ---------- Rituels du matin et du soir ----------
+// [titre, consigne, durée en secondes (0 : on valide à la main)]
+const RITUALS = {
+  am: { title: "Rituel du matin", stat: "DIS", hint: "8 gestes, environ 15 minutes", steps: [
+    ["Pieds au sol", "Assieds-toi au bord du lit et pose les deux pieds par terre. Pas de téléphone avant la fin du rituel.", 0],
+    ["Un grand verre d'eau", "Ton corps sort de huit heures sans boire. Bois le verre en entier.", 0],
+    ["Lumière du jour", "Ouvre grand les rideaux et regarde dehors. La lumière règle ton horloge interne.", 60],
+    ["Fais ton lit", "Couette tirée, oreiller en place. Première victoire de la journée.", 0],
+    ["Réveil du corps", "10 pompes ou 20 squats, sans forcer, juste pour lancer la machine.", 0],
+    ["Douche, finale froide", "Termine ta douche par 30 secondes d'eau froide. Respire lentement, ne retiens pas ton souffle.", 30],
+    ["Six respirations lentes", "Inspire 5 secondes par le nez, expire 5 secondes par la bouche.", 60],
+    ["Ta priorité du jour", "Écris la seule chose qui rendrait cette journée réussie. Une seule.", 0],
+  ] },
+  pm: { title: "Rituel du soir", stat: "MEN", hint: "8 gestes, environ 25 minutes", steps: [
+    ["Range ton espace", "Cinq minutes chrono pour remettre ta chambre ou ton bureau en ordre.", 300],
+    ["Prépare demain", "Vêtements, sac, affaires : tout est posé sur la chaise, prêt.", 0],
+    ["Mode nuit", "Active le mode Sommeil de ton téléphone. À la fin du rituel, il dort loin de ton lit.", 0],
+    ["Dents et soins du soir", "Deux minutes de brossage, le fil dentaire, puis ta crème.", 120],
+    ["Trois victoires", "Note trois choses réussies aujourd'hui, même petites.", 0],
+    ["Lecture", "Dix minutes de lecture sur papier. Le minuteur te prévient.", 600],
+    ["Respiration lente", "Allongé, une main sur le ventre. Expire plus longtemps que tu inspires.", 120],
+    ["Lumière éteinte", "Éteins. Le Système veille, toi tu dors.", 0],
+  ] },
+};
+const ritualDone = (k) => (state.extra || []).some((e) => e.kind === "ritual-" + k && e.date === today());
+function ritualDef(k) {
+  const R = RITUALS[k];
+  return { kind: "ritual", host: "quests", title: R.title, doneLabel: "Rituel accompli", quitLabel: "Quitter le rituel",
+    steps: R.steps.map(([t, s, sec], i) => ({ t, s, img: `assets/art/ritual-${k}-${i}.jpg`, sec, auto: sec > 0, rest: 0 })),
+    onDone: (S) => {
+      const got = awardExtra("ritual-" + k, 25, R.stat, 1), min = Math.max(1, Math.round((Date.now() - S.start) / 60000));
+      save(); render();
+      seReward(k === "am" ? "RITUEL DU MATIN" : "RITUEL DU SOIR", k === "am" ? "Journée lancée." : "Journée bouclée.",
+        [`${R.steps.length} gestes en ${min} minute${min > 1 ? "s" : ""}.`, got ? `<b>+25 XP</b> de ${STATS[R.stat].label}.` : "Déjà compté aujourd'hui."]);
+    } };
+}
+actions.ritual = (el) => { seanceBegin(ritualDef(el.dataset.v)); render(); window.scrollTo(0, 0); };
+function ritualCard() {
+  const h = new Date().getHours(), now = h < 14 ? "am" : "pm";
+  return `<section class="card rituals"><small>RITUELS GUIDÉS</small><div class="rit-row">${["am", "pm"].map((k) => { const R = RITUALS[k], done = ritualDone(k);
+    return `<button class="rit ${k === now ? "now" : ""} ${done ? "done" : ""}" data-action="ritual" data-v="${k}"><img src="assets/art/ritual-${k}-${k === "am" ? 2 : 7}.jpg" alt="" onerror="this.remove()"><span><b>${R.title}</b><em>${done ? `${ico("check")} Accompli aujourd'hui` : R.hint}</em></span></button>`; }).join("")}</div></section>`;
+}
+
+// ---------- Look : routine guidée ----------
+function lookDef() {
+  const st = (t, s, k, o = {}) => ({ t, s, img: `assets/art/look-day-${k}.jpg`, sec: 0, rest: 0, ...o });
+  return { kind: "look", title: "Routine Look", doneLabel: "Routine terminée", quitLabel: "Quitter la routine", steps: [
+    st("Nettoyant doux", "Visage rincé à l'eau tiède, nettoyant en petits cercles pendant une minute, puis rinçage.", 0, { sec: 60, auto: true }),
+    st("Sèche sans frotter", "Tamponne avec une serviette propre.", 0),
+    st("Crème hydratante", "Une noisette, étalée du centre du visage vers l'extérieur.", 0),
+    st("Écran solaire", "SPF 30 ou plus sur le visage et le cou, même s'il fait gris.", 1),
+    st("Anges au mur", "Dos, tête et bras collés au mur : monte et descends les bras 10 fois.", 2, { label: "Série 1 sur 2", short: "Anges au mur · série 1/2", rest: 30 }),
+    st("Anges au mur", "Même mouvement, lentement, sans décoller le bas du dos.", 2, { label: "Série 2 sur 2", short: "Anges au mur · série 2/2" }),
+    st("Rentrées du menton", "10 fois : recule le menton à l'horizontale, sans baisser la tête.", 2),
+    st("Brossage des dents", "Deux minutes, toutes les faces. Le minuteur s'occupe du temps.", 3, { sec: 120, auto: true }),
+    st("Tenue du jour", "Vêtements à ta taille, sans plis, chaussures propres.", 4),
+  ], onDone: () => {
+    state.look = { date: today(), done: LOOK_DAILY.map((_, k) => k) };
+    const got = awardExtra("look", 15, "SOC", 1);
+    save(); render();
+    seReward("LOOK", "Aura rayonnante.", ["Les 5 gestes du jour sont cochés.", got ? "<b>+15 XP</b> de Lien." : "Déjà compté aujourd'hui."]);
+  } };
+}
+actions.lookguide = () => { seanceBegin(lookDef()); render(); window.scrollTo(0, 0); };
+
+// ---------- Focus : blocs guidés façon Pomodoro ----------
+function focusDef(n, min) {
+  const steps = Array.from({ length: n }, (_, i) => ({ t: `Bloc de focus ${i + 1} sur ${n}`, short: `Focus ${i + 1}/${n}`, s: "Une seule tâche. Téléphone face cachée, notifications coupées.",
+    img: "assets/art/tool-focus.jpg", sec: min * 60, auto: true, rest: i < n - 1 ? 300 : 0 }));
+  const award = (S) => { const m = S.done * min; if (m) awardExtra("focus", m, "DIS", 3, { min: m }); save(); render(); return m; };
+  return { kind: "focus", title: "Focus guidé", doneLabel: "Dernier bloc terminé", quitLabel: "Arrêter le focus", steps,
+    note: "Entre deux blocs, cinq minutes de pause : lève-toi, bois, regarde au loin.",
+    onDone: (S) => { const m = award(S); seReward("FOCUS", `${m} minutes de concentration.`, [`${n} blocs sans lâcher.`, `<b>+${m} XP</b> de Discipline (3 sessions comptées par jour).`]); },
+    onQuit: (S) => { if (S.done) { const m = award(S); toast(`${S.done} bloc${S.done > 1 ? "s" : ""} gardé${S.done > 1 ? "s" : ""} · ${m} min`); } } };
+}
+actions.focusguide = () => { seanceBegin(focusDef(4, 25)); render(); window.scrollTo(0, 0); };
+
+// ---------- Widget : missions cochées depuis l'écran d'accueil ----------
+async function widgetPending() {
+  if (!NATIVE || !state || !window.Capacitor.nativePromise) return;
+  const r = await window.Capacitor.nativePromise("WidgetBridge", "pending", {}).catch(() => null);
+  const d = today(), all = questsFor(d);
+  for (const key of (r && r.ids) || []) {
+    const [day, id] = key.split("|"), q = all.find((x) => x.id === id);
+    if (day === d && q && !doneOn(d).includes(id)) completeQuest(null, q);
+  }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(widgetPending, 400); });
+setTimeout(widgetPending, 2500);
