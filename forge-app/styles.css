@@ -2251,3 +2251,12 @@ body.calm *, body.calm *::before, body.calm *::after { animation-duration: .001m
 .home-adv .boss .boss-art { max-height: 150px; overflow: hidden; } .home-adv .boss .boss-art img { object-position: 50% 30%; }
 .home-head h1 { font-size: clamp(30px, 10vw, 40px); white-space: nowrap; }
 .m-tag.main.prio-h { padding-bottom: 6px !important; margin-bottom: 8px; }
+
+/* Découverte progressive */
+.disco-lock { position: relative; } .disco-lock img { filter: grayscale(1) brightness(.35) !important; } .disco-lock b, .disco-lock small { opacity: .55; }
+.disco-pill { position: absolute; top: 6px; left: 6px; z-index: 3; display: inline-flex; align-items: center; gap: 3px; font: 800 10px var(--mono); padding: 3px 7px; border-radius: 999px; background: rgba(5, 9, 20, .85); color: var(--gold); border: 1px solid color-mix(in srgb, var(--gold) 50%, transparent); }
+.disco-pill .ico { width: 10px; height: 10px; }
+.kg-place.disco-lock .disco-pill { position: static; margin-top: 2px; } .kg-place.disco-lock i { opacity: .4; }
+.tools-grid .disco-lock { order: 1; }
+.tool .disco-pill, .tools-grid .disco-pill { width: auto !important; height: auto !important; min-width: 0; display: inline-flex !important; flex-direction: row; align-items: center; gap: 3px; padding: 3px 7px !important; font: 800 10px var(--mono) !important; line-height: 1; border-radius: 999px !important; position: absolute; top: 8px; left: 8px; right: auto; bottom: auto; background: rgba(5, 9, 20, .88) !important; box-shadow: none; }
+.tool .disco-pill .ico { width: 10px !important; height: 10px !important; }
