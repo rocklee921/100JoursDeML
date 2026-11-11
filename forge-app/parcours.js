@@ -18,11 +18,11 @@ function daysTally(from, to) {
   return t;
 }
 
-function chapterCard() {
+function chapterCard(compact = false) {
   const n = dayInCycle(), k = chapterIndex(n), [a, b, num, title, goal] = CHAPTERS[k], start = cycleStart(), yesterday = addDays(today(), -1);
   const all = n > 1 ? daysTally(start, yesterday) : { ok: 0, part: 0, none: 0 };
   const dots = Array.from({ length: 20 }, (_, i) => { const dn = a + i, d = addDays(start, dn - 1); return `<i class="${dn < n ? dayStatus(d) : dn === n ? "now " + (dayStatus(d) === "none" ? "" : dayStatus(d)) : ""}${i === 19 ? " boss" : ""}"></i>`; }).join("");
-  return `<section class="chapter"><div class="ch-top"><small>CHAPITRE ${num}</small><b>${esc(title)}</b><em>${esc(goal)}</em></div>
+  return `<section class="chapter ${compact ? "compact" : ""}">${compact ? "" : `<div class="ch-top"><small>CHAPITRE ${num}</small><b>${esc(title)}</b><em>${esc(goal)}</em></div>`}
     <div class="ch-dots">${dots}</div>
     <div class="ch-legend"><span>${b - n > 0 ? `Boss de chapitre dans ${b - n} jour${b - n > 1 ? "s" : ""}` : "Jour du boss de chapitre"}</span><span><b class="ok">${all.ok}</b> réussies · <b class="part">${all.part}</b> partielles · <b>${all.none}</b> sans mission</span></div></section>`;
 }

@@ -1247,21 +1247,20 @@ function viewQuests() {
     ? `Journée validée ! +${DAY_BONUS} XP bonus.`
     : `Encore ${left} mission${left > 1 ? "s" : ""} ${typeof prioOf === "function" && prioOf(today()) ? `prioritaire${left > 1 ? "s" : ""} ` : ""}pour valider la journée.`;
 
+  // Accueil : où j'en suis (en-tête), quoi faire (missions), puis l'aventure (boss, rituels, objectif).
+  const R = rankFor(L.lvl), ch = typeof CHAPTERS !== "undefined" ? CHAPTERS[chapterIndex()] : null, ttl = state.title && typeof titleOf === "function" && titleOf(state.title);
   return `${hud()}
-    <header class="day-head">
-      ${cyc > 1 ? `<div class="sys-tag">[SYSTÈME] MODE QUOTIDIEN · CYCLE ${ROMAN[cyc] || cyc}</div>` : ""}
-      <h1>JOUR ${dayInCycle(day)}<small>/${CHALLENGE_DAYS}</small></h1>
-      <div class="xpbar" title="Niveau ${L.lvl}"><div style="width:${(L.cur / L.need) * 100}%"></div></div>
-      <div class="xpbar-label"><span>Niv. ${L.lvl}</span><span>${L.cur} / ${L.need} XP</span></div>
+    <header class="home-head">
+      <div class="hh-txt">${cyc > 1 ? `<div class="sys-tag">[SYSTÈME] MODE QUOTIDIEN · CYCLE ${ROMAN[cyc] || cyc}</div>` : ""}
+        ${ch ? `<small class="hh-ch">CHAPITRE ${ch[2]} · ${esc(ch[3]).toUpperCase()}</small>` : ""}
+        <h1>JOUR ${dayInCycle(day)}<small>/${CHALLENGE_DAYS}</small></h1>
+        <div class="xpbar" title="Niveau ${L.lvl}"><div style="width:${(L.cur / L.need) * 100}%"></div></div>
+        <div class="xpbar-label"><span>Niv. ${L.lvl}${ttl ? ` · ${esc(ttl[1])}` : ""}</span><span>${L.cur} / ${L.need} XP</span></div></div>
+      <button class="hh-hero" data-action="tab" data-v="profile" style="--rc:${state.aura || R.color}" aria-label="Mon héros"><span class="hh-aura"></span><img src="assets/art/hero-${R.letter.toLowerCase()}.png" alt=""><i>${R.letter}</i></button>
     </header>
-    ${chapterCard()}
+    ${typeof chapterCard === "function" ? chapterCard(true) : ""}
     ${mentorCard()}
-    ${chapterBossCard()}
-    ${heroCard(true)}
-    ${dayProgress()}
-    ${ritualCard()}
-    ${state.answers.mainGoal ? `<div class="goal-pin">${ico("target")}<span><small>TON OBJECTIF</small>${esc(state.answers.mainGoal)}</span></div>` : ""}
-    ${eventCard()}
+    ${validated ? `<p class="home-status ok">${ico("check")}${status}</p>` : ""}
     <div class="seg">
       <button class="${ui.filter === "todo" ? "on" : ""}" data-action="filter" data-v="todo">À faire <i>${todo.length}</i></button>
       <button class="${ui.filter === "done" ? "on" : ""}" data-action="filter" data-v="done">Terminées <i>${finished.length}</i></button>
@@ -1269,6 +1268,11 @@ function viewQuests() {
     <div class="quests">
       ${ui.filter === "todo" ? missionBoard(todo) : list.length ? list.map(questCard).join("") : `<div class="empty">Aucune quête terminée pour l'instant.<br>La première est la plus dure.</div>`}
     </div>
+    <h3 class="home-sec">L'AVENTURE DU JOUR</h3>
+    <div class="home-adv">${chapterBossCard()}${dayProgress()}</div>
+    ${ritualCard()}
+    ${state.answers.mainGoal ? `<div class="goal-pin">${ico("target")}<span><small>TON OBJECTIF</small>${esc(state.answers.mainGoal)}</span></div>` : ""}
+    ${eventCard()}
     <blockquote>« ${esc(quote)} »</blockquote>`;
 }
 

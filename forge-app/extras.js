@@ -476,7 +476,7 @@ function dayProgress() {
     <div class="boss-info"><b>${esc(name)}</b><small>${esc(what)}</small>
       <div class="boss-hpline">${bossHp(B)}<em>${B.dead ? "0" : left} PV</em></div>
       <p class="boss-say">« ${esc(say)} »</p>
-      <p class="boss-meta">${B.dead ? (B.perfect ? "Journée parfaite." : "Journée validée. Achève les quêtes restantes pour le coffre légendaire.") : `Chaque quête validée lui retire 1 PV · fin du combat dans ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`}</p>
+      <p class="boss-meta">${B.dead ? (B.perfect ? "Journée parfaite." : "Journée validée. Achève les quêtes restantes pour le coffre légendaire.") : `${typeof prioOf === "function" && prioOf(today()) ? "Chaque mission prioritaire lui retire 1 PV" : "Chaque quête validée lui retire 1 PV"} · fin du combat dans ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`}</p>
       ${risk ? `<span class="dr-risk">${ico("flame")} Ta série de ${streakNow} jour${streakNow > 1 ? "s" : ""} tombe à minuit s'il survit</span>` : streakNow ? `<span class="dr-streak">${ico("flame")} Série de ${streakNow} jour${streakNow > 1 ? "s" : ""}</span>` : ""}
       ${chests}</div>
     <div class="bestiary"><small>BESTIAIRE</small>${BOSSES.map(([bn], k) => { const kills = bossKills(k); return `<button class="${kills ? "" : "unseen"} ${k === i ? "cur" : ""}" data-action="bestiary" data-v="${k}"><img src="assets/art/boss-${k}.jpg" alt="" loading="lazy">${kills ? `<i>${kills}</i>` : ""}</button>`; }).join("")}</div>

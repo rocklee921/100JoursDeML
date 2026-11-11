@@ -71,5 +71,5 @@ missionBoard = function (todo) {
   const bonus = todo.filter((q) => !P.includes(q.id));
   const n = P.filter((id) => done.includes(id)).length;
   const html = missionBoardFlat(bonus).replace('<h3 class="m-tag">MISSIONS SECONDAIRES</h3>', '<h3 class="m-tag">BONUS · XP EN PLUS, SANS OBLIGATION</h3>');
-  return `<h3 class="m-tag main">◆ TES 3 MISSIONS PRIORITAIRES · ${n}/${P.length}</h3><div class="prios">${prios}</div>${html}`;
+  return `<h3 class="m-tag main prio-h">◆ TES 3 MISSIONS PRIORITAIRES · ${n}/${P.length}</h3><div class="prios">${prios}</div>${html}`;
 };
