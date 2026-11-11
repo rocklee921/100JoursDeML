@@ -115,3 +115,16 @@ const CHESS_PUZZLES = {
     ["3k1bnr/p3pppp/1p6/P1p1q3/4B3/5p1P/1PPP1P1P/RNBQKR2 b Q - 2 13","Qxe4+"],
   ],
 };
+
+// Leçons : une idée, une position, un coup à trouver. goal « mate » : n'importe quel mat ; sinon un des coups listés.
+const CHESS_LESSONS = [
+  { id: "ouverture", title: "Les principes d'ouverture", text: "Au début, prends le centre avec un pion, sors tes cavaliers et tes fous, puis mets ton roi à l'abri. Ne sors pas ta dame trop tôt.", fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", goal: ["e4", "d4", "Nf3", "c4"], ask: "Joue un bon premier coup.", done: "Bien. Le centre est la colline la plus haute du champ de bataille." },
+  { id: "roque", title: "Le roque", text: "Le roque met le roi à l'abri et active une tour, en un seul coup. Possible si le roi et la tour n'ont jamais bougé et que rien ne les sépare.", fen: "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4", goal: ["O-O"], ask: "Mets ton roi à l'abri : touche le roi, puis la case g1.", done: "Roi protégé, tour prête à entrer en jeu." },
+  { id: "promotion", title: "La promotion", text: "Un pion qui atteint la dernière rangée se transforme, le plus souvent en dame. Chaque pion est une dame qui dort.", fen: "8/P5k1/8/8/8/8/6K1/8 w - - 0 1", goal: ["a8=Q", "a8=R"], ask: "Fais avancer ton pion et transforme-le.", done: "Une nouvelle dame est née." },
+  { id: "couloir", title: "Le mat du couloir", text: "Un roi enfermé derrière ses propres pions n'a nulle part où fuir. Une tour sur la dernière rangée suffit.", fen: "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", goal: "mate", ask: "Mate en un coup.", done: "Le couloir s'est refermé." },
+  { id: "dame", title: "Le mat avec dame et roi", text: "La dame enferme, le roi l'aide à approcher. Attention au pat : laisse toujours une case au roi adverse tant que tu ne mates pas.", fen: "7k/8/5K2/8/8/8/8/6Q1 w - - 0 1", goal: "mate", ask: "Mate en un coup, avec l'aide de ton roi.", done: "La dame frappe, protégée par son roi." },
+  { id: "tours", title: "Le mat des deux tours", text: "Deux tours forment un escalier : l'une coupe une rangée, l'autre donne échec sur la suivante.", fen: "k7/8/1R6/8/8/8/8/R5K1 w - - 0 1", goal: "mate", ask: "Mate en un coup.", done: "L'escalier est complet." },
+  { id: "fourchette", title: "La fourchette", text: "Une pièce qui attaque deux cibles à la fois gagne presque toujours l'une d'elles. Le cavalier est le roi des fourchettes.", fen: "r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1", goal: ["Nc7+"], ask: "Attaque le roi et la tour en même temps.", done: "Le roi doit bouger, la tour tombe." },
+  { id: "clouage", title: "Le clouage", text: "Une pièce clouée ne peut pas bouger sans exposer son roi. Attaque-la : elle ne pourra pas fuir.", fen: "4k3/8/8/4n3/8/8/3P4/4RK2 w - - 0 1", goal: ["d4"], ask: "Le cavalier est cloué par ta tour. Attaque-le avec un pion.", done: "Cloué et attaqué : le cavalier est perdu." },
+  { id: "brochette", title: "La brochette", text: "L'inverse du clouage : tu attaques la pièce de devant, elle doit s'écarter, et celle de derrière tombe.", fen: "q7/8/8/3k4/8/8/8/2K2B2 w - - 0 1", goal: ["Bg2+"], ask: "Donne échec sur la grande diagonale.", done: "Le roi s'écarte, la dame tombe." },
+];

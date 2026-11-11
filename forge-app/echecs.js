@@ -30,7 +30,8 @@ function chessNew(mode, extra = {}) {
 actions.chessboss = (el) => { chessNew("boss", { b: Number(el.dataset.v) }); play("system"); render(); window.scrollTo(0, 0); };
 actions.chessduo = () => { chessNew("duo"); render(); window.scrollTo(0, 0); };
 actions.chesspuzzle = () => { const p = chessPuzzle(); chessNew("puzzle", { fen: p[0], n: p[2] }); render(); window.scrollTo(0, 0); };
-actions.chessquit = () => { ui.ch = null; render(); };
+actions.chesslesson = (el) => { const L = CHESS_LESSONS.find((x) => x.id === el.dataset.v); chessNew("lesson", { fen: L.fen, lesson: L }); ui.ch.me = ui.ch.g.turn; ui.ch.said = L.ask; render(); window.scrollTo(0, 0); };
+actions.chessquit = () => { if (ui.ch && ui.ch.mode === "online") cnLeave(); ui.ch = null; render(); };
 actions.chessflip = () => { ui.ch.flip = !ui.ch.flip; render(); };
 
 // Problème du jour : 30 premiers jours en mat en 1, ensuite en mat en 2 ; le défi suit le jour du parcours.
@@ -43,6 +44,7 @@ actions.chesssq = (el) => {
   const C = ui.ch, sq = Number(el.dataset.v), g = C.g;
   if (!C || C.over || chessBusy || C.promo) return;
   if (C.mode !== "duo" && g.turn !== C.me) return;
+  if (C.mode === "online" && !cn.foe) return;
   const mine = g.b[sq] && Math.sign(g.b[sq]) === g.turn;
   if (C.sel !== null) {
     const opts = Chess.moves(g).filter((m) => m.f === C.sel && m.t === sq);
@@ -58,10 +60,14 @@ actions.chesspromo = (el) => { const C = ui.ch, m = C.promo.find((x) => x.p === 
 function chessMove(m) {
   const C = ui.ch, g = C.g, cap = m.c;
   C.sans.push(Chess.play(g, m)); C.last = m; C.sel = null;
+  if (C.mode === "online" && !C.remote) cnSend({ t: "move", ply: C.sans.length - 1, f: m.f, to: m.t, p: m.p || 0 });
+  C.remote = false;
   play(cap ? "error" : "select"); vibrate(cap ? 25 : 10);
   if (C.mode === "boss" && cap) C.said = CHESS_BOSSES[C.b].lines.hurt;
   if (chessEnd()) return;
   if (C.mode === "puzzle") return chessPuzzleStep();
+  if (C.mode === "lesson") return chessLessonStep(m);
+  if (C.mode === "online") return render();
   if (C.mode === "boss") { chessBusy = true; render(); setTimeout(chessAi, 350); return; }
   render();
 }
@@ -83,11 +89,26 @@ function chessPuzzleStep() {
   chessBusy = true; C.said = "Bonne idée. La défense répond…"; render();
   setTimeout(() => { const r = Chess.search(g, { depth: 2 }); chessBusy = false; if (r.move) { C.sans.push(Chess.play(g, r.move)); C.last = r.move; C.said = "Termine le travail."; } render(); }, 450);
 }
+// Leçon : le coup attendu termine la leçon, sinon on revient en arrière avec un indice.
+function chessLessonStep(m) {
+  const C = ui.ch, L = C.lesson, san = C.sans[C.sans.length - 1].replace(/[+#]$/, ""), ok = Array.isArray(L.goal) && L.goal.some((x) => x.replace(/[+#]$/, "") === san);
+  if (!ok) { Chess.back(C.g); C.sans.pop(); C.last = null; C.said = `Pas tout à fait. ${L.ask}`; play("error"); vibrate([30, 40, 30]); return render(); }
+  chessLessonWin();
+}
+function chessLessonWin() {
+  const C = ui.ch, S = chessState(); S.lessons = S.lessons || {};
+  const first = !S.lessons[C.lesson.id]; S.lessons[C.lesson.id] = true;
+  C.over = { over: "leçon", winner: C.me }; C.said = C.lesson.done;
+  if (first) awardExtra("chess-lesson", 10, "SAV", 3);
+  play("levelup"); vibrate([40, 60, 120]); save(); render();
+}
 function chessEnd() {
   const C = ui.ch, st = Chess.status(C.g);
   if (!st) return false;
   C.over = st;
   const S = chessState();
+  if (C.mode === "lesson") { if (st.over === "mat" && st.winner === C.me) chessLessonWin(); else render(); return true; }
+  if (C.mode === "online") { C.said = st.winner === C.me ? "Victoire en ligne." : st.winner === 0 ? "Partie nulle." : "Ton adversaire l'emporte."; if (st.winner === C.me) awardExtra("chess", 20, "SAV", 2); play("levelup"); render(); return true; }
   if (C.mode === "puzzle") {
     if (st.over === "mat" && st.winner === C.me) {
       const d = today(), first = !S.puzzles[d]; S.puzzles[d] = true;
@@ -112,7 +133,7 @@ actions.chessundo = () => {
   for (let i = 0; i < n && C.sans.length; i++) { Chess.back(C.g); C.sans.pop(); }
   C.sel = null; C.last = null; render();
 };
-actions.chessresign = () => { const C = ui.ch; if (!C || C.over) return; C.over = { over: "abandon", winner: C.mode === "duo" ? -C.g.turn : -C.me }; if (C.mode === "boss") { const S = chessState(), B = CHESS_BOSSES[C.b], exp = 1 / (1 + 10 ** ((B.elo - S.elo) / 400)); C.delta = Math.round(-32 * exp); S.elo = Math.max(100, S.elo + C.delta); S.games++; C.said = B.lines.win; save(); } render(); };
+actions.chessresign = () => { const C = ui.ch; if (!C || C.over) return; if (C.mode === "online") cnSend({ t: "resign" }); C.over = { over: "abandon", winner: C.mode === "duo" ? -C.g.turn : -C.me }; if (C.mode === "boss") { const S = chessState(), B = CHESS_BOSSES[C.b], exp = 1 / (1 + 10 ** ((B.elo - S.elo) / 400)); C.delta = Math.round(-32 * exp); S.elo = Math.max(100, S.elo + C.delta); S.games++; C.said = B.lines.win; save(); } render(); };
 
 function chessBoard() {
   const C = ui.ch, g = C.g, flip = C.flip, moves = C.sel !== null ? Chess.moves(g).filter((m) => m.f === C.sel) : [], targets = new Set(moves.map((m) => m.t));
@@ -131,23 +152,25 @@ function chessView() {
   const g = C.g, S = chessState(), B = C.mode === "boss" ? CHESS_BOSSES[C.b] : null, bossName = B ? BOSSES[B.boss][0] : "";
   const turn = g.turn > 0 ? "Lumière" : "Ombre";
   const head = B ? `<div class="ch-foe"><img src="assets/art/boss-${B.boss}.jpg" alt=""><div><small>RANG ${B.rank} · ${B.elo} ELO</small><b>${esc(bossName)}</b>${C.said ? `<p class="ch-say">« ${esc(C.said)} »</p>` : ""}</div></div>`
+    : C.mode === "lesson" ? `<div class="ch-foe puzzle"><div><small>LEÇON</small><b>${esc(C.lesson.title)}</b><p class="ch-say">${esc(C.lesson.text)}</p>${C.said ? `<p class="ch-ask">${esc(C.said)}</p>` : ""}</div></div>`
+    : C.mode === "online" ? `<div class="ch-foe duo"><div><small>EN LIGNE · SALON ${cn.code}</small><b>${cn.foe ? `${esc(cn.me.name)} contre ${esc(cn.foe.name)}` : "En attente d'un adversaire"}</b><p class="ch-say">${cn.foe ? `Tu joues ${C.me > 0 ? "la Lumière (blancs)" : "l'Ombre (noirs)"}.${C.said ? " " + esc(C.said) : ""}` : `Donne le code <b class="net-code sm">${cn.code}</b> à ton adversaire.`}</p></div></div>`
     : C.mode === "puzzle" ? `<div class="ch-foe puzzle"><div><small>PROBLÈME DU JOUR · MAT EN ${C.n}</small><b>${C.me > 0 ? "Les blancs" : "Les noirs"} jouent et matent</b>${C.said ? `<p class="ch-say">${esc(C.said)}</p>` : ""}</div></div>`
     : `<div class="ch-foe duo"><div><small>À DEUX SUR CE TÉLÉPHONE</small><b>Au tour de ${turn === "Lumière" ? "la Lumière (blancs)" : "l'Ombre (noirs)"}</b></div></div>`;
   let end = "";
   if (C.over) {
     const won = C.over.winner === C.me, draw = C.over.winner === 0;
-    const title = C.mode === "duo" ? (draw ? "Partie nulle" : `Victoire de ${C.over.winner > 0 ? "la Lumière" : "l'Ombre"}`) : C.mode === "puzzle" ? (won ? "Problème résolu" : "Problème") : won ? "Victoire" : draw ? "Partie nulle" : "Défaite";
-    const why = { mat: "par échec et mat", pat: "par pat", "50 coups": "règle des 50 coups", "matériel insuffisant": "matériel insuffisant", "répétition": "triple répétition", abandon: "par abandon" }[C.over.over] || "";
+    const title = C.mode === "lesson" ? "Leçon réussie" : C.mode === "duo" ? (draw ? "Partie nulle" : `Victoire de ${C.over.winner > 0 ? "la Lumière" : "l'Ombre"}`) : C.mode === "puzzle" ? (won ? "Problème résolu" : "Problème") : won ? "Victoire" : draw ? "Partie nulle" : "Défaite";
+    const why = { mat: "par échec et mat", pat: "par pat", "50 coups": "règle des 50 coups", "matériel insuffisant": "matériel insuffisant", "répétition": "triple répétition", abandon: "par abandon", "leçon": "bien joué" }[C.over.over] || "";
     end = `<section class="ch-end ${won ? "won" : draw ? "draw" : "lost"}"><small>FIN DE PARTIE · ${esc(why)}</small><b>${title}</b>
       ${C.mode === "boss" ? `<p>Elo ${C.delta >= 0 ? "+" : ""}${C.delta} · ${S.elo} (${chessTitle(S.elo)})${won ? " · +20 XP de Savoir" : ""}</p>${C.newRank ? `<p class="ch-unlock">${ico("trophy")} Rang ${B.rank} conquis${B.rank !== "S" ? " : le boss suivant t'attend." : ". Tu as battu ton Ombre."}</p>` : ""}` : ""}
-      <div class="cook-nav">${C.mode === "boss" ? `<button class="btn primary" data-action="chessboss" data-v="${won && C.b < 5 ? C.b + 1 : C.b}">${won && C.b < 5 ? "Boss suivant" : "Revanche"}</button>` : C.mode === "duo" ? `<button class="btn primary" data-action="chessduo">Rejouer</button>` : ""}<button class="btn ghost" data-action="chessquit">Retour</button></div></section>`;
+      <div class="cook-nav">${C.mode === "boss" ? `<button class="btn primary" data-action="chessboss" data-v="${won && C.b < 5 ? C.b + 1 : C.b}">${won && C.b < 5 ? "Boss suivant" : "Revanche"}</button>` : C.mode === "duo" ? `<button class="btn primary" data-action="chessduo">Rejouer</button>` : C.mode === "online" && cn.foe ? `<button class="btn primary" data-action="cnrematch">Revanche</button>` : C.mode === "lesson" ? `<button class="btn primary" data-action="chessnextlesson">Leçon suivante</button>` : ""}<button class="btn ghost" data-action="chessquit">Retour</button></div></section>`;
   }
   const promo = C.promo ? `<div class="ch-promo"><small>PROMOTION</small>${[5, 4, 3, 2].map((p) => `<button data-action="chesspromo" data-v="${p}"><span class="pc ${g.turn > 0 ? "w" : "b"}">${GLYPH[p]}</span></button>`).join("")}</div>` : "";
   const moves = C.sans.length ? `<div class="ch-moves">${C.sans.map((s, i) => `${i % 2 ? "" : `<em>${Math.floor(i / 2) + 1}.</em>`}<span>${esc(s)}</span>`).join(" ")}</div>` : "";
   return `<div class="tool-view left chess"><button class="back-link" data-action="chessquit">${BACK} Quitter la partie</button>
     ${head}<div class="ch-status">${chessBusy ? `<span class="ch-think">${B ? esc(bossName) : "La défense"} réfléchit…</span>` : C.over ? "" : `<span>Trait : ${turn}${Chess.inCheck(g) ? " · <b>échec</b>" : ""}</span>`}</div>
     ${chessBoard()}${promo}${end}${moves}
-    ${C.over ? "" : `<div class="ch-tools">${C.mode !== "puzzle" ? `<button class="btn ghost" data-action="chessundo" ${C.mode === "boss" && C.b >= 3 ? "disabled" : ""}>Annuler</button>` : ""}<button class="btn ghost" data-action="chessflip">Retourner</button>${C.mode !== "puzzle" ? `<button class="btn ghost" data-action="chessresign">Abandonner</button>` : ""}</div>`}
+    ${C.over ? "" : `<div class="ch-tools">${C.mode === "boss" || C.mode === "duo" ? `<button class="btn ghost" data-action="chessundo" ${C.mode === "boss" && C.b >= 3 ? "disabled" : ""}>Annuler</button>` : ""}<button class="btn ghost" data-action="chessflip">Retourner</button>${C.mode === "boss" || C.mode === "duo" || (C.mode === "online" && cn.foe) ? `<button class="btn ghost" data-action="chessresign">Abandonner</button>` : ""}</div>`}
     ${C.mode === "boss" && C.b >= 3 && !C.over ? `<p class="sub small">À partir du rang B, impossible d'annuler un coup. Comme dans la vraie vie.</p>` : ""}</div>`;
 }
 
@@ -161,7 +184,14 @@ function chessHome() {
     <h3 class="j-past-title">L'échelle des boss</h3>
     <div class="ch-ladder">${CHESS_BOSSES.map((B, i) => { const open = i <= (next < 0 ? 5 : next), beat = S.beaten[B.rank];
       return `<button class="ch-boss ${beat ? "beat" : ""} ${open ? "" : "locked"}" ${open ? `data-action="chessboss" data-v="${i}"` : "disabled"}><img src="assets/art/boss-${B.boss}.jpg" alt=""><i>${B.rank}</i><span><b>${esc(BOSSES[B.boss][0])}</b><em>${beat ? `${ico("check")} Vaincu` : open ? `${B.elo} Elo` : "Bats le rang précédent"}</em></span></button>`; }).join("")}</div>
-    <button class="btn ghost" data-action="chessduo">Jouer à deux sur ce téléphone</button>
+    <h3 class="j-past-title">Les leçons du Système · ${CHESS_LESSONS.filter((L) => (S.lessons || {})[L.id]).length}/${CHESS_LESSONS.length}</h3>
+    <div class="ch-lessons">${CHESS_LESSONS.map((L, i) => { const ok = (S.lessons || {})[L.id]; return `<button class="${ok ? "done" : ""}" data-action="chesslesson" data-v="${L.id}"><i>${ok ? ico("check") : i + 1}</i><span>${esc(L.title)}</span></button>`; }).join("")}</div>
+    <h3 class="j-past-title">Contre un ami</h3>
+    <button class="btn ghost" data-action="chessduo">À deux sur ce téléphone</button>
+    ${cn.err ? `<p class="net-err">${esc(cn.err)}</p>` : ""}
+    <div class="ch-online"><input id="cn-name" class="om-name" maxlength="14" placeholder="Ton prénom" value="${esc(state.netName || "")}" autocomplete="off">
+      <button class="btn ghost" data-action="cncreate">Créer une partie en ligne</button>
+      <div class="net-join"><input id="cn-code" class="om-name" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters"><button class="btn ghost" data-action="cnjoin">Rejoindre</button></div></div>
     <p class="sub small">Chaque victoire contre un boss : +20 XP de Savoir (2 par jour). Les boss jouent avec le moteur maison du Système, de plus en plus loin dans leurs calculs.</p></div>`;
 }
 
@@ -173,3 +203,41 @@ viewArena = function () {
 };
 const arenaFlat = actions.arena;
 actions.arena = (el) => { ui.ch = null; arenaFlat(el); };
+
+actions.chessnextlesson = () => { const i = CHESS_LESSONS.findIndex((L) => L.id === ui.ch.lesson.id), L = CHESS_LESSONS[(i + 1) % CHESS_LESSONS.length]; actions.chesslesson({ dataset: { v: L.id } }); };
+
+// ---------- Échecs en ligne : deux téléphones, un code de salon, l'hôte joue la Lumière ----------
+const cn = { ch: null, code: "", me: null, foe: null, host: false, err: "" };
+const cnSend = (p) => cn.ch && cn.ch.send({ type: "broadcast", event: "m", payload: p });
+function cnLeave() { if (cn.ch) { cnSend({ t: "bye" }); cloud.client.removeChannel(cn.ch); } Object.assign(cn, { ch: null, code: "", foe: null, host: false }); }
+function cnJoin(code, name, host) {
+  if (!cloud.client) { cn.err = "Le mode en ligne n'est pas disponible sur cet appareil."; return render(); }
+  cnLeave();
+  Object.assign(cn, { code, host, me: { id: netId(), name }, err: "" });
+  chessNew("online"); ui.ch.me = host ? 1 : -1; ui.ch.flip = !host;
+  const ch = (cn.ch = cloud.client.channel("echecs-" + code, { config: { broadcast: { self: false }, presence: { key: cn.me.id } } }));
+  ch.on("presence", { event: "sync" }, () => {
+    const all = Object.values(ch.presenceState()).map((a) => a[0]).filter(Boolean).sort((a, b) => a.at - b.at);
+    const foe = all.find((p) => p.id !== cn.me.id && p.host !== host);
+    if (foe && !cn.foe) { cn.foe = foe; play("system"); vibrate(30); }
+    render();
+  });
+  ch.on("broadcast", { event: "m" }, ({ payload: m }) => {
+    const C = ui.ch; if (!C || C.mode !== "online") return;
+    if (m.t === "move" && m.ply === C.sans.length) { const mv = Chess.moves(C.g).find((x) => x.f === m.f && x.t === m.to && (x.p || 0) === m.p); if (mv) { C.remote = true; chessMove(mv); } }
+    else if (m.t === "resign" && !C.over) { C.over = { over: "abandon", winner: C.me }; C.said = "Ton adversaire abandonne."; awardExtra("chess", 20, "SAV", 2); play("levelup"); render(); }
+    else if (m.t === "rematch") cnRestart(C.me < 0);
+    else if (m.t === "bye") { cn.foe = null; if (!C.over) C.said = "Ton adversaire a quitté la partie."; render(); }
+  });
+  ch.subscribe(async (st) => {
+    if (st === "SUBSCRIBED") await ch.track({ id: cn.me.id, name, host, at: Date.now() });
+    else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT") { cn.err = "Connexion impossible. Vérifie ton réseau."; ui.ch = null; render(); }
+  });
+  render(); window.scrollTo(0, 0);
+}
+// Revanche : on inverse les couleurs.
+function cnRestart(white) { const foe = cn.foe; chessNew("online"); ui.ch.me = white ? 1 : -1; ui.ch.flip = !white; cn.foe = foe; render(); }
+actions.cnrematch = () => { const white = ui.ch.me < 0; cnSend({ t: "rematch" }); cnRestart(white); };
+const cnName = () => { const n = (document.getElementById("cn-name").value.trim() || "Joueur").slice(0, 14); state.netName = n; save(); return n; };
+actions.cncreate = () => cnJoin(Array.from({ length: 5 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ"[(Math.random() * 23) | 0]).join(""), cnName(), true);
+actions.cnjoin = () => { const c = document.getElementById("cn-code").value.trim().toUpperCase(); if (c.length !== 5) { cn.err = "Le code fait 5 lettres."; return render(); } cnJoin(c, cnName(), false); };

@@ -1827,3 +1827,10 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; }
 .ch-boss em .ico { width: 14px; height: 14px; color: var(--ok); }
 .ch-boss.beat { border-color: var(--ok); } .ch-boss.beat img { filter: sepia(.6) hue-rotate(95deg) saturate(2.2); } .ch-boss.beat i { background: var(--ok); color: #04210f; }
 .ch-boss.locked { opacity: .45; } .ch-boss.locked img { filter: grayscale(1) brightness(.35) blur(2px); }
+.ch-ask { margin: 8px 0 0; font-weight: 700; color: var(--gold); font-size: 14px; }
+.ch-lessons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.ch-lessons button { display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); color: var(--text); text-align: left; font-size: 13px; font-weight: 600; }
+.ch-lessons i { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 800 12px var(--mono); font-style: normal; background: var(--card2); color: var(--muted); }
+.ch-lessons button.done { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 9%, var(--card)); } .ch-lessons button.done i { background: var(--ok); color: #04210f; } .ch-lessons i .ico { width: 14px; height: 14px; }
+.ch-online { display: grid; gap: 8px; margin-bottom: 12px; }
+.net-code.sm { font-size: 15px; letter-spacing: .2em; color: var(--gold); }
