@@ -1885,3 +1885,17 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; }
 .li-pacts small { font: 800 10px var(--mono); letter-spacing: .18em; color: #f472b6; } .li-pacts p { display: flex; gap: 6px; align-items: center; margin: 6px 0 0; } .li-pacts .ico { width: 15px; height: 15px; color: var(--ok); }
 .li-card p b { display: inline; font: inherit; font-weight: 800; }
 .li-chars button { display: block; } .li-chars img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+.li-stage .bg-li { opacity: 1 !important; }
+.li-online { display: grid; gap: 8px; margin-bottom: 12px; }
+.li-online summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.li-online summary::-webkit-details-marker { display: none; }
+.li-online summary small { color: var(--muted); font-size: 12.5px; }
+.li-online[open] summary { margin-bottom: 8px; }
+.li-online.on { border-color: #f472b6; } .li-online.on small { font: 800 10px var(--mono); letter-spacing: .18em; color: #f472b6; } .li-online.on b { font: 700 16px var(--display); }
+.li-stage .bg-li { opacity: 1 !important; }
+.li-online { display: grid; gap: 8px; margin-bottom: 12px; }
+.li-online summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.li-online summary::-webkit-details-marker { display: none; }
+.li-online summary small { color: var(--muted); font-size: 12.5px; }
+.li-online[open] summary { margin-bottom: 8px; }
+.li-online.on { border-color: #f472b6; } .li-online.on small { font: 800 10px var(--mono); letter-spacing: .18em; color: #f472b6; } .li-online.on b { font: 700 16px var(--display); }

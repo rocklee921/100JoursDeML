@@ -2,7 +2,7 @@
 const lienState = () => (state.lien = state.lien || { chars: ["hero", "lea"], chapters: {}, pacts: [] });
 const LIEN_CHARS = ["hero", "yanis", "lea", "karim", "ines", "tom", "aicha", "lucas", "fatou", "mehdi", "sora", "nora"];
 const LIEN_MAX = { story: 0, guess: 30, vote: 15, riddle: 15, real: 15 };
-const lienNames = () => duoNames();
+const lienNames = () => (lo.ch && lo.names ? lo.names : duoNames());
 const lienStars = (pct) => (pct >= 85 ? 3 : pct >= 60 ? 2 : pct > 0 ? 1 : 0);
 const lienTitle = (n) => (n >= 9 ? "Âmes liées" : n >= 6 ? "Duo soudé" : n >= 3 ? "Équipe" : n >= 1 ? "Complices" : "Étincelle");
 let lienTick = null;
@@ -20,7 +20,7 @@ actions.lienplay = (el) => {
   ui.li = { c, s: 0, step: 0, r: 0, score: 0, max: LIEN_CHAPTERS[c].scenes.reduce((n, x) => n + LIEN_MAX[x.k], 0), agree: 0, votes: 0, guessOk: 0, guessN: 0, pact: "" };
   play("system"); render(); window.scrollTo(0, 0);
 };
-actions.lienquit = () => { clearInterval(lienTick); ui.li = null; render(); };
+actions.lienquit = () => { clearInterval(lienTick); if (ui.li && ui.li.done) { ui.li = null; return render(); } if (lo.ch) loLeave(); ui.li = null; render(); };
 const lienNextScene = () => { const T = ui.li, was = LIEN_CHAPTERS[T.c].scenes[T.s]; clearInterval(lienTick);
   if (was && was.pact && T.final != null) T.pact = was.opts[T.final][0];
   T.final = null; T.s++; T.step = 0; T.r = 0; T.pick = null; T.pick2 = null; T.tries = 0; T.end = null; if (T.s >= LIEN_CHAPTERS[T.c].scenes.length) lienFinish(); play("select"); render(); window.scrollTo(0, 0); };
@@ -58,9 +58,9 @@ function lienFinish() {
 
 // Scène : décor du chapitre, les deux personnages, celui qui joue est mis en avant.
 function lienStage(ch, actor, mode = "") {
-  const L = lienState(), names = lienNames();
-  return `<div class="stage li-stage s-${mode || ch.mood}"><div class="st-bg"><img class="bg-night" src="assets/art/${ch.bg}.jpg" alt=""></div><div class="st-tint"></div><div class="st-fog"></div>
-    <div class="st-ring">${[0, 1].map((i) => `<div class="st-char ${actor === i ? "talk" : actor === null || actor === undefined ? "" : "dim"}" style="left:${i ? 72 : 28}%;bottom:3%;--s:1.12;z-index:${actor === i ? 20 : 10};--d:${i * 0.8}s"><img src="assets/art/char-${L.chars[i] || "hero"}.png" alt="" draggable="false"><span class="st-name">${esc(names[i])}</span></div>`).join("")}</div>
+  const L = lienState(), names = lienNames(), chars = lo.ch && lo.chars ? lo.chars : L.chars;
+  return `<div class="stage li-stage s-${mode || ch.mood}"><div class="st-bg"><img class="bg-li" src="assets/art/${ch.bg}.jpg" alt=""></div><div class="st-tint"></div><div class="st-fog"></div>
+    <div class="st-ring">${[0, 1].map((i) => `<div class="st-char ${actor === i ? "talk" : actor === null || actor === undefined ? "" : "dim"}" style="left:${i ? 72 : 28}%;bottom:3%;--s:1.12;z-index:${actor === i ? 20 : 10};--d:${i * 0.8}s"><img src="assets/art/char-${chars[i] || "hero"}.png" alt="" draggable="false"><span class="st-name">${esc(names[i])}</span></div>`).join("")}</div>
     <div class="st-caption">${esc(ch.title)} · ${esc(ch.place)}</div></div>`;
 }
 const lienPass = (name, label) => `<div class="om-pass"><small>PASSE LE TÉLÉPHONE À</small><b>${esc(name)}</b><p class="sub">L'autre ne regarde pas l'écran.</p><button class="btn primary" data-action="lienstep">${label}</button></div>`;
@@ -72,6 +72,15 @@ function lienScene() {
     <div class="li-gauge"><small>JAUGE DU LIEN</small><i><em style="width:${pct}%"></em></i><b>${pct} %</b></div>
     <div class="sys-tag">CHAPITRE ${ch.id} · SCÈNE ${T.s + 1}/${n}</div>`;
   const hidden = (i) => lienStage(ch, i, "night");
+  // Deux téléphones : pas d'écran « passe le téléphone », et chacun ne voit que ce qui le concerne.
+  if (lo.ch && sc.k !== "story" && sc.k !== "real") {
+    while (T.step === 0 || T.step === 2) T.step++;
+    const actor = T.step === 1 ? (sc.k === "guess" && T.r ? 1 : 0) : T.step === 3 ? (sc.k === "guess" && T.r ? 0 : 1) : -1;
+    if (actor >= 0 && actor !== lo.me) {
+      const who = [A, B][actor], verb = sc.k === "riddle" ? "lit son indice" : sc.k === "guess" && T.step === 3 ? "essaie de deviner ta réponse" : "choisit";
+      return `${top}${lienStage(ch, actor)}<section class="li-card"><small>EN ATTENTE</small><b>${esc(who)} ${verb} en secret…</b><p>Ton tour arrive juste après.</p></section>`;
+    }
+  }
   if (sc.k === "story") return `${top}${lienStage(ch, null)}<p class="li-story">${esc(sc.text)}</p><button class="btn primary" data-action="liennext">Continuer</button>`;
   if (sc.k === "real") {
     const timer = sc.sec ? (T.end > 0 ? `<div class="cook-timer on"><b id="li-t">${mmss(Math.max(0, Math.ceil((T.end - Date.now()) / 1000)))}</b><small>ensemble</small></div>` : T.end === -1 ? `<p class="li-ok">${ico("check")} Temps écoulé.</p>` : `<button class="cook-timer" data-action="lientimer">${ico("timer")} Lancer le minuteur · ${mmss(sc.sec)}</button>`) : "";
@@ -114,7 +123,7 @@ function lienEnd() {
     <section class="li-card win"><small>BILAN DU COUPLE</small><div class="li-stars">${[0, 1, 2].map((i) => `<i class="${i < D.stars ? "on" : ""}">★</i>`).join("")}</div>
       <p>Jauge du lien : <b>${D.pct} %</b></p>${T.guessN ? `<p>Devinettes réussies : <b>${T.guessOk}/${T.guessN}</b></p>` : ""}${T.votes ? `<p>Choix identiques du premier coup : <b>${T.agree}/${T.votes}</b></p>` : ""}${T.pact ? `<p>Votre pacte : <b>${esc(T.pact)}</b></p>` : ""}
       <p class="sub small">${D.pct >= 85 ? "Vous avancez comme une seule personne." : D.pct >= 60 ? "Un beau lien. Les écarts sont des sujets de discussion, pas des défaites." : "Chaque écart découvert aujourd'hui est une chose que vous savez maintenant l'un sur l'autre."}</p></section>
-    ${next && !next.soon ? `<button class="btn primary" data-action="lienplay" data-v="${next.id}">Chapitre suivant : ${esc(next.title)}</button>` : ""}<button class="btn ghost" data-action="lienquit">Retour à la carte</button>`;
+    ${next && !next.soon && !(lo.ch && !lo.host) ? `<button class="btn primary" data-action="lienplay" data-v="${next.id}">Chapitre suivant : ${esc(next.title)}</button>` : ""}<button class="btn ghost" data-action="lienquit">Retour à la carte</button>`;
 }
 
 function lienSetup() {
@@ -137,7 +146,8 @@ function lienView() {
     <div class="sys-tag">[SYSTÈME] LE LIEN</div><h2 class="big-title">Votre aventure à deux.</h2>
     <p class="sub">Six chapitres, un téléphone que vous vous passez. Des choix en secret, des devinettes sur l'autre, des énigmes à résoudre ensemble et des défis à vivre pour de vrai.</p>
     <section class="card li-duo"><div class="li-pair">${[0, 1].map((i) => `<img src="assets/art/char-${L.chars[i]}.png" alt="">`).join("")}</div><div><small>${esc(lienTitle(total))}</small><b>${esc(A)} et ${esc(B)}</b><em>${total} étoile${total > 1 ? "s" : ""} sur ${LIEN_CHAPTERS.filter((x) => !x.soon).length * 3}</em></div><button class="link" data-action="liensetup">Modifier</button></section>
-    <div class="li-map"><img src="assets/art/lien-map.jpg" alt="" onerror="this.remove()"><div class="li-path">${LIEN_CHAPTERS.map((x, i) => { const r = L.chapters[x.id], open = !x.soon && i <= (firstOpen < 0 ? 99 : firstOpen);
+    ${lienOnlineCard()}
+    <div class="li-map"><img src="assets/art/lien-map.jpg" alt="" onerror="this.remove()"><div class="li-path">${LIEN_CHAPTERS.map((x, i) => { const r = L.chapters[x.id], open = !x.soon && i <= (firstOpen < 0 ? 99 : firstOpen) && !(lo.ch && !lo.host);
       return `<button class="li-node ${r ? "done" : ""} ${open ? "" : "locked"} ${i === firstOpen ? "next" : ""}" ${open ? `data-action="lienplay" data-v="${x.id}"` : "disabled"}><i>${r ? ico("check") : x.id}</i><span><b>${esc(x.title)}</b><em>${x.soon ? "Bientôt" : r ? `${"★".repeat(r.stars)}${"☆".repeat(3 - r.stars)} · ${r.pct} %` : esc(x.place)}</em></span></button>`; }).join("")}</div></div>
     ${(L.pacts || []).length ? `<section class="card li-pacts"><small>VOS PACTES</small>${L.pacts.map((p) => `<p>${ico("check")} ${esc(p)}</p>`).join("")}</section>` : ""}
     <p class="sub small">Un chapitre terminé : +25 XP de Lien, une fois par jour.</p></div>`;
@@ -150,3 +160,57 @@ viewArena = function () {
 };
 const arenaLien = actions.arena;
 actions.arena = (el) => { ui.li = null; arenaLien(el); };
+
+// ---------- Le Lien sur deux téléphones : un code de salon, chaque action est rejouée chez l'autre ----------
+const lo = { ch: null, code: "", host: false, me: 0, peer: null, names: null, chars: null, seq: 0, applying: false, err: "" };
+const loSend = (p) => lo.ch && lo.ch.send({ type: "broadcast", event: "m", payload: p });
+function loLeave() { if (lo.ch) { loSend({ t: "bye" }); cloud.client.removeChannel(lo.ch); } Object.assign(lo, { ch: null, code: "", peer: null, names: null, chars: null, seq: 0 }); }
+function loJoin(code, name, host) {
+  if (!cloud.client) { lo.err = "Le mode en ligne n'est pas disponible sur cet appareil."; return render(); }
+  loLeave();
+  const me = { id: netId(), name, host, char: lienState().chars[0] || "hero", at: Date.now() };
+  Object.assign(lo, { code, host, me: host ? 0 : 1, err: "", seq: 0 });
+  const ch = (lo.ch = cloud.client.channel("lien-" + code, { config: { broadcast: { self: false }, presence: { key: me.id } } }));
+  ch.on("presence", { event: "sync" }, () => {
+    const all = Object.values(ch.presenceState()).map((a) => a[0]).filter(Boolean), peer = all.find((p) => p.id !== me.id && p.host !== host);
+    if (peer && !lo.peer) { play("system"); vibrate(30); }
+    lo.peer = peer || null;
+    if (peer) { lo.names = host ? [name, peer.name] : [peer.name, name]; lo.chars = host ? [me.char, peer.char] : [peer.char, me.char]; }
+    render();
+  });
+  ch.on("broadcast", { event: "m" }, ({ payload: m }) => {
+    if (m.t === "bye") { lo.peer = null; toast("Ton partenaire a quitté la partie"); return render(); }
+    if (m.t !== "act" || m.seq !== lo.seq) return;
+    lo.seq++; lo.applying = true;
+    try { LO_ORIG[m.a]({ dataset: { v: m.v } }); } finally { lo.applying = false; }
+  });
+  ch.subscribe(async (st) => {
+    if (st === "SUBSCRIBED") await ch.track(me);
+    else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT") { lo.err = "Connexion impossible. Vérifie ton réseau."; loLeave(); render(); }
+  });
+  render();
+}
+// Chaque action du jeu part aussi chez le partenaire, dans l'ordre (numéro de séquence).
+const LO_ORIG = {};
+for (const a of ["liennext", "lienstep", "lienchoose", "lienguessnext", "lientimer", "lienreal", "lienplay"]) {
+  LO_ORIG[a] = actions[a];
+  actions[a] = (el) => {
+    if (lo.ch && !lo.applying) { if (!lo.peer) { toast("Attends que ton partenaire soit connecté"); return; } loSend({ t: "act", a, v: el && el.dataset ? el.dataset.v : undefined, seq: lo.seq }); lo.seq++; }
+    LO_ORIG[a](el);
+  };
+}
+const loName = () => { const n = (document.getElementById("lo-name").value.trim() || "Moi").slice(0, 14); state.netName = n; save(); return n; };
+actions.locreate = () => loJoin(Array.from({ length: 5 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ"[(Math.random() * 23) | 0]).join(""), loName(), true);
+actions.lojoin = () => { const c = document.getElementById("lo-code").value.trim().toUpperCase(); if (c.length !== 5) { lo.err = "Le code fait 5 lettres."; return render(); } loJoin(c, loName(), false); };
+actions.loquit = () => { loLeave(); render(); };
+function lienOnlineCard() {
+  if (lo.ch) return `<section class="card li-online on"><small>DEUX TÉLÉPHONES · SALON ${lo.code}</small>
+    <b>${lo.peer ? `Connecté avec ${esc(lo.peer.name)}` : "En attente de ton partenaire"}</b>
+    <p class="sub small">${lo.peer ? (lo.host ? "Choisis un chapitre sur la carte : il s'ouvre aussi sur son téléphone." : `${esc(lo.peer.name)} choisit le chapitre.`) : `Donne-lui le code <b class="net-code sm">${lo.code}</b>.`}</p>
+    <button class="link" data-action="loquit">Quitter le salon</button></section>`;
+  return `<details class="card li-online"><summary><b>Jouer sur deux téléphones</b><small>Chacun ses choix secrets, sans se passer l'appareil</small></summary>
+    ${lo.err ? `<p class="net-err">${esc(lo.err)}</p>` : ""}
+    <input id="lo-name" class="om-name" maxlength="14" placeholder="Ton prénom" value="${esc(state.netName || (state.duoNames || [])[0] || "")}" autocomplete="off">
+    <button class="btn ghost" data-action="locreate">Créer un salon</button>
+    <div class="net-join"><input id="lo-code" class="om-name" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters"><button class="btn ghost" data-action="lojoin">Rejoindre</button></div></details>`;
+}
