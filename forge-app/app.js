@@ -1252,6 +1252,7 @@ function viewQuests() {
       <div class="xpbar" title="Niveau ${L.lvl}"><div style="width:${(L.cur / L.need) * 100}%"></div></div>
       <div class="xpbar-label"><span>Niv. ${L.lvl}</span><span>${L.cur} / ${L.need} XP</span></div>
     </header>
+    ${heroCard(true)}
     ${dayProgress()}
     ${ritualCard()}
     ${state.answers.mainGoal ? `<div class="goal-pin">${ico("target")}<span><small>TON OBJECTIF</small>${esc(state.answers.mainGoal)}</span></div>` : ""}
@@ -1413,6 +1414,7 @@ function viewTools() {
   const m = metrics();
   return `${hud()}
     <h1 class="page-title">Outils</h1>
+    ${kingdomMap()}
     ${toolsDaily()}
     <div class="tools-grid">${TOOLS.map((t) => { const M = toolMastery(t.id);
       return `<button class="tool pic" data-action="tool" data-v="${t.id}"><div class="tool-img"><img src="assets/art/tool-${t.id}.jpg" alt="" loading="lazy" onerror="this.parentNode.classList.add('noimg')"><span>${ico(t.ico)}</span>${M ? `<i class="tool-rank" style="--rc:${ART_RANK_COLORS[M.letter]}">${M.letter}</i>` : ""}</div><b>${t.name}</b><small>${M && M.n ? M.title : t.sub}</small></button>`; }).join("")}</div>
@@ -1753,6 +1755,7 @@ function viewProfile() {
       <h1>${esc(state.name)}</h1>
       <p>${r.name} · Niveau ${L.lvl}${mbtiOf(state.answers) ? ` · ${mbtiOf(state.answers)}` : ""}</p>
     </div>
+    ${heroCard()}
     <section class="card">
       <h3>Personnalité MBTI</h3>
       ${mbtiCard(state.answers) || `<p class="sub small">Pas encore renseignée.</p>`}
