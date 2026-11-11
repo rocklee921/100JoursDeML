@@ -13,6 +13,7 @@ struct Mission: Codable, Hashable {
     var title: String
     var xp: Int
     var done: Bool
+    var prio: Bool? = nil
 }
 
 struct Secret: Codable, Hashable {
@@ -44,6 +45,9 @@ struct Snapshot: Codable {
     var level = 1
     var rank = "E"
     var xpToday = 0
+    var prioDone: Int? = nil
+    var prioCount: Int? = nil
+    var chapter: String? = nil
 
     static let sample = Snapshot(ymd: "", day: 12, total: 100, pct: 60, done: 3, count: 5, validated: false,
                                  main: Mission(title: "Séance de musculation", xp: 40, done: false),
@@ -368,20 +372,85 @@ struct BossView: View {
 
 struct AccessoryView: View {
     let s: Snapshot
+    let content: WidgetContent
     @Environment(\.widgetFamily) var family
+
+    /// Missions mises en avant : les prioritaires d'abord, sinon la principale puis les secondaires.
+    var lineup: [Mission] { Array(([s.main].compactMap { $0 } + s.side).prefix(3)) }
+    var pd: Int { s.prioCount ?? 0 > 0 ? (s.prioDone ?? 0) : s.done }
+    var pc: Int { s.prioCount ?? 0 > 0 ? (s.prioCount ?? 0) : s.count }
+    var bossHp: Int { s.boss?.hp ?? 0 }
+
     var body: some View {
         switch family {
-        case .accessoryCircular:
-            Gauge(value: Double(s.pct), in: 0...100) { Image(systemName: "bolt.fill") } currentValueLabel: { Text("\(s.pct)") }
-                .gaugeStyle(.accessoryCircularCapacity)
-        case .accessoryInline:
-            Text("Soul Leveling · \(s.done)/\(s.count) missions")
-        default:
-            VStack(alignment: .leading, spacing: 1) {
-                Text("JOUR \(s.day) · \(s.pct)%").font(.system(size: 11, weight: .bold, design: .monospaced))
-                Text(s.main.map { $0.done ? "Mission principale accomplie" : $0.title } ?? "Ouvre Soul Leveling").font(.system(size: 13, weight: .semibold)).lineLimit(2)
+        case .accessoryCircular: circular
+        case .accessoryInline: inline
+        default: rectangular
+        }
+    }
+
+    @ViewBuilder var circular: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            switch content {
+            case .streak:
+                VStack(spacing: 0) { Image(systemName: "flame.fill").font(.system(size: 12, weight: .bold)).widgetAccentable(); Text("\(s.streak)").font(.system(size: 20, weight: .heavy, design: .rounded)) }
+            case .secret:
+                VStack(spacing: 1) { Image(systemName: s.secret?.found == true ? "checkmark.seal.fill" : "eye.fill").font(.system(size: 16, weight: .bold)).widgetAccentable(); Text(s.secret?.found == true ? "Trouvée" : "Secret").font(.system(size: 9, weight: .bold)) }
+            case .boss:
+                Gauge(value: Double(bossHp), in: 0...Double(max(s.boss?.max ?? 1, 1))) { Image(systemName: "bolt.heart.fill") } currentValueLabel: { Text(bossHp > 0 ? "\(bossHp)" : "KO").font(.system(size: 15, weight: .heavy)) }
+                    .gaugeStyle(.accessoryCircular)
+            default:
+                Gauge(value: Double(pd), in: 0...Double(max(pc, 1))) { Image(systemName: "diamond.fill") } currentValueLabel: { Text("\(pd)/\(pc)").font(.system(size: 14, weight: .heavy, design: .rounded)) }
+                    .gaugeStyle(.accessoryCircularCapacity).widgetAccentable()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    var inline: some View {
+        switch content {
+        case .secret: return Text(s.secret?.found == true ? "Mission secrète accomplie" : "Secrète : \(s.secret?.hint ?? "")")
+        case .boss: return Text(bossHp > 0 ? "\(s.boss?.name ?? "Boss") · \(bossHp) PV" : "Boss du jour vaincu")
+        case .streak: return Text("Série de \(s.streak) j · Niveau \(s.level)")
+        default: return Text(s.validated ? "Jour \(s.day) · journée réussie" : "Jour \(s.day) · \(pd)/\(pc) missions · boss \(bossHp) PV")
+        }
+    }
+
+    @ViewBuilder var rectangular: some View {
+        switch content {
+        case .secret:
+            VStack(alignment: .leading, spacing: 2) {
+                Label(s.secret?.found == true ? "SECRÈTE · TROUVÉE" : "MISSION SECRÈTE", systemImage: "eye.fill").font(.system(size: 11, weight: .heavy)).widgetAccentable()
+                Text(s.secret?.found == true ? (s.secret?.title ?? "") : (s.secret?.hint ?? "Ouvre l'appli")).font(.system(size: 12.5, weight: .semibold)).lineLimit(3)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        case .boss:
+            VStack(alignment: .leading, spacing: 3) {
+                Label(bossHp > 0 ? "BOSS DU JOUR" : "BOSS VAINCU", systemImage: "bolt.heart.fill").font(.system(size: 11, weight: .heavy)).widgetAccentable()
+                Text(s.boss?.name ?? "").font(.system(size: 13, weight: .bold)).lineLimit(1)
+                HStack(spacing: 2) { ForEach(0..<max(s.boss?.max ?? 1, 1), id: \.self) { i in Capsule().fill(i < bossHp ? Color.primary : Color.primary.opacity(0.25)).frame(height: 6) } }
+                Text(bossHp > 0 ? "\(bossHp) PV · 1 mission = 1 coup" : "Ouvre ton coffre").font(.system(size: 10.5, weight: .semibold))
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        case .streak:
+            VStack(alignment: .leading, spacing: 2) {
+                Label("SÉRIE · RANG \(s.rank)", systemImage: "flame.fill").font(.system(size: 11, weight: .heavy)).widgetAccentable()
+                Text("\(s.streak) jour\(s.streak > 1 ? "s" : "") d'affilée").font(.system(size: 15, weight: .heavy))
+                Text("Niveau \(s.level) · +\(s.xpToday) XP aujourd'hui").font(.system(size: 11, weight: .semibold))
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        default:
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    Image(systemName: s.validated ? "checkmark.seal.fill" : "diamond.fill").font(.system(size: 10, weight: .bold))
+                    Text(s.validated ? "JOUR \(s.day) · RÉUSSI" : "JOUR \(s.day) · \(pd)/\(pc)").font(.system(size: 11, weight: .heavy))
+                    Spacer(minLength: 0)
+                    if let ch = s.chapter, !ch.isEmpty { Text(ch.uppercased()).font(.system(size: 9, weight: .bold)).lineLimit(1).opacity(0.75) }
+                }.widgetAccentable()
+                ForEach(Array(lineup.enumerated()), id: \.offset) { _, m in
+                    HStack(spacing: 4) {
+                        Image(systemName: m.done ? "checkmark.circle.fill" : (m.prio == true ? "diamond" : "circle")).font(.system(size: 9.5, weight: .bold))
+                        Text(m.title).font(.system(size: 12, weight: m.done ? .regular : .semibold)).strikethrough(m.done).lineLimit(1).opacity(m.done ? 0.6 : 1)
+                    }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -394,7 +463,7 @@ struct SoulWidgetView: View {
     var body: some View {
         Group {
             if [.accessoryCircular, .accessoryRectangular, .accessoryInline].contains(family) {
-                AccessoryView(s: entry.snap)
+                AccessoryView(s: entry.snap, content: entry.content)
             } else if entry.empty || entry.snap.isStale {
                 EmptyState(stale: entry.snap.isStale)
             } else {

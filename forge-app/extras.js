@@ -546,13 +546,16 @@ const widgetBridge = NATIVE && window.Capacitor.nativePromise ? { update: (o) =>
 let lastWidget = "";
 function syncWidget() {
   if (!widgetBridge || !state) return;
-  const d = today(), all = questsFor(d), done = doneOn(d), main = mainMissionOf(all), L = levelInfo(totalXp());
-  const mission = (q) => ({ id: q.id, title: q.title, xp: q.xp, done: done.includes(q.id) });
+  const d = today(), all = questsFor(d), done = doneOn(d), L = levelInfo(totalXp());
+  // Avec les missions prioritaires : elles passent en tête du widget, la première devient la mission principale.
+  const P = typeof prioOf === "function" && prioOf(d), order = P ? [...P.map((id) => all.find((q) => q.id === id)).filter(Boolean), ...all.filter((q) => !P.includes(q.id))] : all, main = P ? order[0] : mainMissionOf(all);
+  const mission = (q) => ({ id: q.id, title: q.title, xp: q.xp, done: done.includes(q.id), prio: !!(P && P.includes(q.id)) });
   const n = all.filter((q) => done.includes(q.id)).length, m = dailySecret(), found = secretDone();
   const json = JSON.stringify({
     ymd: d, day: Math.min(dayNumber(), CHALLENGE_DAYS), total: CHALLENGE_DAYS, pct: all.length ? Math.round((n / all.length) * 100) : 0,
     done: n, count: all.length, validated: dayValidated(d), main: main ? mission(main) : null,
-    side: all.filter((q) => q !== main).slice(0, 6).map(mission), secret: { hint: m.hint, title: found ? m.title : "", found },
+    side: order.filter((q) => q !== main).slice(0, 6).map(mission), prioDone: P ? P.filter((id) => done.includes(id)).length : 0, prioCount: P ? P.length : 0,
+    chapter: typeof CHAPTERS !== "undefined" ? CHAPTERS[chapterIndex()][3] : "", secret: { hint: m.hint, title: found ? m.title : "", found },
     boss: (() => { const B = bossState(d), b = BOSSES[bossIndex(d)], left = B.max - B.hits; return { name: b[0], hp: left, max: B.max, say: B.dead ? b[4] : left <= Math.ceil(B.max / 3) ? b[3] : b[2] }; })(),
     streak: globalStreak(), level: L.lvl, rank: rankFor(L.lvl).letter, xpToday: xpToday(),
   });

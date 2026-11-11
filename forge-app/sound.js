@@ -213,3 +213,17 @@ actions.sound = (el) => {
 };
 cloudBoot();
 render();
+
+// Écran verrouillé : sans réglage, iOS affiche la musique d'ambiance comme un lecteur « localhost ».
+// On coupe le moteur audio dès que l'appli passe en arrière-plan, et on lui donne un vrai nom s'il reste affiché.
+if ("mediaSession" in navigator) {
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: "Ambiance du Système", artist: "Soul Leveling", artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] });
+    for (const a of ["play", "pause", "seekbackward", "seekforward", "previoustrack", "nexttrack"]) navigator.mediaSession.setActionHandler(a, null);
+  } catch {}
+}
+document.addEventListener("visibilitychange", () => {
+  if (!snd.ctx) return;
+  if (document.hidden) { snd.ctx.suspend().catch(() => {}); if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "none"; }
+  else snd.ctx.resume().catch(() => {});
+});
