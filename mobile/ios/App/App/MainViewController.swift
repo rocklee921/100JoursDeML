@@ -6,5 +6,6 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(WidgetBridgePlugin())
         bridge?.registerPluginInstance(AlarmPlugin())
         bridge?.registerPluginInstance(SeanceLivePlugin())
+        bridge?.registerPluginInstance(SoulStorePlugin())
     }
 }

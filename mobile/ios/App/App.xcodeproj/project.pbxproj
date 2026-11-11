@@ -14,6 +14,7 @@
 		5E1D0A0000000000000000A9 /* SeanceLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D0A0000000000000000A8 /* SeanceLive.swift */; };
 		5E1D0A0000000000000000AA /* SeanceLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D0A0000000000000000A8 /* SeanceLive.swift */; };
 		5E1D0A0000000000000000AC /* SeanceLivePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D0A0000000000000000AB /* SeanceLivePlugin.swift */; };
+		5E1D0A0000000000000000B0 /* SoulStorePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D0A0000000000000000AF /* SoulStorePlugin.swift */; };
 		5E1D0A0000000000000000AE /* SeanceLiveWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D0A0000000000000000AD /* SeanceLiveWidget.swift */; };
 		5E1D0A000000000000000015 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D0A000000000000000014 /* MainViewController.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
@@ -59,6 +60,7 @@
 		5E1D0A000000000000000012 /* WidgetBridgePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetBridgePlugin.swift; sourceTree = "<group>"; };
 		5E1D0A0000000000000000A6 /* AlarmPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmPlugin.swift; sourceTree = "<group>"; };
 		5E1D0A0000000000000000A8 /* SeanceLive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeanceLive.swift; sourceTree = "<group>"; };
+		5E1D0A0000000000000000AF /* SoulStorePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoulStorePlugin.swift; sourceTree = "<group>"; };
 		5E1D0A0000000000000000AB /* SeanceLivePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeanceLivePlugin.swift; sourceTree = "<group>"; };
 		5E1D0A0000000000000000AD /* SeanceLiveWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeanceLiveWidget.swift; sourceTree = "<group>"; };
 		5E1D0A000000000000000014 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
@@ -123,6 +125,7 @@
 				5E1D0A0000000000000000A6 /* AlarmPlugin.swift */,
 				5E1D0A0000000000000000A8 /* SeanceLive.swift */,
 				5E1D0A0000000000000000AB /* SeanceLivePlugin.swift */,
+				5E1D0A0000000000000000AF /* SoulStorePlugin.swift */,
 				5E1D0A000000000000000016 /* App.entitlements */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -265,6 +268,7 @@
 				5E1D0A0000000000000000A7 /* AlarmPlugin.swift in Sources */,
 				5E1D0A0000000000000000A9 /* SeanceLive.swift in Sources */,
 				5E1D0A0000000000000000AC /* SeanceLivePlugin.swift in Sources */,
+				5E1D0A0000000000000000B0 /* SoulStorePlugin.swift in Sources */,
 				5E1D0A000000000000000015 /* MainViewController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -426,7 +430,7 @@
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 5NQBR7N5Y4;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 32;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -450,7 +454,7 @@
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 5NQBR7N5Y4;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 32;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -471,7 +475,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = SoulWidget/SoulWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 32;
 				DEVELOPMENT_TEAM = 5NQBR7N5Y4;
 				INFOPLIST_FILE = SoulWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -495,7 +499,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = SoulWidget/SoulWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 31;
+				CURRENT_PROJECT_VERSION = 32;
 				DEVELOPMENT_TEAM = 5NQBR7N5Y4;
 				INFOPLIST_FILE = SoulWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
