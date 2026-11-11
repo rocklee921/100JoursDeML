@@ -88,7 +88,7 @@ function absenceDays() {
 function mentorCard() {
   const a = state.answers || {}, d = today(), n = dayNumber(), doneToday = doneOn(d).filter((id) => !id.startsWith("ev")).length, gap = absenceDays();
   const from = addDays(d, -7) < state.startDate ? state.startDate : addDays(d, -7), span = diffDays(from, d), wk = span > 0 ? daysTally(from, addDays(d, -1)) : null;
-  const i = intensityOf(a), asked = state.adaptAt && diffDays(state.adaptAt, d) < 7, left = Math.max(0, needed() - doneToday);
+  const i = intensityOf(a), asked = state.adaptAt && diffDays(state.adaptAt, d) < 7, left = typeof prioLeft === "function" ? prioLeft() : Math.max(0, needed() - doneToday);
   let text, btns = "";
   if (gap >= 3 && !doneToday) text = `Tu reviens après ${gap} jours. Le compteur a continué, ton niveau et tes rangs sont intacts. Mission de reprise : valide une seule quête aujourd'hui. Elle vaut 20 XP de plus.`;
   else if (wk && span >= 5 && wk.ok >= 5 && i < 4 && !asked) {
@@ -98,8 +98,8 @@ function mentorCard() {
     text = `${wk.ok} journée${wk.ok > 1 ? "s" : ""} réussie${wk.ok > 1 ? "s" : ""} sur les ${span} dernières. Le programme est peut-être trop chargé en ce moment. On l'allège pour retrouver le rythme ?`;
     btns = `<button class="btn primary" data-action="adapt" data-v="-1">Alléger</button><button class="btn ghost" data-action="adapt" data-v="0">Garder ce rythme</button>`;
   } else if (dayValidated(d)) text = `Journée réussie. ${wk && span >= 3 ? `Cela fait ${wk.ok + 1} sur les ${span + 1} derniers jours.` : "Chaque journée validée compte pour ton chapitre."}`;
-  else if (n === 1) text = `Premier jour. Valide ${needed()} quête${needed() > 1 ? "s" : ""} pour réussir ta première journée. Chaque quête rapporte déjà de l'XP.`;
-  else text = `${left > 0 ? `Encore ${left} quête${left > 1 ? "s" : ""} pour réussir la journée.` : ""}${wk && span >= 3 ? ` ${wk.ok} journée${wk.ok > 1 ? "s" : ""} réussie${wk.ok > 1 ? "s" : ""} sur les ${span} dernières.` : ""}`.trim();
+  else if (n === 1) text = `Premier jour. Tes ${needed()} missions prioritaires suffisent à réussir ta première journée. Les autres quêtes sont des bonus.`;
+  else text = `${left > 0 ? `Encore ${left} mission${left > 1 ? "s" : ""} prioritaire${left > 1 ? "s" : ""} pour réussir la journée.` : ""}${wk && span >= 3 ? ` ${wk.ok} journée${wk.ok > 1 ? "s" : ""} réussie${wk.ok > 1 ? "s" : ""} sur les ${span} dernières.` : ""}`.trim();
   const goal = (a.mainGoal || "").trim();
   return `<section class="mentor"><div class="mt-head"><img src="assets/art/system.webp" alt="" onerror="this.remove()"><div><small>LE MENTOR · RYTHME ${INTENSITY_NAMES[i].toUpperCase()}</small>${goal ? `<em>Ton objectif : ${esc(goal.slice(0, 60))}</em>` : ""}</div></div>
     <p>${esc(text)}</p>${btns ? `<div class="cook-nav">${btns}</div>` : ""}</section>`;

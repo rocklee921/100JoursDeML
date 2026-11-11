@@ -456,7 +456,7 @@ function toolsDaily() {
 // ---------- Boss du jour : chaque quête validée lui retire un point de vie ----------
 const bossIndex = (d = today()) => parseYmd(d).getDay();
 function bossState(d = today()) {
-  const max = needed(d), hits = Math.min(max, doneOn(d).filter((id) => !id.startsWith("ev")).length), all = questsFor(d);
+  const P = typeof prioOf === "function" && prioOf(d), max = needed(d), hits = P ? P.filter((id) => doneOn(d).includes(id)).length : Math.min(max, doneOn(d).filter((id) => !id.startsWith("ev")).length), all = questsFor(d);
   return { max, hits, dead: hits >= max, perfect: all.length > 0 && all.every((q) => doneOn(d).includes(q.id)) };
 }
 const bossKills = (i) => Object.keys(state.log || {}).filter((d) => parseYmd(d).getDay() === i && dayValidated(d)).length;
@@ -528,7 +528,7 @@ function openLoot(kind) {
 actions.loot = (el) => openLoot(el.dataset.v);
 const mainMissionOf = (list) => [...list].sort((a, b) => b.xp - a.xp || String(a.id).localeCompare(String(b.id)))[0];
 function missionBoard(todo) {
-  const main = mainMissionOf(questsFor(today()));
+  const main = typeof prioOf === "function" && prioOf(today()) ? null : mainMissionOf(questsFor(today()));
   const mainTodo = todo.find((q) => q === main);
   const side = todo.filter((q) => q !== main);
   const m = dailySecret(), found = secretDone();

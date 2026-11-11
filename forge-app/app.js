@@ -380,8 +380,10 @@ const doneOn = (d) => (state.log[d] ? Object.keys(state.log[d]) : []);
 const isoDay = (d) => ((parseYmd(d).getDay() + 6) % 7) + 1; // 1 = lundi … 7 = dimanche
 // `since` : une quête ajoutée en cours de route ne change pas le bilan des jours passés.
 const questsFor = (d) => state.quests.filter((q) => (!q.days || q.days.includes(isoDay(d))) && (!q.since || d >= q.since) && (!q.until || d <= q.until));
-const needed = (d = today()) => Math.max(1, Math.ceil(questsFor(d).length * VALIDATE_RATIO));
-const dayValidated = (d) => doneOn(d).filter((id) => !id.startsWith("ev")).length >= needed(d);
+// À partir du jour où les missions prioritaires existent, une journée est réussie quand ses 3 priorités sont faites
+// (voir priorites.js) ; les jours d'avant gardent l'ancienne règle, pour ne rien changer au passé.
+const needed = (d = today()) => (typeof prioOf === "function" && prioOf(d) ? prioOf(d).length : Math.max(1, Math.ceil(questsFor(d).length * VALIDATE_RATIO)));
+const dayValidated = (d) => (typeof prioOf === "function" && prioOf(d) ? prioOf(d).every((id) => doneOn(d).includes(id)) : doneOn(d).filter((id) => !id.startsWith("ev")).length >= needed(d));
 const cycleOf = (n = dayNumber()) => Math.floor((n - 1) / CHALLENGE_DAYS) + 1;
 const dayInCycle = (n = dayNumber()) => ((n - 1) % CHALLENGE_DAYS) + 1;
 const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
@@ -1238,12 +1240,12 @@ function viewQuests() {
   const list = ui.filter === "todo" ? todo : finished;
   const validated = dayValidated(d);
   const quote = QUOTES[day % QUOTES.length];
-  const left = needed() - done.length;
+  const left = typeof prioLeft === "function" ? prioLeft() : needed() - done.length;
 
   const cyc = cycleOf(day);
   const status = validated
     ? `Journée validée ! +${DAY_BONUS} XP bonus.`
-    : `Encore ${left} quête${left > 1 ? "s" : ""} pour valider la journée.`;
+    : `Encore ${left} mission${left > 1 ? "s" : ""} ${typeof prioOf === "function" && prioOf(today()) ? `prioritaire${left > 1 ? "s" : ""} ` : ""}pour valider la journée.`;
 
   return `${hud()}
     <header class="day-head">
