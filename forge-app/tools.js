@@ -104,6 +104,6 @@ function libraryPlus() {
 // ---------- Foi : constance sur 14 jours ----------
 function faithPlus() {
   const ex = (state.extra || []).filter((e) => e.kind.startsWith("faith-") || e.kind === "dhikr"), per = (d) => ex.filter((e) => e.date === d).length, max = Math.max(1, ...Array.from({ length: 14 }, (_, i) => per(dayBack(i))));
-  return `<section class="card heat"><small>TA CONSTANCE · 14 JOURS</small><div class="heat-row">${Array.from({ length: 14 }, (_, i) => { const n = per(dayBack(13 - i)); return `<i style="--o:${n ? 0.25 + 0.75 * (n / max) : 0}" class="${n ? "on" : ""}"></i>`; }).join("")}</div>
+  return `<section class="card constance"><small>TA CONSTANCE · 14 JOURS</small><div class="heat-row">${Array.from({ length: 14 }, (_, i) => { const n = per(dayBack(13 - i)); return `<i style="--o:${n ? 0.25 + 0.75 * (n / max) : 0}" class="${n ? "on" : ""}"></i>`; }).join("")}</div>
     <p class="sub small">Une case par jour, plus claire quand ta pratique est complète. La régularité compte plus que l'intensité.</p></section>`;
 }

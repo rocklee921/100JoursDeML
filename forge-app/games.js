@@ -72,7 +72,7 @@ function omView() {
   if (O.phase === "setup") return `<div class="tool-view left om">${quit}${tag("PRÉPARATION")}<h2 class="big-title">Qui joue ?</h2>
     <p class="sub">De 5 à 10 joueurs, un seul téléphone. Le Système distribue les rôles en secret.</p>
     <div class="om-names">${O.names.map((x, i) => `<input id="om-n-${i}" class="om-name" maxlength="14" placeholder="Joueur ${i + 1}" value="${esc(x)}" autocomplete="off">`).join("")}</div>
-    <div class="cook-nav"><button class="btn ghost" data-action="omcount" data-v="-1" ${O.names.length <= 5 ? "disabled" : ""}>Un joueur de moins</button><button class="btn ghost" data-action="omcount" data-v="1" ${O.names.length >= 10 ? "disabled" : ""}>Un joueur de plus</button></div>
+    <div class="ob-count"><button data-action="omcount" data-v="-1" ${O.names.length <= 5 ? "disabled" : ""}>−</button><div><b>${O.names.length}</b><small>joueurs</small></div><button data-action="omcount" data-v="1" ${O.names.length >= 10 ? "disabled" : ""}>+</button></div>
     <button class="btn primary" data-action="omstart">Distribuer les rôles</button></div>`;
   if (O.phase === "reveal") { const p = O.players[O.i], [rn, rd, col] = OM_ROLES[p.role], mates = O.players.filter((x) => x.role === "ombre" && x.id !== p.id).map((x) => x.name);
     return `<div class="tool-view left om">${quit}${tag(`RÔLES · ${O.i + 1}/${O.players.length}`)}
@@ -165,8 +165,9 @@ function duoHome() {
 }
 
 // ---------- Arène : accueil ----------
-actions.arena = (el) => { ui.arena = el.dataset.v || null; ui.om = null; ui.duo = null; net.err = ""; render(); window.scrollTo(0, 0); };
+actions.arena = (el) => { ui.arena = el.dataset.v || null; ui.om = null; ui.duo = null; ui.ob = null; net.err = ""; render(); window.scrollTo(0, 0); };
 function viewArena() {
+  if (ui.ob) return obView();
   if (net.ch || ui.arena === "net") return netView();
   if (ui.om) return omView();
   if (ui.duo) return duoView();
@@ -175,7 +176,8 @@ function viewArena() {
     <figure class="ego-panel"><img src="assets/art/game-ombres.jpg" alt="" onerror="this.remove()"><figcaption><small>5 À 10 JOUEURS · UN SEUL TÉLÉPHONE</small><b>Les Ombres</b></figcaption></figure>
     <p class="sub">Des Ombres se cachent parmi les Chasseurs. La nuit, elles font disparaître un joueur. Le jour, tout le monde débat et vote pour les démasquer. Mentir, convaincre, déduire.</p>
     <div class="om-roles intro">${Object.values(OM_ROLES).map(([n, d, c]) => `<div style="--rc:${c}"><b>${n}</b><small>${d}</small></div>`).join("")}</div>
-    <button class="btn primary" data-action="omsetup">Jouer sur un seul téléphone</button>
+    <button class="btn primary" data-action="obsetup">Jouer seul contre des bots</button>
+    <button class="btn ghost" data-action="omsetup">Jouer à plusieurs sur un seul téléphone</button>
     <button class="btn ghost" data-action="arena" data-v="net">Jouer en ligne, chacun sur son téléphone</button></div>`;
   return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] ARÈNE</div><h2 class="big-title">Joue avec les tiens.</h2>
     <p class="sub">Des jeux de stratégie et de lien, à jouer ensemble sur un seul téléphone.</p>
@@ -317,4 +319,120 @@ function netView() {
       <div class="om-roles">${S.players.map((p) => `<div class="${p.alive ? "" : "dead"}" style="--rc:${OM_ROLES[p.role || "chasseur"][2]}"><b>${esc(p.name)}</b><small>${OM_ROLES[p.role || "chasseur"][0]}</small></div>`).join("")}</div>${net.host ? `<button class="btn primary" data-action="netreplay">Nouvelle partie avec le même salon</button>` : ""}`;
   const names = { roles: "RÔLES", night: `NUIT ${S.day}`, dawn: `JOUR ${S.day}`, day: `JOUR ${S.day} · DÉBAT`, vote: `JOUR ${S.day} · VOTE`, exile: `JOUR ${S.day}`, end: "FIN DE PARTIE" };
   return `<div class="tool-view left om ${S.phase === "night" ? "night" : ""}">${quit}${tag(`${names[S.phase]} · SALON ${net.code}`)}${body}</div>`;
+}
+
+// ---------- Les Ombres en solo : toi contre des bots ----------
+const BOT_NAMES = ["Yanis", "Léa", "Karim", "Inès", "Tom", "Aïcha", "Lucas", "Fatou", "Mehdi"];
+const BOT_ACCUSE = ["Je trouve {x} bien silencieux depuis le début.", "{x} a changé d'avis trop vite. Je me méfie.", "Mon instinct me dit que {x} cache quelque chose.", "{x} accuse tout le monde sauf lui-même. Bizarre.", "Regardez {x} : il évite toutes les questions.", "Si je devais parier, je dirais {x}."];
+const rnd = (a) => a[(Math.random() * a.length) | 0];
+const obAlive = () => ui.ob.players.filter((p) => p.alive);
+const obWinner = () => { const a = obAlive(), o = a.filter((p) => p.role === "ombre").length; return o === 0 ? "chasseurs" : o >= a.length - o ? "ombres" : ""; };
+actions.obsetup = () => { ui.ob = { phase: "setup", n: 6 }; render(); };
+actions.obcount = (el) => { ui.ob.n = Math.max(5, Math.min(8, ui.ob.n + Number(el.dataset.v))); render(); };
+actions.obstart = () => {
+  const el = document.getElementById("ob-name"), me = ((el && el.value.trim()) || state.netName || "Toi").slice(0, 14), n = ui.ob.n;
+  state.netName = me; save();
+  const roles = [...Array(n >= 7 ? 2 : 1).fill("ombre"), "oracle", ...(n >= 6 ? ["gardien"] : [])];
+  while (roles.length < n) roles.push("chasseur");
+  const deck = shuffled(roles), names = [me, ...shuffled(BOT_NAMES.filter((x) => x !== me)).slice(0, n - 1)];
+  ui.ob = { phase: "role", day: 0, players: names.map((name, id) => ({ id, name, role: deck[id], alive: true, bot: id > 0, known: {}, sus: {} })), lastGuard: {}, sel: null, peek: null, talk: [], claimed: null, info: {} };
+  play("system"); render();
+};
+actions.obnight = () => { const O = ui.ob; O.phase = "night"; O.day++; O.sel = null; O.peek = null; if (!O.players[0].alive) obResolveNight(null); render(); window.scrollTo(0, 0); };
+actions.obsel = (el) => { ui.ob.sel = Number(el.dataset.v); render(); };
+actions.obact = () => {
+  const O = ui.ob, me = O.players[0];
+  if (O.sel === null) return;
+  if (me.role === "oracle" && O.peek === null) { O.peek = O.sel; me.known[O.sel] = O.players[O.sel].role === "ombre"; return render(); }
+  obResolveNight(me.role === "oracle" ? O.peek : O.sel); render(); window.scrollTo(0, 0);
+};
+// Nuit : les bots agissent selon leur rôle, puis on applique le résultat.
+function obResolveNight(mine) {
+  const O = ui.ob, alive = obAlive(), tally = {}; let guard = null;
+  for (const p of alive) {
+    const others = alive.filter((x) => x.id !== p.id), human = !p.bot;
+    if (p.role === "ombre") {
+      const prey = others.filter((x) => x.role !== "ombre"), claimed = prey.find((x) => x.id === O.claimed);
+      const t = human ? mine : (claimed && Math.random() < 0.7 ? claimed : rnd(prey)).id;
+      tally[t] = (tally[t] || 0) + 1;
+    } else if (p.role === "gardien") {
+      const opts = alive.filter((x) => x.id !== O.lastGuard[p.id]), claimed = opts.find((x) => x.id === O.claimed);
+      guard = human ? mine : (claimed && Math.random() < 0.6 ? claimed : rnd(opts)).id; O.lastGuard[p.id] = guard;
+    } else if (p.role === "oracle" && p.bot) {
+      const unknown = others.filter((x) => p.known[x.id] === undefined);
+      if (unknown.length) { const t = rnd(unknown); p.known[t.id] = t.role === "ombre"; }
+    }
+  }
+  const top = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0], victim = top === undefined ? null : Number(top), dead = victim !== null && victim !== guard ? O.players[victim] : null;
+  if (dead) dead.alive = false;
+  O.info = { dead, saved: victim !== null && victim === guard };
+  O.phase = obWinner() ? "end" : "dawn"; play(dead ? "error" : "system"); vibrate([60, 80, 160]);
+  if (O.phase === "end") awardExtra("arena-ombres", 20, "SOC", 1);
+}
+// Débat : chaque bot parle selon ce qu'il sait. Ses mots font bouger les soupçons des autres.
+actions.obday = () => {
+  const O = ui.ob, alive = obAlive(), bots = alive.filter((p) => p.bot);
+  O.talk = []; O.sel = null;
+  const bump = (target, by, from) => bots.forEach((b) => { if (b.id !== target && b.id !== from) b.sus[target] = (b.sus[target] || 0) + by; });
+  for (const p of shuffled(bots)) {
+    const others = alive.filter((x) => x.id !== p.id), foundOmbre = others.find((x) => p.known[x.id] === true), foundClean = others.find((x) => p.known[x.id] === false && (p.sus[x.id] || 0) > -5);
+    if (p.role === "oracle" && foundOmbre) { O.talk.push([p.name, `Écoutez-moi : j'ai une certitude. ${foundOmbre.name} est une Ombre.`, "strong"]); bump(foundOmbre.id, 3, p.id); O.claimed = p.id; }
+    else if (p.role === "oracle" && foundClean && Math.random() < 0.5) { O.talk.push([p.name, `Je me porte garant de ${foundClean.name}. Ne perdez pas votre voix.`, "calm"]); bump(foundClean.id, -2, p.id); p.sus[foundClean.id] = -9; }
+    else {
+      const pool = p.role === "ombre" ? others.filter((x) => x.role !== "ombre") : others, t = pool.sort((a, b) => (p.sus[b.id] || 0) + Math.random() * 1.5 - (p.sus[a.id] || 0) - Math.random() * 1.5)[0];
+      O.talk.push([p.name, rnd(BOT_ACCUSE).replace("{x}", t.name), ""]); bump(t.id, 1, p.id); p.sus[t.id] = (p.sus[t.id] || 0) + 1;
+    }
+  }
+  O.phase = "day"; render(); window.scrollTo(0, 0);
+};
+actions.obvote = (el) => {
+  const O = ui.ob, alive = obAlive(), me = O.players[0], mine = el.dataset.v === "none" || !me.alive ? null : O.sel, votes = [], tally = {};
+  if (me.alive && el.dataset.v !== "none" && mine === null) return;
+  if (mine !== null) { votes.push([me.name, O.players[mine].name]); tally[mine] = 1; alive.filter((p) => p.bot && p.role !== "ombre").forEach((b) => (b.sus[mine] = (b.sus[mine] || 0) + 1.5)); }
+  else if (me.alive) votes.push([me.name, "personne"]);
+  for (const p of alive.filter((x) => x.bot)) {
+    const others = alive.filter((x) => x.id !== p.id), sure = others.find((x) => p.known[x.id] === true);
+    const pool = p.role === "ombre" ? others.filter((x) => x.role !== "ombre") : others.filter((x) => p.known[x.id] !== false);
+    const t = sure || (pool.length ? pool : others).sort((a, b) => (p.sus[b.id] || 0) + Math.random() - (p.sus[a.id] || 0) - Math.random())[0];
+    votes.push([p.name, t.name]); tally[t.id] = (tally[t.id] || 0) + 1;
+  }
+  const top = Object.keys(tally).sort((a, b) => tally[b] - tally[a]), tie = top.length > 1 && tally[top[0]] === tally[top[1]], out = top.length && !tie ? O.players[Number(top[0])] : null;
+  if (out) out.alive = false;
+  O.info = { exiled: out, votes };
+  O.phase = obWinner() ? "end" : "exile"; if (O.phase === "end") awardExtra("arena-ombres", 20, "SOC", 1);
+  play("system"); render(); window.scrollTo(0, 0);
+};
+actions.obquit = () => { ui.ob = null; render(); };
+function obView() {
+  const O = ui.ob, quit = `<button class="back-link" data-action="obquit">${BACK} Quitter la partie</button>`, tag = (t) => `<div class="sys-tag">[LES OMBRES · SOLO] ${t}</div>`;
+  if (O.phase === "setup") return `<div class="tool-view left om">${quit}${tag("PRÉPARATION")}<h2 class="big-title">Toi contre les bots.</h2>
+    <p class="sub">Tu reçois un rôle au hasard. Les autres joueurs sont dirigés par le Système : ils accusent, se défendent, mentent et votent.</p>
+    <input id="ob-name" class="om-name" maxlength="14" placeholder="Ton prénom" value="${esc(state.netName || "")}" autocomplete="off">
+    <div class="ob-count"><button data-action="obcount" data-v="-1" ${O.n <= 5 ? "disabled" : ""}>−</button><div><b>${O.n}</b><small>joueurs dont toi</small></div><button data-action="obcount" data-v="1" ${O.n >= 8 ? "disabled" : ""}>+</button></div>
+    <button class="btn primary" data-action="obstart">Lancer la partie</button></div>`;
+  const me = O.players[0], [rn, rd, col] = OM_ROLES[me.role], alive = obAlive(), others = alive.filter((p) => p.id !== 0), mates = O.players.filter((p) => p.role === "ombre" && p.id !== 0);
+  const roster = `<div class="om-alive">${O.players.map((p) => `<span class="${p.alive ? "" : "dead"}">${esc(p.name)}${p.id === 0 ? " · toi" : ""}${!p.alive ? ` · ${OM_ROLES[p.role][0]}` : me.role === "ombre" && p.role === "ombre" && p.id ? " · Ombre" : me.known[p.id] === true ? " · Ombre" : me.known[p.id] === false ? " · sûr" : ""}</span>`).join("")}</div>`;
+  const mine = `<div class="net-me" style="--rc:${col}"><small>TON RÔLE</small><b>${rn}</b>${me.alive ? "" : "<small>ÉLIMINÉ</small>"}</div>`;
+  const pick = (list, action) => `<div class="om-grid">${list.map((p) => `<button class="${O.sel === p.id ? "on" : ""}" data-action="${action}" data-v="${p.id}">${esc(p.name)}</button>`).join("")}</div>`;
+  if (O.phase === "role") return `<div class="tool-view left om">${quit}${tag("TON RÔLE")}<div class="om-card" style="--rc:${col}"><img src="assets/art/om-${me.role}.jpg" alt="" onerror="this.remove()"><small>TON RÔLE</small><b>${rn}</b><p>${rd}</p>${mates.length ? `<em>Ton allié dans l'ombre : ${esc(mates.map((p) => p.name).join(", "))}</em>` : ""}</div>
+    ${roster}<button class="btn primary" data-action="obnight">La nuit tombe</button></div>`;
+  if (O.phase === "night") {
+    if (me.role === "oracle" && O.peek !== null) return `<div class="tool-view left om night">${quit}${tag(`NUIT ${O.day}`)}<div class="om-card" style="--rc:${OM_ROLES.oracle[2]}"><small>VISION DE L'ORACLE</small><b>${esc(O.players[O.peek].name)}</b><p>${O.players[O.peek].role === "ombre" ? "C'est une Ombre." : "Ce n'est pas une Ombre."}</p></div><button class="btn primary" data-action="obact">Attendre le lever du jour</button></div>`;
+    const q = { ombre: "Qui fais-tu disparaître cette nuit ?", oracle: "De qui veux-tu connaître la vraie nature ?", gardien: "Qui protèges-tu cette nuit ?", chasseur: "Tu dors. Sur qui porteras-tu tes soupçons demain ?" }[me.role];
+    const list = me.role === "ombre" ? others.filter((p) => p.role !== "ombre") : me.role === "gardien" ? alive.filter((p) => p.id !== O.lastGuard[0]) : me.role === "oracle" ? others.filter((p) => me.known[p.id] === undefined) : others;
+    return `<div class="tool-view left om night">${quit}${tag(`NUIT ${O.day}`)}${mine}<h2 class="j-prompt">${q}</h2>${pick(list.length ? list : others, "obsel")}<button class="btn primary" data-action="obact" ${O.sel === null ? "disabled" : ""}>Valider</button></div>`;
+  }
+  if (O.phase === "dawn") return `<div class="tool-view left om">${quit}${tag(`JOUR ${O.day}`)}<div class="om-card" style="--rc:${O.info.dead ? "#f43f5e" : "#4ade80"}"><small>CETTE NUIT</small><b>${O.info.dead ? esc(O.info.dead.name) : "Personne"}</b><p>${O.info.dead ? `a été emporté par les Ombres. Son rôle : ${OM_ROLES[O.info.dead.role][0]}.` : O.info.saved ? "n'a disparu. Le Gardien a protégé la bonne personne." : "n'a disparu."}</p></div>
+    ${roster}<button class="btn primary" data-action="obday">Écouter le débat</button></div>`;
+  if (O.phase === "day") return `<div class="tool-view left om">${quit}${tag(`JOUR ${O.day} · DÉBAT`)}${mine}
+    <div class="ob-talk">${O.talk.map(([n, t, k]) => `<p class="${k}"><b>${esc(n)}</b>${esc(t)}</p>`).join("")}</div>${roster}
+    ${me.alive ? `<h2 class="j-prompt">Contre qui votes-tu ? Ton vote influence les autres.</h2>${pick(others, "obsel")}<button class="btn primary" data-action="obvote" data-v="pick" ${O.sel === null ? "disabled" : ""}>Voter</button><button class="btn ghost" data-action="obvote" data-v="none">Je m'abstiens</button>`
+      : `<p class="sub">Tu es éliminé. Tu regardes la suite.</p><button class="btn primary" data-action="obvote" data-v="none">Voir le vote</button>`}</div>`;
+  if (O.phase === "exile") return `<div class="tool-view left om">${quit}${tag(`JOUR ${O.day} · VOTE`)}<div class="om-card" style="--rc:${O.info.exiled ? OM_ROLES[O.info.exiled.role][2] : "#94a3b8"}"><small>LE GROUPE A DÉCIDÉ</small><b>${O.info.exiled ? esc(O.info.exiled.name) : "Personne"}</b><p>${O.info.exiled ? `est éliminé. Son rôle était : ${OM_ROLES[O.info.exiled.role][0]}.` : "n'est éliminé : égalité des voix."}</p></div>
+    <div class="net-votes">${O.info.votes.map(([a, b]) => `<p><b>${esc(a)}</b> a voté ${esc(b)}</p>`).join("")}</div><button class="btn primary" data-action="obnight">La nuit tombe</button></div>`;
+  const w = obWinner(), won = (w === "ombres") === (me.role === "ombre");
+  return `<div class="tool-view left om">${tag("FIN DE PARTIE")}<h2 class="big-title">${won ? "Victoire." : "Défaite."}</h2>
+    <p class="sub">${w === "ombres" ? "Les Ombres ont pris le dessus." : "Toutes les Ombres ont été démasquées."} Tu jouais ${rn}. +20 XP de Lien, une fois par jour.</p>
+    <div class="om-roles">${O.players.map((p) => `<div class="${p.alive ? "" : "dead"}" style="--rc:${OM_ROLES[p.role][2]}"><b>${esc(p.name)}${p.id === 0 ? " · toi" : ""}</b><small>${OM_ROLES[p.role][0]}</small></div>`).join("")}</div>
+    <button class="btn primary" data-action="obsetup">Rejouer</button><button class="btn ghost" data-action="obquit">Retour</button></div>`;
 }

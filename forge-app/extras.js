@@ -420,7 +420,7 @@ function toolMastery(id) {
   return { n, lv, letter: TOOL_LETTERS[lv], title: cfg[1][lv], next: TOOL_STEPS[lv + 1] || 0, from: TOOL_STEPS[lv], streak, week };
 }
 function masteryStrip(id) {
-  const M = toolMastery(id); if (!M || ui.om || ui.duo || (typeof net !== "undefined" && net.ch)) return ""; // pas de bandeau pendant une partie
+  const M = toolMastery(id); if (!M || ui.om || ui.ob || ui.duo || (typeof net !== "undefined" && net.ch)) return ""; // pas de bandeau pendant une partie
   return `<div class="mastery" style="--rc:${ART_RANK_COLORS[M.letter]}"><span class="rank-badge sm">${M.letter}</span>
     <div><b>${M.title}</b><i class="pg-bar"><em style="width:${M.next ? Math.round(((M.n - M.from) / (M.next - M.from)) * 100) : 100}%"></em></i>
       <small>${M.next ? `${M.n}/${M.next} jours d'utilisation pour le rang ${TOOL_LETTERS[M.lv + 1]}` : "Rang maximal atteint"}</small></div>
@@ -680,8 +680,14 @@ let prayerCache = null;
 async function loadPrayerTimes(city) {
   try {
     const [y, m, d] = today().split("-");
-    const r = await fetch(`https://api.aladhan.com/v1/timingsByCity/${d}-${m}-${y}?city=${encodeURIComponent(city)}&country=France&method=12`);
-    const j = await r.json();
+    let j = await (await fetch(`https://api.aladhan.com/v1/timingsByCity/${d}-${m}-${y}?city=${encodeURIComponent(city)}&country=France&method=12`)).json().catch(() => ({}));
+    if (j.code !== 200) {
+      // Secours : on cherche les coordonnées de la ville ailleurs, puis on demande les horaires par position.
+      const g = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=fr`)).json();
+      const pl = g.results && g.results[0];
+      if (!pl) throw new Error();
+      j = await (await fetch(`https://api.aladhan.com/v1/timings/${d}-${m}-${y}?latitude=${pl.latitude}&longitude=${pl.longitude}&method=12`)).json();
+    }
     if (j.code !== 200) throw new Error();
     prayerCache = { city, date: today(), t: j.data.timings };
   } catch { prayerCache = { city, date: today(), error: true }; }
