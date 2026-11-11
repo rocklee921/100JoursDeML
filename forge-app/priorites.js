@@ -66,7 +66,7 @@ missionBoard = function (todo) {
   const prios = P.map((id, k) => {
     const q = byId(id); if (!q) return "";
     const ok = done.includes(id);
-    return `<div class="prio ${ok ? "done" : ""}"><div class="prio-tag"><small>${PRIO_SLOTS[k]}</small>${info.why[k] ? `<em>${esc(info.why[k])}</em>` : ""}${!ok && !(info.swapped || []).includes(k) ? `<button class="link" data-action="prioswap" data-v="${k}">Remplacer</button>` : ""}</div>${ok ? `<div class="prio-done">${ico("check")} ${esc(q.title)}</div>` : questCard(q)}</div>`;
+    return `<div class="prio ${ok ? "done" : ""}"><div class="prio-tag"><small>${(info.slots || PRIO_SLOTS)[k]}</small>${info.why[k] ? `<em>${esc(info.why[k])}</em>` : ""}${!ok && !(info.swapped || []).includes(k) ? `<button class="link" data-action="prioswap" data-v="${k}">Remplacer</button>` : ""}</div>${ok ? `<div class="prio-done">${ico("check")} ${esc(q.title)}</div>` : questCard(q)}</div>`;
   }).join("");
   const bonus = todo.filter((q) => !P.includes(q.id));
   const n = P.filter((id) => done.includes(id)).length;

@@ -379,7 +379,10 @@ function startChallenge() {
 const doneOn = (d) => (state.log[d] ? Object.keys(state.log[d]) : []);
 const isoDay = (d) => ((parseYmd(d).getDay() + 6) % 7) + 1; // 1 = lundi … 7 = dimanche
 // `since` : une quête ajoutée en cours de route ne change pas le bilan des jours passés.
-const questsFor = (d) => state.quests.filter((q) => (!q.days || q.days.includes(isoDay(d))) && (!q.since || d >= q.since) && (!q.until || d <= q.until));
+const questsFor = (d) => {
+  const L = state.quests.filter((q) => (!q.days || q.days.includes(isoDay(d))) && (!q.since || d >= q.since) && (!q.until || d <= q.until));
+  return typeof dayAdjust === "function" ? dayAdjust(d, L) : L;
+};
 // À partir du jour où les missions prioritaires existent, une journée est réussie quand ses 3 priorités sont faites
 // (voir priorites.js) ; les jours d'avant gardent l'ancienne règle, pour ne rien changer au passé.
 const needed = (d = today()) => (typeof prioOf === "function" && prioOf(d) ? prioOf(d).length : Math.max(1, Math.ceil(questsFor(d).length * VALIDATE_RATIO)));
@@ -1236,7 +1239,7 @@ function viewQuests() {
   const done = doneOn(d);
   const L = levelInfo(totalXp());
   const todo = questsFor(d).filter((q) => !done.includes(q.id));
-  const finished = state.quests.filter((q) => done.includes(q.id));
+  const finished = [...state.quests, ...(typeof planQuests === "function" ? planQuests(d) : [])].filter((q) => done.includes(q.id));
   const list = ui.filter === "todo" ? todo : finished;
   const validated = dayValidated(d);
   const quote = QUOTES[day % QUOTES.length];
@@ -2381,7 +2384,7 @@ const actions = {
   },
   quest(el) {
     const id = el.dataset.id;
-    const q = state.quests.find((x) => x.id === id) || eventAt().quests.find((x) => x.id === id);
+    const q = state.quests.find((x) => x.id === id) || questsFor(today()).find((x) => x.id === id) || eventAt().quests.find((x) => x.id === id);
     const d = today();
     const wasValidated = dayValidated(d);
     state.log[d] = state.log[d] || {};
