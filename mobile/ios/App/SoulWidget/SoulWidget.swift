@@ -389,5 +389,6 @@ struct SoulWidget: Widget {
 struct SoulWidgetBundle: WidgetBundle {
     var body: some Widget {
         SoulWidget()
+        SeanceLiveWidget()
     }
 }

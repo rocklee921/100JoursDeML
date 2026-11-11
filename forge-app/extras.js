@@ -61,31 +61,24 @@ const sportState = () => (state.sport = state.sport || { n: 0, weeks: {}, hist: 
 // « Squat 4×10 » donne 4 séries ; un exercice sans séries compte pour une seule.
 const exSets = (e) => { const m = e.match(/(\d+)\s*[×x]\s*\d+/); return m ? Math.min(8, Number(m[1])) : 1; };
 const exRest = (e) => (/\d+\s*s\b|gainage|mobilité|étirement|échauffement/i.test(e) ? 45 : 75);
-let restTick = null;
-function restStop() { clearInterval(restTick); restTick = null; if (ui.run) ui.run.rest = null; }
-function sportRunReset() { restStop(); ui.run = ui.session == null ? null : { ex: 0, set: 0, rest: null, start: Date.now(), sets: 0 }; keepAwake(ui.session != null); }
-function restStart(sec) {
-  restStop();
-  ui.run.rest = Date.now() + sec * 1000; ui.run.restTotal = sec;
-  restTick = setInterval(() => {
-    if (!ui.run || !ui.run.rest) return restStop();
-    const left = Math.max(0, Math.round((ui.run.rest - Date.now()) / 1000)), node = document.getElementById("rest-t"), ring = document.getElementById("rest-ring");
-    if (node) node.textContent = left;
-    if (ring) ring.style.strokeDashoffset = String(289 * (1 - left / ui.run.restTotal));
-    if (!left) { restStop(); play("levelup"); vibrate([120, 80, 220]); render(); }
-  }, 250);
+// La séance de sport passe par le moteur commun (seance.js) : une étape par série, repos entre chaque.
+function sportRunReset() {
+  if (ui.se && ui.se.def.kind === "sport") seStop();
+  if (ui.session == null) { ui.run = null; return; }
+  const plan = (SPORT_PLANS[ui.sport] || SPORT_PLANS.other)[ui.session];
+  ui.run = { start: Date.now(), sets: 0 };
+  seanceBegin(sportDef(plan));
 }
-actions.runset = () => {
-  const R = ui.run, plan = (SPORT_PLANS[ui.sport] || SPORT_PLANS.other)[ui.session], ex = plan[1]; if (!R) return;
-  R.sets++; vibrate(20); play("select");
-  if (R.set + 1 < exSets(ex[R.ex])) { R.set++; restStart(exRest(ex[R.ex])); }
-  else if (R.ex + 1 < ex.length) { R.ex++; R.set = 0; restStart(exRest(ex[R.ex])); }
-  else return sportFinish(plan);
-  render(); window.scrollTo(0, 0);
-};
-actions.runskip = () => { const R = ui.run, ex = (SPORT_PLANS[ui.sport] || SPORT_PLANS.other)[ui.session][1]; restStop(); if (R.ex + 1 < ex.length) { R.ex++; R.set = 0; render(); } else sportFinish((SPORT_PLANS[ui.sport] || SPORT_PLANS.other)[ui.session]); };
-actions.restskip = () => { restStop(); render(); };
-actions.restmore = () => { if (ui.run && ui.run.rest) { ui.run.rest += 20000; ui.run.restTotal += 20; } };
+function sportDef(plan) {
+  const [title, ex] = plan, steps = [];
+  ex.forEach((e) => {
+    const n = exSets(e), hold = e.match(/[×x]\s*(\d+)\s*s\b/), art = exArt(e);
+    for (let k = 0; k < n; k++) steps.push({ t: e, short: n > 1 ? `${e.replace(/\s+\d+\s*[×x].*$/, "")} · série ${k + 1}/${n}` : e, label: n > 1 ? `Série ${k + 1} sur ${n}` : "", s: exHow(e), gear: exGear(e), img: art ? `assets/art/${art}.jpg` : "", sec: hold ? Number(hold[1]) : n === 1 && stepSeconds(e) >= 30 ? stepSeconds(e) : 0, rest: exRest(e) });
+  });
+  steps[steps.length - 1].rest = 0;
+  return { kind: "sport", title, steps, doneLabel: "Séance terminée", quitLabel: "Arrêter la séance", note: "Douleur vive : on arrête. L'écran reste allumé pendant la séance.",
+    onDone: (S) => { ui.run.sets = S.done; sportFinish(plan); }, onQuit: () => { ui.session = null; ui.run = null; } };
+}
 function sportFinish(plan) {
   const R = ui.run, S = sportState(), wk = weekKey(), min = Math.max(1, Math.round((Date.now() - R.start) / 60000));
   const counted = awardExtra("sport-" + (ui.sport || "x"), 30, "FOR", 1), rk0 = [...SPORT_RANKS].reverse().find(([m]) => S.n >= m);
@@ -93,7 +86,7 @@ function sportFinish(plan) {
   S.hist = [{ d: today(), t: plan[0], min, sets: R.sets }, ...S.hist].slice(0, 20);
   for (const k of Object.keys(S.weeks).sort().slice(0, -8)) delete S.weeks[k];
   const week = S.weeks[wk] || 0, bonus = counted && week === WEEK_GOAL && awardExtra("sport-week", 50, "FOR", 1), rk1 = [...SPORT_RANKS].reverse().find(([m]) => S.n >= m);
-  restStop(); keepAwake(false); ui.session = null; ui.run = null; save(); render();
+  keepAwake(false); ui.session = null; ui.run = null; save(); render();
   vibrate([40, 60, 40, 60, 160]); play("levelup");
   const el = document.createElement("div");
   el.className = "levelup sportup";
@@ -113,22 +106,10 @@ function sportHead() {
     <small class="pr-next">${nx ? `${S.n}/${nx[0]} séances pour devenir ${nx[1]}` : "Rang maximal atteint"} · 3 séances dans la semaine : +50 XP</small>
     ${S.hist.length ? `<details class="art"><summary><b>Tes dernières séances</b></summary>${S.hist.slice(0, 6).map((h) => `<p><b>${h.d.slice(8)}/${h.d.slice(5, 7)}</b> ${esc(h.t)} · ${h.min} min · ${h.sets} séries</p>`).join("")}</details>` : ""}</section>`;
 }
-function sportSession(name, [title, ex], banner) {
-  const R = ui.run || (sportRunReset(), ui.run), e = ex[R.ex], sets = exSets(e), resting = !!R.rest, left = resting ? Math.max(0, Math.round((R.rest - Date.now()) / 1000)) : 0;
-  const how = exHow(e), gear = exGear(e), art = exArt(e);
-  return `<div class="tool-view left run"><button class="back-link" data-action="session" data-v="">${BACK} ${esc(name)}</button>
-    <div class="cook-dots">${ex.map((_, i) => `<i class="${i < R.ex ? "done" : i === R.ex ? "cur" : ""}"></i>`).join("")}</div>
-    <div class="sys-tag">${esc(title).toUpperCase()} · EXERCICE ${R.ex + 1}/${ex.length}</div>
-    ${resting ? `<section class="rest"><small>REPOS</small><div class="rest-ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" class="bg"/><circle id="rest-ring" cx="50" cy="50" r="46" class="fg" stroke-dasharray="289" stroke-dashoffset="${289 * (1 - left / R.restTotal)}"/></svg><b id="rest-t">${left}</b></div>
-      <p class="sub">Ensuite : <b>${esc(e)}</b>${sets > 1 ? ` · série ${R.set + 1}/${sets}` : ""}</p>
-      <div class="cook-nav"><button class="btn ghost" data-action="restmore">+20 s</button><button class="btn primary" data-action="restskip">Je suis prêt</button></div></section>`
-      : `${art ? `<img class="run-shot" src="assets/art/${art}.jpg" alt="" onerror="this.remove()">` : banner}
-      <h2 class="big-title">${esc(e)}</h2>
-      ${gear ? `<p class="run-gear">${esc(gear)}</p>` : ""}${how ? `<p class="sub">${esc(how)}</p>` : ""}
-      ${sets > 1 ? `<div class="set-pips">${Array.from({ length: sets }, (_, i) => `<i class="${i < R.set ? "done" : i === R.set ? "cur" : ""}">${i + 1}</i>`).join("")}</div>` : ""}
-      <button class="btn primary" data-action="runset">${sets > 1 ? `Série ${R.set + 1} terminée` : "Exercice terminé"}</button>
-      <button class="link" data-action="runskip">Passer cet exercice</button>`}
-    <p class="sub small">Douleur vive : on arrête. L'écran reste allumé pendant la séance.</p></div>`;
+function sportSession(name, plan, banner) {
+  if (!ui.se) sportRunReset();
+  ui.se.def.banner = banner;
+  return seanceView();
 }
 
 // ---------- Nutrition : carburant du jour, grimoire de recettes, mode cuisine ----------
@@ -159,27 +140,18 @@ function fuelCard() {
     ${FUEL.map(([k, name, unit, goal, buff]) => { const n = f[k] || 0; return `<div class="fuel-row ${n >= goal ? "full" : ""}"><div><b>${name}</b><small>${n >= goal ? `${ico("check")} ${buff}` : `${n}/${goal} ${unit}`}</small></div>
       <div class="pips k-${k}">${Array.from({ length: goal }, (_, i) => `<button class="${i < n ? "on" : ""}" data-action="fuel" data-k="${k}" data-v="${i}" aria-label="${name} ${i + 1}"></button>`).join("")}</div></div>`; }).join("")}</section>`;
 }
-// Minuteur de cuisson : mis à jour sans redessiner tout l'écran.
-let cookTick = null;
-function cookTimerStop() { clearInterval(cookTick); cookTick = null; ui.cookTimer = null; }
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const stepSeconds = (t) => { const m = t.match(/(\d+)(?:\s*à\s*\d+)?\s*(secondes?|minutes?|min\b|heures?)/i); return m ? Number(m[1]) * (/^s/i.test(m[2]) ? 1 : /^h/i.test(m[2]) ? 3600 : 60) : 0; };
-actions.cooktimer = (el) => {
-  cookTimerStop();
-  const sec = Number(el.dataset.v);
-  ui.cookTimer = { end: Date.now() + sec * 1000 };
-  cookTick = setInterval(() => {
-    const left = Math.max(0, Math.round((ui.cookTimer.end - Date.now()) / 1000)), node = document.getElementById("cook-timer");
-    if (node) node.textContent = mmss(left);
-    if (!left) { cookTimerStop(); play("levelup"); vibrate([200, 100, 200, 100, 300]); toast("Minuteur terminé · passe à la suite"); render(); }
-  }, 500);
-  render();
-};
-actions.cooktimerstop = () => { cookTimerStop(); render(); };
+// Les étapes de la recette passent par le moteur de séance, avec un minuteur dès qu'une durée est écrite.
+function cookDef(r) {
+  return { kind: "cook", title: r.name, doneLabel: "Plat terminé", quitLabel: "Quitter la cuisine",
+    steps: r.steps.map((t, i) => { const sec = stepSeconds(t); return { t, img: `assets/art/step-${r.art}-${i}.jpg`, sec: sec >= 30 ? sec : 0, rest: 0 }; }),
+    onDone: () => actions.cooked(), onQuit: () => { ui.cook = null; } };
+}
 actions.cookstart = () => { ui.cook = { step: -1, checks: {} }; keepAwake(true); render(); };
 actions.cookcheck = (el) => { ui.cook.checks[el.dataset.v] = !ui.cook.checks[el.dataset.v]; vibrate(10); render(); };
-actions.cookstep = (el) => { ui.cook.step += Number(el.dataset.v); cookTimerStop(); play("select"); render(); window.scrollTo(0, 0); };
-actions.cookquit = () => { ui.cook = null; cookTimerStop(); keepAwake(false); render(); };
+actions.cookstep = () => { ui.cook.step = 0; seanceBegin(cookDef(RECIPES[ui.recipe])); play("select"); render(); window.scrollTo(0, 0); };
+actions.cookquit = () => { if (ui.se) seStop(); ui.cook = null; keepAwake(false); render(); };
 actions.cooked = () => {
   const r = RECIPES[ui.recipe]; if (!r) return;
   if ((state.cookedDay || {})[r.name] === today()) { toast("Déjà validée aujourd'hui. Bon appétit !"); return; }
@@ -187,7 +159,7 @@ actions.cooked = () => {
   const before = cookedN(r.name), openBefore = recipesOpen();
   state.cooked[r.name] = before + 1; state.cookedDay[r.name] = today();
   awardExtra("recipe", 20, "ENE", 2);
-  ui.cook = null; cookTimerStop(); keepAwake(false); save(); render();
+  ui.cook = null; keepAwake(false); save(); render();
   const s0 = recipeStars(before), s1 = recipeStars(before + 1), opened = recipesOpen() > openBefore ? RECIPES[recipesOpen() - 1].name : "";
   if (s1 > s0 || opened) {
     vibrate([40, 60, 40, 60, 120]); play("levelup");
@@ -203,22 +175,13 @@ actions.cooked = () => {
   }
 };
 function cookView(r) {
-  const C = ui.cook, n = r.steps.length;
-  const dots = `<div class="cook-dots">${r.steps.map((_, i) => `<i class="${i < C.step ? "done" : i === C.step ? "cur" : ""}"></i>`).join("")}</div>`;
+  const C = ui.cook;
   if (C.step < 0) return `<div class="tool-view left cook"><button class="back-link" data-action="cookquit">${BACK} Quitter la cuisine</button>
     <div class="sys-tag">MISE EN PLACE</div><h2 class="big-title">Sors tout avant de commencer.</h2>
     <p class="sub small">Coche chaque ingrédient une fois posé devant toi. L'écran reste allumé pendant la recette.</p>
     <div class="checklist">${r.ing.map((x, i) => `<button class="chk ${C.checks[i] ? "on" : ""}" data-action="cookcheck" data-v="${i}"><span class="q-check">${CHECK}</span>${esc(x)}</button>`).join("")}</div>
     <button class="btn primary" data-action="cookstep" data-v="1">Commencer la recette</button></div>`;
-  const text = r.steps[C.step], sec = stepSeconds(text), T = ui.cookTimer, last = C.step === n - 1;
-  return `<div class="tool-view left cook"><button class="back-link" data-action="cookquit">${BACK} Quitter la cuisine</button>
-    ${dots}<div class="sys-tag">ÉTAPE ${C.step + 1}/${n}</div>
-    <img class="cook-shot" src="assets/art/step-${r.art}-${C.step}.jpg" alt="" onerror="this.remove()">
-    <p class="cook-step">${esc(text)}</p>
-    ${T ? `<div class="cook-timer on"><b id="cook-timer">${mmss(Math.max(0, Math.round((T.end - Date.now()) / 1000)))}</b><button class="link" data-action="cooktimerstop">Arrêter le minuteur</button></div>`
-      : sec >= 30 ? `<button class="cook-timer" data-action="cooktimer" data-v="${sec}">${ico("bolt")} Lancer le minuteur · ${mmss(sec)}</button>` : ""}
-    <div class="cook-nav"><button class="btn ghost" data-action="cookstep" data-v="-1">Précédent</button>
-      ${last ? `<button class="btn primary" data-action="cooked">Plat terminé</button>` : `<button class="btn primary" data-action="cookstep" data-v="1">Étape suivante</button>`}</div></div>`;
+  return ui.se ? seanceView() : "";
 }
 // Scan d'assiette : la photo part au serveur, qui renvoie une estimation des calories et des macros.
 const scanInput = pickerInput(true);

@@ -1676,3 +1676,20 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; }
 .rc-img img, .visual.mono img, .dishup .du-img, .cook-shot, .step-thumbs img, .recipe .visual img, .media .recipe img { filter: saturate(.72) contrast(1.03); }
 .rcard.new .rc-img img { filter: saturate(.72) brightness(.85); }
 .rcard.locked .rc-img img { filter: grayscale(1) brightness(.2) blur(4px); }
+
+/* Moteur de séance (sport, cuisine) */
+.se-bar { height: 6px; border-radius: 6px; background: var(--card2); overflow: hidden; margin: 6px 0 12px; }
+.se-bar em { display: block; height: 100%; background: linear-gradient(90deg, var(--ember), var(--gold)); transition: width .4s ease; }
+.se .rest-ring b { font-size: 60px; }
+.se-timer { text-align: center; margin-bottom: 10px; }
+.se-timer .rest-ring { width: 170px; height: 170px; margin: 4px auto; } .se-timer .rest-ring b { font-size: 46px; }
+.se-timer .rest-ring .fg { stroke: var(--ember); filter: drop-shadow(0 0 8px var(--ember)); }
+.cook-timer.rang { border-style: solid; animation: se-pulse 1s ease-in-out 3; }
+@keyframes se-pulse { 50% { transform: scale(1.03); box-shadow: 0 0 24px var(--gold); } }
+.se-label { display: inline-block; font: 800 12px var(--mono); letter-spacing: .2em; color: var(--gold); padding: 4px 10px; border: 1px solid var(--gold); border-radius: 999px; margin: -4px 0 10px; text-transform: uppercase; }
+.se-done { width: 100%; padding: 18px; font-size: 18px; margin-top: 6px; }
+.se-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 10px 0 4px; }
+.se-foot small { color: var(--muted); text-align: right; }
+.se-peek { width: 60%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; opacity: .7; margin: 4px auto 12px; display: block; border: 1px solid var(--line); }
+.se-lock { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--muted); padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; margin-top: 12px; }
+.se-lock .ico { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--ember); }

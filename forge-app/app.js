@@ -2200,7 +2200,7 @@ const actions = {
   session(el) { ui.session = el.dataset.v === "" ? null : Number(el.dataset.v); ui.exDone = []; sportRunReset(); render(); },
   exdone(el) { const k = Number(el.dataset.v); ui.exDone = ui.exDone.includes(k) ? ui.exDone.filter((x) => x !== k) : [...ui.exDone, k]; render(); },
   sessiondone() { if (!awardExtra("sport-" + (ui.sport || "x"), 30, "FOR", 1)) toast("Séance déjà comptée aujourd'hui pour ce sport."); ui.session = null; render(); },
-  recipe(el) { ui.recipe = el.dataset.v === "" ? null : Number(el.dataset.v); ui.cook = null; cookTimerStop(); render(); },
+  recipe(el) { ui.recipe = el.dataset.v === "" ? null : Number(el.dataset.v); if (ui.se && ui.se.def.kind === "cook") seStop(); ui.cook = null; render(); },
   rtag(el) { ui.rtag = el.dataset.v; render(); },
   review(el) { ui.review = !!el.dataset.v; ui.reveal = false; render(); },
   reveal() { ui.reveal = true; render(); },

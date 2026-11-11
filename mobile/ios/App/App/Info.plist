@@ -32,6 +32,8 @@
 	<string>L'appareil photo sert à prendre les photos de preuve de tes quêtes et ton selfie pour l'avatar manga.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choisis une photo pour prouver une quête ou créer ton avatar manga.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
