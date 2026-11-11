@@ -1834,3 +1834,54 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; }
 .ch-lessons button.done { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 9%, var(--card)); } .ch-lessons button.done i { background: var(--ok); color: #04210f; } .ch-lessons i .ico { width: 14px; height: 14px; }
 .ch-online { display: grid; gap: 8px; margin-bottom: 12px; }
 .net-code.sm { font-size: 15px; letter-spacing: .2em; color: var(--gold); }
+
+/* Le Lien : jauge, cartes de scène, carte du royaume */
+.li-stage { height: min(360px, 48vh); }
+.li-stage .st-bg img { object-position: 50% 70%; }
+.s-dusk .st-tint { background: linear-gradient(180deg, rgba(120, 60, 140, .18), transparent 45%, rgba(0, 0, 0, .55)); }
+.s-storm .st-tint { background: linear-gradient(180deg, rgba(10, 20, 40, .45), rgba(0, 0, 0, .55)); }
+.s-storm .st-fog { animation-duration: 6s; }
+.st-char.dim img { filter: brightness(.45) saturate(.6) !important; }
+.li-gauge { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.li-gauge small { font: 800 10px var(--mono); letter-spacing: .18em; color: #f472b6; white-space: nowrap; }
+.li-gauge i { flex: 1; height: 8px; border-radius: 8px; background: var(--card2); overflow: hidden; }
+.li-gauge em { display: block; height: 100%; background: linear-gradient(90deg, #f472b6, #fb7185, #fbbf24); transition: width .6s ease; }
+.li-gauge b { font: 800 13px var(--mono); }
+.li-story { font: 500 18px/1.5 var(--body); margin: 4px 0 16px; }
+.li-card { padding: 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); margin-bottom: 12px; }
+.li-card small { display: block; font: 800 10px var(--mono); letter-spacing: .18em; color: #f472b6; margin-bottom: 6px; }
+.li-card b { display: block; font: 700 17px/1.35 var(--display); }
+.li-card p { margin: 8px 0 0; line-height: 1.45; }
+.li-card.real { border-color: #fbbf24; } .li-card.real small { color: #fbbf24; }
+.li-card.win { border-color: var(--ok); box-shadow: 0 0 24px color-mix(in srgb, var(--ok) 20%, transparent); } .li-card.win small { color: var(--ok); }
+.li-no { color: #fb7185; font-weight: 700; }
+.li-ok { display: flex; gap: 6px; align-items: center; color: var(--ok); font-weight: 700; } .li-ok .ico { width: 16px; height: 16px; }
+.li-opts { display: grid; gap: 8px; margin-bottom: 12px; }
+.li-opts button { padding: 14px; border-radius: 14px; background: var(--card2); border: 1px solid var(--line); color: var(--text); text-align: left; font: 600 15px var(--body); }
+.li-opts button:active, .li-opts button.on { border-color: #f472b6; background: color-mix(in srgb, #f472b6 14%, var(--card)); }
+.li-chars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 14px; }
+.li-chars button { aspect-ratio: 3 / 4; border-radius: 12px; background: radial-gradient(circle at 50% 30%, #23365f, #0b1530); border: 1.5px solid var(--line); padding: 4px; display: grid; place-items: end center; overflow: hidden; }
+.li-chars img { height: 100%; width: auto; }
+.li-chars button.on { border-color: #f472b6; box-shadow: 0 0 14px rgba(244, 114, 182, .45); } .li-chars button.taken { opacity: .35; }
+.duo-names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.li-duo { display: flex; align-items: center; gap: 12px; }
+.li-pair { display: flex; align-items: flex-end; height: 70px; } .li-pair img { height: 70px; width: auto; margin-right: -10px; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .5)); }
+.li-duo small { font: 800 10px var(--mono); letter-spacing: .18em; color: #f472b6; } .li-duo b { display: block; font: 700 17px var(--display); } .li-duo em { font-style: normal; color: var(--muted); font-size: 13px; }
+.li-duo .link { margin-left: auto; }
+.li-map { position: relative; border-radius: 18px; overflow: hidden; margin-bottom: 12px; border: 1px solid var(--line); }
+.li-map > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.38) saturate(.8); }
+.li-path { position: relative; display: grid; gap: 10px; padding: 14px; }
+.li-node { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(6, 14, 34, .78); border: 1px solid rgba(255, 255, 255, .12); color: var(--text); text-align: left; backdrop-filter: blur(3px); }
+.li-node:nth-child(even) { margin-left: 28px; } .li-node:nth-child(odd) { margin-right: 28px; }
+.li-node i { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 800 15px var(--display); font-style: normal; background: #f472b6; color: #2a0618; }
+.li-node i .ico { width: 18px; height: 18px; }
+.li-node b { display: block; font: 700 15px var(--display); } .li-node em { font-style: normal; font-size: 12.5px; color: #fbbf24; }
+.li-node.done { border-color: var(--ok); } .li-node.done i { background: var(--ok); color: #04210f; }
+.li-node.next { border-color: #f472b6; box-shadow: 0 0 16px rgba(244, 114, 182, .4); }
+.li-node.locked { opacity: .5; } .li-node.locked i { background: var(--card2); color: var(--muted); } .li-node.locked em { color: var(--muted); }
+.li-souvenir { margin: 6px 0 12px; border-radius: 16px; overflow: hidden; position: relative; } .li-souvenir img { width: 100%; display: block; }
+.li-souvenir figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 12px 10px; background: linear-gradient(transparent, rgba(0, 0, 0, .75)); font: 700 13px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+.li-stars { display: flex; gap: 6px; font-size: 30px; } .li-stars i { font-style: normal; color: var(--card2); } .li-stars i.on { color: #fbbf24; text-shadow: 0 0 12px rgba(251, 191, 36, .6); }
+.li-pacts small { font: 800 10px var(--mono); letter-spacing: .18em; color: #f472b6; } .li-pacts p { display: flex; gap: 6px; align-items: center; margin: 6px 0 0; } .li-pacts .ico { width: 15px; height: 15px; color: var(--ok); }
+.li-card p b { display: inline; font: inherit; font-weight: 800; }
+.li-chars button { display: block; } .li-chars img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
