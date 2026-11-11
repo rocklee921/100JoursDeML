@@ -1444,7 +1444,7 @@ function viewFocus() {
     ${running ? `<div class="ask-row"><button class="btn ghost" data-action="tstop">Abandonner</button>
       <button class="btn primary" data-action="tpause">${timer.paused ? "Reprendre" : "Pause"}</button></div>`
       : `<div class="seg wide">${[15, 25, 50].map((n) => `<button class="${(ui.focusMin || 25) === n ? "on" : ""}" data-action="fmin" data-v="${n}">${n} min</button>`).join("")}</div>
-      <button class="btn primary" data-action="tstart" data-v="focus">Lancer</button>`}
+      <button class="btn primary" data-action="tstart" data-v="focus">Lancer</button>${focusForge()}`}
   </div>`;
 }
 
@@ -1473,6 +1473,7 @@ function viewJournal() {
     ${ui.jmode === "ink" ? inkPad("j-" + d, "Écris ou dessine avec ton doigt", 300)
       : `<textarea id="journal-in" class="journal-in" rows="7" placeholder="Écris librement, personne d'autre ne le lira.">${esc(state.journal[d] || "")}</textarea>`}
     <button class="btn primary" data-action="jsave">${state.journal[d] || inkGet("j-" + d) ? "Mettre à jour" : "Enregistrer (+15 XP)"}</button>
+    ${journalPlus()}
     ${past.length ? `<h3 class="j-past-title">Pages précédentes</h3>${past.map((k) => `<div class="j-entry"><small>${fmt(k)}</small>${state.journal[k] ? `<p>${esc(state.journal[k])}</p>` : ""}${inkGet("j-" + k) ? `<img class="j-ink" src="${inkGet("j-" + k)}" alt="Page manuscrite">` : ""}</div>`).join("")}` : ""}
   </div>`;
 }
@@ -1503,7 +1504,7 @@ function viewLibrary() {
   }
   return `<div class="tool-view left">
     <div class="sys-tag">[SYSTÈME] BIBLIOTHÈQUE</div>
-    <h2 class="big-title">3 idées, 3 minutes.</h2>${tabs}
+    <h2 class="big-title">3 idées, 3 minutes.</h2>${libraryPlus()}${tabs}
     <div class="books">${BOOKS.map((b) => `<button class="book ${read.has(b.id) ? "read" : ""}" data-action="book" data-v="${b.id}" style="--sc:${STATS[b.stat].color}">
       ${cover(b.id, b.title)}<b>${esc(b.title)}</b><small>${esc(b.author)}</small><em>${read.has(b.id) ? "✓ lu" : STATS[b.stat].label}</em></button>`).join("")}</div>
   </div>`;
@@ -1548,6 +1549,7 @@ function viewRevision() {
   }
   return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] RÉVISIONS</div><h2 class="big-title">Retiens pour de bon.</h2>
     <div class="stats-row"><div class="stat-box"><b>${state.cards.length}</b><small>cartes</small></div><div class="stat-box"><b>${due.length}</b><small>à revoir</small></div><div class="stat-box"><b>${state.cards.filter((c) => c.box >= 4).length}</b><small>maîtrisées</small></div></div>
+    ${revisionPlus()}
     ${due.length ? `<button class="btn primary" data-action="review" data-v="1">Réviser ${due.length} carte${due.length > 1 ? "s" : ""}</button>` : `<p class="sub">Rien à revoir aujourd'hui. Ajoute des cartes ou reviens demain.</p>`}
     <form class="auth frame" id="card-form"><label>Question<input name="q" maxlength="200" required placeholder="Ex : Article 1240 du Code civil ?"></label>
       <label>Réponse<input name="a" maxlength="300" required placeholder="La réponse à retenir"></label>
@@ -1575,6 +1577,7 @@ function viewProject() {
     ${p.goal ? `<p class="sub">Réussite : ${esc(p.goal)}</p>` : ""}
     <div class="xpbar"><div style="width:${p.steps.length ? (done / p.steps.length) * 100 : 0}%"></div></div>
     <div class="xpbar-label"><span>${done}/${p.steps.length} étapes</span></div>
+    ${projectPlus(p)}
     ${next ? `<div class="goal-pin">${ico("target")}<span><small>PROCHAINE ACTION</small>${esc(next.t)}</span></div>` : ""}
     <div class="checklist">${p.steps.map((x, k) => `<button class="chk ${x.done ? "on" : ""}" data-action="stepdone" data-v="${k}"><span class="q-check">${CHECK}</span>${esc(x.t)}</button>`).join("")}</div>
     <form class="g-add" id="step-form"><label class="text-wrap">${ico("pen")}<input class="text-in" name="t" maxlength="100" placeholder="Nouvelle étape (moins de 30 min)" required></label><button class="btn small" type="submit">Ajouter</button></form>

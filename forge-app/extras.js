@@ -715,6 +715,7 @@ function viewFaith() {
       <p class="sub small">Appuie à chaque récitation. 33 + 33 + 34, puis +15 XP de Foi.</p></section>`;
   }
   return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] ${STATS.FOI.label.toUpperCase()}</div><h2 class="big-title">${P.title}</h2>
+    ${faithPlus()}
     ${P.prayerTimes ? `<section class="card"><h3>Horaires de prière</h3>${prayerBlock()}</section>` : ""}
     <section class="card"><h3>Aujourd'hui · ${f.done.length}/${P.daily.length}</h3><div class="checklist">${P.daily.map(([t, how], k) => `<button class="chk ${f.done.includes(k) ? "on" : ""}" data-action="faithdo" data-v="${k}"><span class="q-check">${CHECK}</span><span class="chk-body">${esc(t)}<small>${esc(how)}</small></span></button>`).join("")}</div></section>
     ${dhikrHtml}
@@ -1111,6 +1112,7 @@ function viewSleep() {
       <div class="sessions">${SLEEP_SOUNDS.map(([k, n]) => `<button class="session" data-action="sleepstart" data-v="${k}"><b>${n}</b><small>S'arrête en douceur après ${ui.sleepMin || 30} minutes</small></button>`).join("")}</div>`,
   }[tab];
   return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] SOMMEIL</div><h2 class="big-title">Éteins la journée.</h2>
+    ${sleepPlus()}
     <div class="seg wide">${[["hypno", "Hypnose"], ["shuffle", "Jeu"], ["sound", "Sons"]].map(([k, n]) => `<button class="${tab === k ? "on" : ""}" data-action="sleeptab" data-v="${k}">${n}</button>`).join("")}</div>${body}
     <p class="sub small">Une détente, pas un soin. Si tu dors mal depuis plusieurs semaines, parles-en à un médecin. Ne l'écoute pas en conduisant.</p></div>`;
 }
@@ -1203,6 +1205,7 @@ function viewLook() {
   const done = state.look && state.look.date === today() ? state.look.done : [];
   return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] LOOK</div><h2 class="big-title">Soigne ton image.</h2>
     <p class="sub">5 gestes simples chaque jour pour une peau nette, une meilleure posture et une allure soignée. Coche-les au fil de la journée : les 5 faits rapportent 15 XP de Lien.</p>
+    ${lookPlus()}
     <section class="card"><h3>Routine du jour · ${done.length}/${LOOK_DAILY.length}</h3><div class="checklist">${LOOK_DAILY.map(([t, how], k) => `<button class="chk ${done.includes(k) ? "on" : ""}" data-action="lookdo" data-v="${k}"><span class="q-check">${CHECK}</span><span class="chk-body">${shot(`look-day-${k}`)}${esc(t)}<small>${esc(how)}</small></span></button>`).join("")}</div></section>
     <h3 class="j-past-title">Les conseils par thème</h3>
     <div class="arts">${LOOK_AREAS.map(([e, n, tips], k) => `<details class="art"><summary>${ico(e)} ${esc(n)}</summary>${shot(`look-area-${k}`)}<ul class="plain">${tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>`).join("")}</div>
