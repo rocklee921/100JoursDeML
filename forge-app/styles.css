@@ -2043,3 +2043,24 @@ body.calm *, body.calm *::before, body.calm *::after { animation-duration: .001m
 .net-join input { flex: 1 1 auto; min-width: 0; width: auto; }
 .net-join .btn { flex: none; }
 .om-name { max-width: 100%; box-sizing: border-box; }
+
+/* Boss en phases, Gardien de la semaine, titres et auras */
+.boss-phases { display: flex; gap: 4px; margin: 8px 0 4px; }
+.boss-phases span { flex: 1; text-align: center; font: 800 9px var(--mono); letter-spacing: .12em; padding: 4px 0; border-radius: 6px; background: var(--card2); color: var(--muted); }
+.boss-phases span.past { background: color-mix(in srgb, #f04462 25%, var(--card2)); color: #f8a3b2; text-decoration: line-through; }
+.boss-phases span.now { background: #f04462; color: #fff; box-shadow: 0 0 10px rgba(240, 68, 98, .5); }
+.boss-ability { margin: 6px 0; padding: 8px 10px; border-radius: 10px; border-left: 3px solid #9c56ff; background: color-mix(in srgb, #9c56ff 10%, var(--card)); }
+.boss-ability small { font: 800 9.5px var(--mono); letter-spacing: .14em; color: #c4a1ff; } .boss-ability p { margin: 2px 0 0; font-size: 13px; line-height: 1.4; }
+.weekboss { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 16px; margin-bottom: 12px; background: var(--card); border: 1px solid color-mix(in srgb, #9c56ff 45%, var(--line)); }
+.weekboss > img { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; filter: grayscale(1) contrast(1.1); flex: none; }
+.weekboss > div { flex: 1; min-width: 0; } .weekboss small { font: 800 10px var(--mono); letter-spacing: .16em; color: #c4a1ff; } .weekboss b { display: block; font: 700 15px var(--display); margin: 1px 0 6px; }
+.weekboss em { font-style: normal; font-size: 12px; color: var(--muted); display: flex; gap: 4px; align-items: center; } .weekboss em .ico { width: 14px; height: 14px; color: var(--ok); }
+.wb-bar { display: block; height: 7px; border-radius: 7px; background: var(--card2); overflow: hidden; margin-bottom: 5px; } .wb-bar em { display: block; height: 100%; background: linear-gradient(90deg, #9c56ff, #52d8f5); }
+.weekboss.won { border-color: var(--ok); } .weekboss.won > img { filter: grayscale(1) brightness(.5); }
+.titles h3 { margin: 0 0 8px; } .tt-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tt { text-align: left; padding: 8px 10px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); color: var(--text); opacity: .5; }
+.tt b { display: block; font: 700 13px var(--display); } .tt small { font-size: 11px; color: var(--muted); }
+.tt.got { opacity: 1; border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); } .tt.on { border-color: var(--gold); box-shadow: 0 0 12px color-mix(in srgb, var(--gold) 35%, transparent); background: color-mix(in srgb, var(--gold) 8%, var(--card2)); }
+.tt-aura-h { margin: 14px 0 8px !important; } .tt-auras { display: flex; flex-wrap: wrap; gap: 6px; }
+.tt-auras button { padding: 7px 12px; border-radius: 999px; background: var(--card2); border: 1.5px solid color-mix(in srgb, var(--a) 60%, transparent); color: var(--text); font: 700 12px var(--body); }
+.tt-auras button.on { background: color-mix(in srgb, var(--a) 22%, var(--card2)); box-shadow: 0 0 12px color-mix(in srgb, var(--a) 55%, transparent); }
