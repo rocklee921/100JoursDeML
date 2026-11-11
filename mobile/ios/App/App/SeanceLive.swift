@@ -2,6 +2,7 @@ import ActivityKit
 import AppIntents
 import Foundation
 import UserNotifications
+import WidgetKit
 
 // Partagé entre l'appli et le widget : la séance en cours, sa Live Activity et le bouton « Terminé ».
 // L'état vit dans le groupe partagé pour que l'écran verrouillé avance même quand l'appli dort.
@@ -142,6 +143,109 @@ struct SeanceNextIntent: LiveActivityIntent {
     init() {}
     func perform() async throws -> some IntentResult {
         await SeanceStore.advance()
+        return .result()
+    }
+}
+
+// MARK: - Quête du jour : grande bannière de l'écran verrouillé, cochable sans ouvrir l'appli
+
+@available(iOS 17.0, *)
+struct DayAttributes: ActivityAttributes {
+    struct Quest: Codable, Hashable {
+        var id: String
+        var title: String
+        var done: Bool
+        var main: Bool
+    }
+    struct ContentState: Codable, Hashable {
+        var day: Int
+        var chapter: String
+        var quests: [Quest]
+        var done: Int
+        var count: Int
+        var boss: Int
+        var bossMax: Int
+        var validated: Bool
+    }
+    var ymd: String
+}
+
+@available(iOS 17.0, *)
+enum DayLive {
+    /// Lit l'instantané envoyé par l'appli (le même que celui des widgets).
+    static func state(_ data: Data) -> (String, DayAttributes.ContentState)? {
+        guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let ymd = o["ymd"] as? String else { return nil }
+        let raw = ([o["main"]].compactMap { $0 as? [String: Any] }) + ((o["side"] as? [[String: Any]]) ?? [])
+        let anyPrio = raw.contains { $0["prio"] as? Bool == true }
+        let quests = raw.enumerated().compactMap { k, q -> DayAttributes.Quest? in
+            guard let id = q["id"] as? String, let t = q["title"] as? String else { return nil }
+            return .init(id: id, title: t, done: q["done"] as? Bool ?? false, main: anyPrio ? q["prio"] as? Bool == true : k == 0)
+        }
+        let boss = o["boss"] as? [String: Any]
+        return (ymd, .init(day: o["day"] as? Int ?? 1, chapter: o["chapter"] as? String ?? "", quests: quests,
+                           done: o["done"] as? Int ?? 0, count: o["count"] as? Int ?? quests.count,
+                           boss: boss?["hp"] as? Int ?? 0, bossMax: boss?["max"] as? Int ?? 0, validated: o["validated"] as? Bool ?? false))
+    }
+
+    /// Démarre la bannière du jour ou la met à jour ; une nouvelle journée en remplace l'ancienne.
+    static func sync(_ data: Data, enabled: Bool) async {
+        let acts = Activity<DayAttributes>.activities
+        guard enabled, let (ymd, st) = state(data) else {
+            for a in acts { await a.end(nil, dismissalPolicy: .immediate) }
+            return
+        }
+        let midnight = Calendar.current.startOfDay(for: .now.addingTimeInterval(86_400))
+        if let a = acts.first(where: { $0.attributes.ymd == ymd && $0.activityState == .active }) {
+            await a.update(ActivityContent(state: st, staleDate: midnight))
+            for o in acts where o.id != a.id { await o.end(nil, dismissalPolicy: .immediate) }
+            return
+        }
+        for a in acts { await a.end(nil, dismissalPolicy: .immediate) }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        _ = try? Activity.request(attributes: DayAttributes(ymd: ymd), content: ActivityContent(state: st, staleDate: midnight), pushType: nil)
+    }
+
+    /// Coche une quête depuis l'écran verrouillé : l'instantané avance tout de suite, l'appli valide à sa prochaine ouverture.
+    static func complete(_ id: String) async {
+        let shared = UserDefaults(suiteName: seanceGroup)
+        guard let data = shared?.data(forKey: "snapshot"), var o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let ymd = o["ymd"] as? String else { return }
+        var hit = false, prio = false
+        if var m = o["main"] as? [String: Any], m["id"] as? String == id, m["done"] as? Bool != true {
+            m["done"] = true; hit = true; prio = m["prio"] as? Bool == true; o["main"] = m
+        }
+        if var side = o["side"] as? [[String: Any]] {
+            for k in side.indices where side[k]["id"] as? String == id && side[k]["done"] as? Bool != true {
+                side[k]["done"] = true; hit = true; prio = side[k]["prio"] as? Bool == true
+            }
+            o["side"] = side
+        }
+        guard hit else { return }
+        let count = o["count"] as? Int ?? 0, done = min(count, (o["done"] as? Int ?? 0) + 1)
+        o["done"] = done
+        o["pct"] = count > 0 ? done * 100 / count : 0
+        if prio { o["prioDone"] = (o["prioDone"] as? Int ?? 0) + 1 }
+        if var b = o["boss"] as? [String: Any], let hp = b["hp"] as? Int, hp > 0, prio || (o["prioCount"] as? Int ?? 0) == 0 { b["hp"] = hp - 1; o["boss"] = b }
+        guard let out = try? JSONSerialization.data(withJSONObject: o) else { return }
+        shared?.set(out, forKey: "snapshot")
+        var pending = shared?.stringArray(forKey: "pendingDone") ?? []
+        if !pending.contains("\(ymd)|\(id)") { pending.append("\(ymd)|\(id)") }
+        shared?.set(pending, forKey: "pendingDone")
+        WidgetCenter.shared.reloadAllTimelines()
+        if let (_, st) = state(out) {
+            for a in Activity<DayAttributes>.activities where a.attributes.ymd == ymd { await a.update(ActivityContent(state: st, staleDate: a.content.staleDate)) }
+        }
+    }
+}
+
+@available(iOS 17.0, *)
+struct DayQuestIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Quête accomplie"
+    @Parameter(title: "Quête") var id: String
+    init() {}
+    init(id: String) { self.id = id }
+    func perform() async throws -> some IntentResult {
+        await DayLive.complete(id)
         return .result()
     }
 }

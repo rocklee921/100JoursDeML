@@ -351,6 +351,7 @@ function viewSettings() {
     <h3 class="set-title">Son et rappels</h3>
     <div class="set-group">
       ${NATIVE ? setRow(ico("chart"), "Widgets de l'écran d'accueil", "Comment les ajouter, en 4 gestes", chevron, 'data-action="widgethelp"') : ""}
+      ${NATIVE ? setRow(ico("lock"), "Quête du jour sur l'écran verrouillé", "Une grande bannière avec tes quêtes principales et secondaires, à cocher sans ouvrir l'appli", toggle(state.dayLive !== false), 'data-action="daylive"') : ""}
       ${NATIVE ? setRow(ico("bolt"), "Programme du Système", "Réveil, séance, défi, coucher : le Système te prévient à l'heure", toggle(rem), 'data-action="reminders"') : ""}
       ${NATIVE && rem ? planRows() : ""}
       ${sound ? setRow(ico("wind"), "Musique d'ambiance", "Fond sonore selon ton interface", toggle(snd.prefs.music), 'data-action="sound" data-v="music"') + setRow(ico("bolt"), "Bruitages du Système", "Notifications, quêtes, montées de niveau", toggle(snd.prefs.sfx), 'data-action="sound" data-v="sfx"') : ""}
@@ -559,9 +560,11 @@ function syncWidget() {
     boss: (() => { const B = bossState(d), b = BOSSES[bossIndex(d)], left = B.max - B.hits; return { name: b[0], hp: left, max: B.max, say: B.dead ? b[4] : left <= Math.ceil(B.max / 3) ? b[3] : b[2] }; })(),
     streak: globalStreak(), level: L.lvl, rank: rankFor(L.lvl).letter, xpToday: xpToday(),
   });
-  if (json === lastWidget) return;
-  lastWidget = json;
-  widgetBridge.update({ json }).catch(() => {});
+  const live = state.dayLive !== false;
+  if (json + live === lastWidget) return;
+  lastWidget = json + live;
+  // live : grande bannière « Quête du jour » sur l'écran verrouillé, cochable sans ouvrir l'appli.
+  widgetBridge.update({ json, live }).catch(() => {});
 }
 
 // ---------- Rapport : ce que seule l'appli peut savoir, calculé sur l'appareil ----------
@@ -1318,5 +1321,8 @@ function viewShare() {
 })();
 
 // Réduire les animations : en plus du réglage d'accessibilité d'iOS, déjà respecté automatiquement.
+actions.daylive = () => { state.dayLive = state.dayLive === false; save(); syncWidget(); render(); };
+// La bannière du jour s'éteint au bout de quelques heures : on la relance à chaque retour dans l'appli.
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { lastWidget = ""; setTimeout(syncWidget, 1200); } });
 actions.calm = () => { state.calm = !state.calm; save(); document.body.classList.toggle("calm", !!state.calm); render(); };
 if (state && state.calm) document.body.classList.add("calm");

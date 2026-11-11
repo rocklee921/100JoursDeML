@@ -19,7 +19,10 @@ public class WidgetBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         }
         shared.set(data, forKey: "snapshot")
         WidgetCenter.shared.reloadAllTimelines()
-        call.resolve()
+        let live = call.getBool("live") ?? false
+        if #available(iOS 17.0, *) {
+            Task { await DayLive.sync(data, enabled: live); call.resolve() }
+        } else { call.resolve() }
     }
 
     /// Missions cochées depuis le widget (« jour|identifiant »), à valider dans l'appli.

@@ -111,11 +111,13 @@ extension Snapshot {
 // MARK: - Réglage du widget (appui long > Modifier le widget)
 
 enum WidgetContent: String, AppEnum {
-    case missions, progress, secret, streak, boss
+    case missions, main, side, progress, secret, streak, boss
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Contenu"
     static var caseDisplayRepresentations: [WidgetContent: DisplayRepresentation] = [
-        .missions: "Missions du jour",
+        .missions: "Missions à faire",
+        .main: "Quêtes principales",
+        .side: "Quêtes secondaires",
         .progress: "Avancée du jour",
         .secret: "Mission secrète",
         .streak: "Série et niveau",
@@ -375,10 +377,14 @@ struct AccessoryView: View {
     let content: WidgetContent
     @Environment(\.widgetFamily) var family
 
-    /// Missions mises en avant : les prioritaires d'abord, sinon la principale puis les secondaires.
-    var lineup: [Mission] { Array(([s.main].compactMap { $0 } + s.side).prefix(3)) }
-    var pd: Int { s.prioCount ?? 0 > 0 ? (s.prioDone ?? 0) : s.done }
-    var pc: Int { s.prioCount ?? 0 > 0 ? (s.prioCount ?? 0) : s.count }
+    /// Quêtes principales : les prioritaires du jour, sinon la mission principale. Le reste est secondaire.
+    var all: [Mission] { [s.main].compactMap { $0 } + s.side }
+    var mains: [Mission] { all.contains { $0.prio == true } ? all.filter { $0.prio == true } : Array(all.prefix(1)) }
+    var sides: [Mission] { all.filter { m in !mains.contains(m) } }
+    var mainDone: Int { mains.filter(\.done).count }
+    var sideDone: Int { max(0, s.done - mainDone) }
+    var sideCount: Int { max(sides.count, s.count - mains.count) }
+    var todo: [Mission] { mains.filter { !$0.done } + sides.filter { !$0.done } }
     var bossHp: Int { s.boss?.hp ?? 0 }
 
     var body: some View {
@@ -394,15 +400,18 @@ struct AccessoryView: View {
             AccessoryWidgetBackground()
             switch content {
             case .streak:
-                VStack(spacing: 0) { Image(systemName: "flame.fill").font(.system(size: 12, weight: .bold)).widgetAccentable(); Text("\(s.streak)").font(.system(size: 20, weight: .heavy, design: .rounded)) }
+                VStack(spacing: -1) { Image(systemName: "flame.fill").font(.system(size: 14, weight: .heavy)).widgetAccentable(); Text("\(s.streak)").font(.system(size: 24, weight: .heavy, design: .rounded)).minimumScaleFactor(0.6) }
             case .secret:
-                VStack(spacing: 1) { Image(systemName: s.secret?.found == true ? "checkmark.seal.fill" : "eye.fill").font(.system(size: 16, weight: .bold)).widgetAccentable(); Text(s.secret?.found == true ? "Trouvée" : "Secret").font(.system(size: 9, weight: .bold)) }
+                VStack(spacing: 1) { Image(systemName: s.secret?.found == true ? "checkmark.seal.fill" : "eye.fill").font(.system(size: 20, weight: .heavy)).widgetAccentable(); Text(s.secret?.found == true ? "TROUVÉE" : "SECRET").font(.system(size: 9, weight: .heavy)) }
             case .boss:
-                Gauge(value: Double(bossHp), in: 0...Double(max(s.boss?.max ?? 1, 1))) { Image(systemName: "bolt.heart.fill") } currentValueLabel: { Text(bossHp > 0 ? "\(bossHp)" : "KO").font(.system(size: 15, weight: .heavy)) }
-                    .gaugeStyle(.accessoryCircular)
+                Gauge(value: Double(bossHp), in: 0...Double(max(s.boss?.max ?? 1, 1))) { Image(systemName: "bolt.heart.fill") } currentValueLabel: { Text(bossHp > 0 ? "\(bossHp)" : "KO").font(.system(size: 20, weight: .heavy, design: .rounded)) }
+                    .gaugeStyle(.accessoryCircular).widgetAccentable()
+            case .side:
+                CircleCount(icon: "circle.circle", value: sideDone, total: sideCount)
+            case .progress:
+                CircleCount(icon: "bolt.fill", value: s.done, total: s.count)
             default:
-                Gauge(value: Double(pd), in: 0...Double(max(pc, 1))) { Image(systemName: "diamond.fill") } currentValueLabel: { Text("\(pd)/\(pc)").font(.system(size: 14, weight: .heavy, design: .rounded)) }
-                    .gaugeStyle(.accessoryCircularCapacity).widgetAccentable()
+                CircleCount(icon: "diamond.fill", value: mainDone, total: mains.count)
             }
         }
     }
@@ -412,46 +421,91 @@ struct AccessoryView: View {
         case .secret: return Text(s.secret?.found == true ? "Mission secrète accomplie" : "Secrète : \(s.secret?.hint ?? "")")
         case .boss: return Text(bossHp > 0 ? "\(s.boss?.name ?? "Boss") · \(bossHp) PV" : "Boss du jour vaincu")
         case .streak: return Text("Série de \(s.streak) j · Niveau \(s.level)")
-        default: return Text(s.validated ? "Jour \(s.day) · journée réussie" : "Jour \(s.day) · \(pd)/\(pc) missions · boss \(bossHp) PV")
+        default:
+            if let next = todo.first { return Text("\(next.prio == true || mains.contains(next) ? "◆" : "○") \(next.title)") }
+            return Text("Jour \(s.day) · journée réussie")
         }
     }
 
     @ViewBuilder var rectangular: some View {
         switch content {
         case .secret:
-            VStack(alignment: .leading, spacing: 2) {
-                Label(s.secret?.found == true ? "SECRÈTE · TROUVÉE" : "MISSION SECRÈTE", systemImage: "eye.fill").font(.system(size: 11, weight: .heavy)).widgetAccentable()
-                Text(s.secret?.found == true ? (s.secret?.title ?? "") : (s.secret?.hint ?? "Ouvre l'appli")).font(.system(size: 12.5, weight: .semibold)).lineLimit(3)
+            VStack(alignment: .leading, spacing: 1) {
+                Label(s.secret?.found == true ? "SECRÈTE TROUVÉE" : "MISSION SECRÈTE", systemImage: "eye.fill").font(.system(size: 12, weight: .heavy)).widgetAccentable()
+                Text(s.secret?.found == true ? (s.secret?.title ?? "") : (s.secret?.hint ?? "Ouvre l'appli")).font(.system(size: 15, weight: .bold)).lineLimit(3).minimumScaleFactor(0.8)
             }.frame(maxWidth: .infinity, alignment: .leading)
         case .boss:
             VStack(alignment: .leading, spacing: 3) {
-                Label(bossHp > 0 ? "BOSS DU JOUR" : "BOSS VAINCU", systemImage: "bolt.heart.fill").font(.system(size: 11, weight: .heavy)).widgetAccentable()
-                Text(s.boss?.name ?? "").font(.system(size: 13, weight: .bold)).lineLimit(1)
-                HStack(spacing: 2) { ForEach(0..<max(s.boss?.max ?? 1, 1), id: \.self) { i in Capsule().fill(i < bossHp ? Color.primary : Color.primary.opacity(0.25)).frame(height: 6) } }
-                Text(bossHp > 0 ? "\(bossHp) PV · 1 mission = 1 coup" : "Ouvre ton coffre").font(.system(size: 10.5, weight: .semibold))
+                Label(bossHp > 0 ? "BOSS · \(bossHp) PV" : "BOSS VAINCU", systemImage: "bolt.heart.fill").font(.system(size: 12, weight: .heavy)).widgetAccentable()
+                Text(s.boss?.name ?? "").font(.system(size: 16, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.7)
+                HStack(spacing: 2) { ForEach(0..<max(s.boss?.max ?? 1, 1), id: \.self) { i in Capsule().fill(i < bossHp ? Color.primary : Color.primary.opacity(0.25)).frame(height: 8) } }
+                Text(bossHp > 0 ? "1 quête principale = 1 coup" : "Ouvre ton coffre").font(.system(size: 11, weight: .bold))
             }.frame(maxWidth: .infinity, alignment: .leading)
         case .streak:
-            VStack(alignment: .leading, spacing: 2) {
-                Label("SÉRIE · RANG \(s.rank)", systemImage: "flame.fill").font(.system(size: 11, weight: .heavy)).widgetAccentable()
-                Text("\(s.streak) jour\(s.streak > 1 ? "s" : "") d'affilée").font(.system(size: 15, weight: .heavy))
-                Text("Niveau \(s.level) · +\(s.xpToday) XP aujourd'hui").font(.system(size: 11, weight: .semibold))
+            VStack(alignment: .leading, spacing: 0) {
+                Label("SÉRIE · RANG \(s.rank)", systemImage: "flame.fill").font(.system(size: 12, weight: .heavy)).widgetAccentable()
+                Text("\(s.streak) jour\(s.streak > 1 ? "s" : "")").font(.system(size: 26, weight: .heavy, design: .rounded))
+                Text("Niveau \(s.level) · +\(s.xpToday) XP").font(.system(size: 12, weight: .bold))
             }.frame(maxWidth: .infinity, alignment: .leading)
+        case .main:
+            QuestList(title: "PRINCIPALES", icon: "diamond.fill", done: mainDone, total: mains.count,
+                      rows: mains.filter { !$0.done }, isMain: { _ in true }, finished: "Principales accomplies")
+        case .side:
+            QuestList(title: "SECONDAIRES", icon: "circle.circle", done: sideDone, total: sideCount,
+                      rows: sides.filter { !$0.done }, isMain: { _ in false }, finished: "Secondaires accomplies")
         default:
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Image(systemName: s.validated ? "checkmark.seal.fill" : "diamond.fill").font(.system(size: 10, weight: .bold))
-                    Text(s.validated ? "JOUR \(s.day) · RÉUSSI" : "JOUR \(s.day) · \(pd)/\(pc)").font(.system(size: 11, weight: .heavy))
-                    Spacer(minLength: 0)
-                    if let ch = s.chapter, !ch.isEmpty { Text(ch.uppercased()).font(.system(size: 9, weight: .bold)).lineLimit(1).opacity(0.75) }
-                }.widgetAccentable()
-                ForEach(Array(lineup.enumerated()), id: \.offset) { _, m in
-                    HStack(spacing: 4) {
-                        Image(systemName: m.done ? "checkmark.circle.fill" : (m.prio == true ? "diamond" : "circle")).font(.system(size: 9.5, weight: .bold))
-                        Text(m.title).font(.system(size: 12, weight: m.done ? .regular : .semibold)).strikethrough(m.done).lineLimit(1).opacity(m.done ? 0.6 : 1)
+            QuestList(title: "JOUR \(s.day)", icon: "diamond.fill", done: s.done, total: s.count, rows: todo,
+                      isMain: { m in mains.contains(m) }, finished: s.validated ? "Journée validée" : "Tout est fait",
+                      extra: "◆ \(mainDone)/\(mains.count)  ○ \(sideDone)/\(sideCount)")
+        }
+    }
+}
+
+/// Cercle de l'écran verrouillé : une icône et un compte en gros.
+struct CircleCount: View {
+    let icon: String
+    let value: Int
+    let total: Int
+    var body: some View {
+        Gauge(value: Double(value), in: 0...Double(max(total, 1))) { EmptyView() } currentValueLabel: {
+            VStack(spacing: -2) {
+                Image(systemName: value >= total && total > 0 ? "checkmark" : icon).font(.system(size: 11, weight: .heavy))
+                Text("\(value)/\(total)").font(.system(size: 17, weight: .heavy, design: .rounded)).minimumScaleFactor(0.6)
+            }
+        }
+        .gaugeStyle(.accessoryCircularCapacity).widgetAccentable()
+    }
+}
+
+/// Bloc rectangulaire : ce qu'il reste à faire, en gros, sans les quêtes déjà barrées.
+struct QuestList: View {
+    let title: String
+    let icon: String
+    let done: Int
+    let total: Int
+    let rows: [Mission]
+    let isMain: (Mission) -> Bool
+    let finished: String
+    var extra = ""
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 4) {
+                Text(title).font(.system(size: 12, weight: .black))
+                Text(extra.isEmpty ? "\(done)/\(total)" : extra).font(.system(size: 12, weight: .heavy, design: .rounded))
+                Spacer(minLength: 0)
+            }.widgetAccentable()
+            if rows.isEmpty {
+                Label(finished, systemImage: "checkmark.seal.fill").font(.system(size: 17, weight: .heavy)).lineLimit(2).minimumScaleFactor(0.7)
+            } else {
+                ForEach(Array(rows.prefix(3).enumerated()), id: \.offset) { _, m in
+                    HStack(spacing: 5) {
+                        Image(systemName: isMain(m) ? "diamond.fill" : "circle").font(.system(size: isMain(m) ? 10 : 9, weight: .heavy)).widgetAccentable()
+                        Text(m.title).font(.system(size: 15, weight: isMain(m) ? .heavy : .semibold)).lineLimit(1).minimumScaleFactor(0.75)
                     }
                 }
-            }.frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -468,7 +522,7 @@ struct SoulWidgetView: View {
                 EmptyState(stale: entry.snap.isStale)
             } else {
                 switch entry.content {
-                case .missions: MissionsView(s: entry.snap)
+                case .missions, .main, .side: MissionsView(s: entry.snap)
                 case .progress: ProgressCard(s: entry.snap)
                 case .secret: if let secret = entry.snap.secret { SecretBlock(secret: secret) } else { EmptyState(stale: false) }
                 case .streak: StreakView(s: entry.snap)
@@ -498,5 +552,6 @@ struct SoulWidgetBundle: WidgetBundle {
     var body: some Widget {
         SoulWidget()
         SeanceLiveWidget()
+        DayLiveWidget()
     }
 }
