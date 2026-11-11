@@ -2076,3 +2076,38 @@ body.calm *, body.calm *::before, body.calm *::after { animation-duration: .001m
 .om-roles.flip > div:nth-child(2) { animation-delay: .12s; } .om-roles.flip > div:nth-child(3) { animation-delay: .24s; } .om-roles.flip > div:nth-child(4) { animation-delay: .36s; } .om-roles.flip > div:nth-child(5) { animation-delay: .48s; }
 .om-roles.flip > div:nth-child(6) { animation-delay: .6s; } .om-roles.flip > div:nth-child(7) { animation-delay: .72s; } .om-roles.flip > div:nth-child(8) { animation-delay: .84s; }
 @keyframes om-flip { from { transform: perspective(600px) rotateY(90deg); opacity: 0; } to { transform: perspective(600px) rotateY(0); opacity: 1; } }
+
+/* Journal de transformation */
+.tf-hero { position: relative; height: 170px; display: grid; place-items: end center; margin: 4px 0 6px; }
+.tf-hero img { position: relative; z-index: 1; height: 170px; filter: drop-shadow(0 0 12px rgba(82, 216, 245, .5)); }
+.tf-hero-glow { position: absolute; inset: 20% 25% 0; border-radius: 50%; background: radial-gradient(circle, rgba(82, 216, 245, .35), transparent 65%); filter: blur(8px); }
+.tf-safe { list-style: none; padding: 0; margin: 10px 0 14px; display: grid; gap: 6px; }
+.tf-safe li { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--muted); } .tf-safe .ico { width: 16px; height: 16px; color: #52d8f5; flex: none; margin-top: 1px; }
+.tf-angles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.tf-angle { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); color: var(--text); }
+.tf-angle svg { width: 44px; height: 56px; } .tf-angle b { font: 700 11.5px var(--body); text-align: center; line-height: 1.2; } .tf-angle small { font-size: 10px; color: var(--muted); }
+.tf-angle.done { border-color: var(--ok); } .tf-angle.done small { color: var(--ok); }
+.tf svg ellipse, .tf svg circle, .tf svg path { fill: none; stroke: #52d8f5; stroke-width: 1.6; stroke-linejoin: round; } .tf svg .spine { stroke-dasharray: 3 3; opacity: .6; }
+.tf-frame { position: relative; aspect-ratio: 3 / 4; border-radius: 18px; background: radial-gradient(circle at 50% 40%, #102347, #050914 75%); border: 1px dashed #2b4a86; display: grid; place-items: center; margin: 8px 0 12px; }
+.tf-frame svg { height: 78%; width: auto; opacity: .85; } .tf-frame span { position: absolute; bottom: 12px; font: 700 11px var(--mono); letter-spacing: .14em; color: #52d8f5; text-transform: uppercase; }
+.tf-tips { padding-left: 18px; margin: 0 0 12px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.4; }
+.tf-preview { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); margin: 8px 0; background: #000; }
+.tf-preview img { width: 100%; display: block; max-height: 62vh; object-fit: contain; }
+.tf-guide-over { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: .35; } .tf-guide-over svg { height: 80%; }
+.tf-session { margin-bottom: 12px; } .tf-session small { font: 800 10px var(--mono); letter-spacing: .16em; color: var(--gold); }
+.tf-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+.tf-thumbs button { position: relative; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; padding: 0; border: 1px solid var(--line); background: #000; }
+.tf-thumbs img { width: 100%; height: 100%; object-fit: cover; } .tf-thumbs i { position: absolute; left: 0; right: 0; bottom: 0; font: 700 9px var(--body); font-style: normal; color: #fff; background: rgba(0, 0, 0, .6); padding: 3px; }
+.tf-cmp-btns { display: grid; gap: 6px; margin-bottom: 12px; }
+.tf-slider { position: relative; aspect-ratio: 3 / 4; border-radius: 18px; overflow: hidden; background: #000; margin: 10px 0; }
+.tf-slider img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tf-slider .tf-before { clip-path: inset(0 calc(100% - var(--pos)) 0 0); }
+.tf-handle { position: absolute; top: 0; bottom: 0; left: var(--pos); width: 2px; background: #52d8f5; box-shadow: 0 0 10px #52d8f5; transform: translateX(-1px); pointer-events: none; }
+.tf-slider span { position: absolute; top: 10px; font: 800 10px var(--mono); letter-spacing: .12em; padding: 4px 8px; border-radius: 999px; background: rgba(5, 9, 20, .75); color: #fff; } .tf-l { left: 10px; } .tf-r { right: 10px; }
+.tf-slider input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: ew-resize; }
+.tf-side { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; } .tf-side figure { margin: 0; border-radius: 14px; overflow: hidden; background: #000; position: relative; }
+.tf-side img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; } .tf-side figcaption { position: absolute; top: 8px; left: 8px; font: 800 10px var(--mono); padding: 3px 7px; border-radius: 999px; background: rgba(5, 9, 20, .75); }
+.tf-after { display: flex; flex-wrap: wrap; gap: 6px; } .tf-after button { padding: 6px 12px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); color: var(--text); font: 700 12px var(--body); } .tf-after button.on { border-color: #52d8f5; color: #52d8f5; }
+.danger-link { color: #f04462 !important; display: block; margin: 14px auto; }
+.tf-remind { padding: 12px 14px; border-radius: 16px; margin-bottom: 10px; background: var(--card); border: 1px solid color-mix(in srgb, #52d8f5 45%, var(--line)); }
+.tf-remind small { font: 800 10px var(--mono); letter-spacing: .16em; color: #52d8f5; } .tf-remind b { display: block; font: 700 15px var(--display); margin: 2px 0 10px; }
