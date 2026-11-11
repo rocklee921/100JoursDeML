@@ -314,6 +314,29 @@ const FAITH_PACKS = {
 };
 FAITH_PACKS.other = FAITH_PACKS.none;
 
+// ---------- Maîtrise des outils ----------
+// Chaque outil a un rang qui monte avec le nombre de jours où tu l'utilises : [types d'activité, titres des rangs F à S].
+const TOOL_STEPS = [0, 1, 4, 10, 20, 40, 75];
+const TOOL_LETTERS = ["F", "E", "D", "C", "B", "A", "S"];
+const TOOL_MASTERY = {
+  focus: [["focus"], ["Dispersé", "Attentif", "Concentré", "Appliqué", "Tranchant", "Imperturbable", "Maître du focus"]],
+  breath: [["breath"], ["Essoufflé", "Posé", "Régulier", "Serein", "Ancré", "Inébranlable", "Maître du souffle"]],
+  journal: [["journal"], ["Page blanche", "Scribe", "Chroniqueur", "Lucide", "Introspectif", "Sage", "Maître de soi"]],
+  library: [["book-"], ["Curieux", "Lecteur", "Érudit", "Lettré", "Savant", "Encyclopédie", "Bibliothèque vivante"]],
+  revision: [["cards"], ["Débutant", "Élève", "Assidu", "Mémoire vive", "Expert", "Major", "Mémoire absolue"]],
+  project: [["project"], ["Rêveur", "Lanceur", "Bâtisseur", "Constant", "Meneur", "Architecte", "Visionnaire"]],
+  faith: [["faith-", "dhikr"], ["En chemin", "Fidèle", "Constant", "Recueilli", "Fervent", "Apaisé", "Cœur en paix"]],
+  sleep: [["sleep"], ["Insomniaque", "Dormeur", "Régulier", "Reposé", "Récupéré", "Rechargé", "Maître du repos"]],
+  look: [["look"], ["Négligé", "Soigné", "Net", "Élégant", "Stylé", "Charismatique", "Icône"]],
+  games: [["game-"], ["Novice", "Joueur", "Malin", "Fin stratège", "Esprit vif", "Génie", "Grand maître"]],
+};
+// Défis du jour : trois sont tirés chaque jour. [type d'activité, consigne, outil à ouvrir].
+const TOOL_DAILY = [
+  ["focus", "Fais une session de focus", "focus"], ["breath", "Fais une séance de respiration", "breath"], ["journal", "Écris ta page de journal", "journal"],
+  ["ego", "Vis ton scénario du jour", "ego"], ["cards", "Révise tes cartes mémoire", "revision"], ["look", "Complète ta routine Look", "look"],
+  ["game-", "Gagne une partie d'un jeu de l'esprit", "games"], ["sport-", "Termine une séance de sport", "sport"], ["recipe", "Cuisine une recette du grimoire", "nutrition"],
+  ["fuel-", "Remplis une jauge de carburant", "nutrition"], ["art", "Valide ton défi de Voie", "path"], ["project", "Avance d'une étape sur ton projet", "project"],
+];
 // ---------- Boss du jour ----------
 // Un ennemi par jour de la semaine (0 = dimanche) : [nom, ce qu'il incarne, provocation, quand il faiblit, une fois vaincu].
 const BOSSES = [
@@ -326,7 +349,7 @@ const BOSSES = [
   ["Le Dragon du Chaos", "Il dévore les journées sans cadre", "C'est le week-end. Plus de règles, plus de plan.", "Ton plan tient... même aujourd'hui ?", "Même sans cadre, tu as tenu le tien."],
 ];
 // Butin des coffres : [XP, poids]. Le coffre légendaire récompense la journée à 100 %.
-const LOOT = { win: [[15, 4], [20, 4], [25, 3], [30, 2], [40, 1]], perfect: [[40, 4], [50, 3], [60, 2], [80, 1]] };
+const LOOT = { tools: [[15, 4], [20, 3], [25, 2], [35, 1]], win: [[15, 4], [20, 4], [25, 3], [30, 2], [40, 1]], perfect: [[40, 4], [50, 3], [60, 2], [80, 1]] };
 
 // ---------- Ta voie : défis concrets et test de lucidité ----------
 // Défi à faire dans la journée pour chaque art de l'Ombre (ceux de la Lumière sont déjà des défis).

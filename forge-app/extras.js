@@ -408,6 +408,54 @@ function checkSecret() {
   const won = m.test({ validated: dayValidated(d), hour: new Date().getHours(), all: all.length > 0 && all.every((q) => doneOn(d).includes(q.id)), has: (k) => extras.some((e) => e.kind.startsWith(k)) });
   if (won && awardExtra("secret", 40, m.stat, 1)) { play("levelup"); toast(`◆ Mission secrète accomplie : ${esc(m.title)}`); setTimeout(render, 50); }
 }
+// ---------- Maîtrise des outils : rang, série et semaine, calculés depuis l'historique ----------
+const kindMatch = (kinds, k) => kinds.some((x) => (x.endsWith("-") ? k.startsWith(x) : k === x));
+function toolMastery(id) {
+  const cfg = TOOL_MASTERY[id]; if (!cfg) return null;
+  const days = [...new Set((state.extra || []).filter((e) => kindMatch(cfg[0], e.kind)).map((e) => e.date))].sort(), n = days.length;
+  let lv = 0; while (lv + 1 < TOOL_STEPS.length && n >= TOOL_STEPS[lv + 1]) lv++;
+  let streak = 0, d = days.includes(today()) ? today() : ymd(new Date(Date.now() - 864e5));
+  while (days.includes(d)) { streak++; const x = parseYmd(d); x.setDate(x.getDate() - 1); d = ymd(x); }
+  const week = Array.from({ length: 7 }, (_, i) => { const x = parseYmd(today()); x.setDate(x.getDate() - (6 - i)); return days.includes(ymd(x)); });
+  return { n, lv, letter: TOOL_LETTERS[lv], title: cfg[1][lv], next: TOOL_STEPS[lv + 1] || 0, from: TOOL_STEPS[lv], streak, week };
+}
+function masteryStrip(id) {
+  const M = toolMastery(id); if (!M) return "";
+  return `<div class="mastery" style="--rc:${ART_RANK_COLORS[M.letter]}"><span class="rank-badge sm">${M.letter}</span>
+    <div><b>${M.title}</b><i class="pg-bar"><em style="width:${M.next ? Math.round(((M.n - M.from) / (M.next - M.from)) * 100) : 100}%"></em></i>
+      <small>${M.next ? `${M.n}/${M.next} jours d'utilisation pour le rang ${TOOL_LETTERS[M.lv + 1]}` : "Rang maximal atteint"}</small></div>
+    <div class="m-week"><span>${M.week.map((on) => `<i class="${on ? "on" : ""}"></i>`).join("")}</span><small>${M.streak ? `${ico("flame")} ${M.streak} j` : "7 jours"}</small></div></div>`;
+}
+// Montée de rang d'un outil : on compare avant et après chaque gain d'XP.
+const awardExtraBase = awardExtra;
+awardExtra = function (kind, xp, stat, cap = 3, meta = {}) {
+  const id = Object.keys(TOOL_MASTERY).find((t) => kindMatch(TOOL_MASTERY[t][0], kind)), before = id ? toolMastery(id).lv : 0;
+  const ok = awardExtraBase(kind, xp, stat, cap, meta);
+  if (ok && id) {
+    const M = toolMastery(id), tool = TOOLS.find((t) => t.id === id);
+    if (M.lv > before) setTimeout(() => {
+      vibrate([40, 60, 40, 60, 120]); play("levelup");
+      const el = document.createElement("div");
+      el.className = "levelup rankup"; el.style.setProperty("--rc", ART_RANK_COLORS[M.letter]);
+      el.innerHTML = `<div class="speedlines"></div><div class="lu-inner frame"><div class="sys-tag">[SYSTÈME] MAÎTRISE · ${esc(tool ? tool.name.toUpperCase() : "")}</div>
+        <img class="ru-img" src="assets/art/tool-${id}.jpg" alt="" onerror="this.remove()"><div class="ru-letter">${M.letter}</div>
+        <div class="lu-title">${esc(M.title)}</div><div class="lu-rank">Nouveau rang dans <b>${esc(tool ? tool.name : "")}</b></div><small>Touchez pour continuer</small></div>`;
+      el.addEventListener("click", () => el.remove());
+      document.body.appendChild(el);
+    }, 900);
+  }
+  return ok;
+};
+// Défis du jour des outils : trois consignes tirées chaque jour, un coffre quand les trois sont faites.
+function toolsDaily() {
+  const day = dayNumber(), picks = [0, 1, 2].map((i) => TOOL_DAILY[(day * 5 + i * 4) % TOOL_DAILY.length]);
+  const todayKinds = (state.extra || []).filter((e) => e.date === today()).map((e) => e.kind), done = picks.map(([k]) => todayKinds.some((x) => kindMatch([k], x)));
+  const all = done.every(Boolean), got = lootDone("tools");
+  return `<section class="card tdaily ${all ? "won" : ""}"><div class="td-head"><small>DÉFIS DU JOUR · ${done.filter(Boolean).length}/3</small><b>${all ? (got ? "Coffre ouvert. Reviens demain." : "Les trois défis sont faits.") : "Trois outils, un coffre."}</b></div>
+    ${picks.map(([, label, tool], i) => `<button class="td-row ${done[i] ? "on" : ""}" data-action="tool" data-v="${tool}"><span class="q-check">${CHECK}</span><span>${label}</span><i class="chev">›</i></button>`).join("")}
+    ${all && !got ? `<button class="btn primary loot-btn" data-action="loot" data-v="tools">${CHEST} Ouvrir le coffre des outils</button>` : ""}</section>`;
+}
+
 // ---------- Boss du jour : chaque quête validée lui retire un point de vie ----------
 const bossIndex = (d = today()) => parseYmd(d).getDay();
 function bossState(d = today()) {
@@ -472,7 +520,7 @@ function openLoot(kind) {
   save(); vibrate([30, 40, 90]); play("system");
   const el = document.createElement("div");
   el.className = `levelup lootup ${kind}`;
-  el.innerHTML = `<div class="speedlines"></div><div class="lu-inner frame"><div class="sys-tag">[SYSTÈME] ${kind === "perfect" ? "BUTIN LÉGENDAIRE" : "BUTIN"}</div>
+  el.innerHTML = `<div class="speedlines"></div><div class="lu-inner frame"><div class="sys-tag">[SYSTÈME] ${kind === "perfect" ? "BUTIN LÉGENDAIRE" : kind === "tools" ? "COFFRE DES OUTILS" : "BUTIN"}</div>
     <div class="chest-open">${CHEST}<span class="rays"></span></div>
     <div class="loot-xp">+${xp} XP</div><div class="lu-rank">${sIco(stat)} <b>${STATS[stat].label}</b></div>
     <p class="sub">${best ? "Le meilleur butin possible. Le Système s'incline." : kind === "perfect" ? "Récompense d'une journée sans faute." : "Le butin change à chaque coffre. Reviens demain."}</p>

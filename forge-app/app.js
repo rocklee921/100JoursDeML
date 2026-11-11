@@ -465,7 +465,7 @@ function statPoints() {
 }
 
 // XP gagnée hors quêtes (outils). Limitée à `cap` gains par jour et par type.
-function awardExtra(kind, xp, stat, cap = 3, meta = {}) {
+let awardExtra = function (kind, xp, stat, cap = 3, meta = {}) {
   state.extra = state.extra || [];
   const d = today();
   if (state.extra.filter((e) => e.kind === kind && e.date === d).length >= cap) return false;
@@ -474,7 +474,7 @@ function awardExtra(kind, xp, stat, cap = 3, meta = {}) {
   toast(`✦ +${xp} XP · ${STATS[stat].label}`);
   setTimeout(checkLevelUp, 300);
   return true;
-}
+};
 function toast(html) {
   const t = document.createElement("div");
   t.className = "toast";
@@ -1406,11 +1406,13 @@ const TOOLS = [
 ];
 
 function viewTools() {
-  if (ui.tool) return `<button class="back-link" data-action="tool" data-v="">${BACK} Outils</button>` + { focus: viewFocus, breath: viewBreath, journal: viewJournal, library: viewLibrary, sport: viewSport, nutrition: viewNutrition, revision: viewRevision, project: viewProject, coach: viewCoach, path: viewPathTool, report: viewReport, faith: viewFaith, listen: viewListen, sleep: viewSleep, games: viewGames, look: viewLook, share: viewShare, ego: viewEgo }[ui.tool]();
+  if (ui.tool) return `<button class="back-link" data-action="tool" data-v="">${BACK} Outils</button>${masteryStrip(ui.tool)}` + { focus: viewFocus, breath: viewBreath, journal: viewJournal, library: viewLibrary, sport: viewSport, nutrition: viewNutrition, revision: viewRevision, project: viewProject, coach: viewCoach, path: viewPathTool, report: viewReport, faith: viewFaith, listen: viewListen, sleep: viewSleep, games: viewGames, look: viewLook, share: viewShare, ego: viewEgo }[ui.tool]();
   const m = metrics();
   return `${hud()}
     <h1 class="page-title">Outils</h1>
-    <div class="tools-grid">${TOOLS.map((t) => `<button class="tool" data-action="tool" data-v="${t.id}"><span>${ico(t.ico)}</span><b>${t.name}</b><small>${t.sub}</small></button>`).join("")}</div>
+    ${toolsDaily()}
+    <div class="tools-grid">${TOOLS.map((t) => { const M = toolMastery(t.id);
+      return `<button class="tool pic" data-action="tool" data-v="${t.id}"><div class="tool-img"><img src="assets/art/tool-${t.id}.jpg" alt="" loading="lazy" onerror="this.parentNode.classList.add('noimg')"><span>${ico(t.ico)}</span>${M ? `<i class="tool-rank" style="--rc:${ART_RANK_COLORS[M.letter]}">${M.letter}</i>` : ""}</div><b>${t.name}</b><small>${M && M.n ? M.title : t.sub}</small></button>`; }).join("")}</div>
     <div class="stats-row">
       <div class="stat-box"><b>${m.focus}</b><small>min de focus</small></div>
       <div class="stat-box"><b>${m.journal}</b><small>pages de journal</small></div>
