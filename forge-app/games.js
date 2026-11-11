@@ -433,6 +433,6 @@ function obView() {
   const w = obWinner(), won = (w === "ombres") === (me.role === "ombre");
   return `<div class="tool-view left om">${tag("FIN DE PARTIE")}<h2 class="big-title">${won ? "Victoire." : "Défaite."}</h2>
     <p class="sub">${w === "ombres" ? "Les Ombres ont pris le dessus." : "Toutes les Ombres ont été démasquées."} Tu jouais ${rn}. +20 XP de Lien, une fois par jour.</p>
-    <div class="om-roles">${O.players.map((p) => `<div class="${p.alive ? "" : "dead"}" style="--rc:${OM_ROLES[p.role][2]}"><b>${esc(p.name)}${p.id === 0 ? " · toi" : ""}</b><small>${OM_ROLES[p.role][0]}</small></div>`).join("")}</div>
+    <div class="om-roles">${O.players.map((p) => `<div class="${p.alive ? "" : "dead"}" style="--rc:${OM_ROLES[p.role][2]}"><b>${esc(p.name)}${p.id === 0 && p.name !== "Toi" ? " · toi" : ""}</b><small>${OM_ROLES[p.role][0]}</small></div>`).join("")}</div>
     <button class="btn primary" data-action="obsetup">Rejouer</button><button class="btn ghost" data-action="obquit">Retour</button></div>`;
 }
