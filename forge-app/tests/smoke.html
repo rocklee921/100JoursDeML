@@ -46,7 +46,9 @@ const check = (name, ok, info = "") => results.push(`${ok ? "ok  " : "FAIL"} ${n
     w.__t().actions.mesure();
     // 5. Pas réussi : réveil adapté par étapes, quête trop dure allégée, classement avec les chasseurs du Système.
     w.eval(`state.answers.wake = "08:00"; state.quests.find((q) => q.id === "wake").title = "Se lever à 8h"; save(); ui.tab = "quests"; render();`); await wait(100);
-    check("lien Pas réussi sur les cartes", !!w.document.querySelector('.q-miss[data-id="wake"]'));
+    check("accueil épuré : boss, Maintenant et liste", !!w.document.querySelector(".hq-now") && w.document.querySelectorAll(".hq-row").length >= 3 && !w.document.querySelector(".prio-tag, .mentor, .boss-art"));
+    w.__t().actions.hqfocus({ dataset: { id: "wake" } }); await wait(50);
+    check("toucher une quête la met dans Maintenant", !!w.document.querySelector('.hq-now .q-miss[data-id="wake"]'));
     w.document.querySelector('.q-miss[data-id="wake"]').click(); await wait(50);
     w.document.getElementById("missTime").value = "09:30"; w.__t().actions.misswake(); await wait(50);
     check("réveil raté : plan proposé", /9h15/.test(w.document.querySelector(".miss-sheet")?.textContent || ""));
@@ -58,7 +60,8 @@ const check = (name, ok, info = "") => results.push(`${ok ? "ok  " : "FAIL"} ${n
     w.__t().ui.miss = { id: "t-push", step: "why" }; w.eval("render()");
     w.document.querySelector('.miss-why [data-v="hard"]').click(); await wait(50);
     check("trop dur 2 fois : quête allégée", w.eval('state.quests.find((q) => q.id === "t-push").title') === "20 pompes", w.eval('state.quests.find((q) => q.id === "t-push").title'));
-    check("échec noté sur la carte", !!w.document.querySelector(".tag.miss"));
+    w.__t().ui.hqBonus = true; w.eval("render()");
+    check("échec noté dans la liste", /pas réussi, noté/.test(w.document.querySelector('.hq-row[data-id="t-push"]')?.textContent || ""));
     const bots = w.eval("botHunters()");
     check("40 chasseurs du Système", bots.length === 40 && bots.every((b) => b.bot && b.xp > 0 && /^[A-Z]$/.test(b.rank)));
     // 6. Ancien compte : tout reste ouvert, héros masculin.
