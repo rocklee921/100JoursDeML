@@ -1384,6 +1384,7 @@ function viewGuild() {
       <button class="btn small" data-action="faccept" data-v="${p.link}">Accepter</button><button class="icon-btn danger" data-action="fremove" data-v="${p.link}" aria-label="Refuser">✕</button></div>`).join("")}</section>` : ""}
     <div class="seg wide">${[["friends", "Amis"], ["season", "Saison"], ["world", "Monde"]].map(([k, n]) => `<button class="${b === k ? "on" : ""}" data-action="board" data-v="${k}">${n}</button>`).join("")}</div>
     ${b === "season" ? `<p class="sub small">${ev.active ? `Épreuve en cours : <b>${ev.name}</b>` : `Dernière épreuve : <b>${ev.name}</b>`} · classement par journées complètes.</p>` : ""}
+    ${b !== "friends" ? `<p class="sub small">Toi et tes amis face aux chasseurs du Système.</p>` : ""}
     <section class="g-board">${cloud.status === "loading" && !d.board.length ? `<p class="sub">Chargement…</p>`
       : cloud.status === "error" ? `<p class="auth-err">${esc(authMsg(cloud.error))}</p>`
       : d.board.length ? d.board.map((p, k) => boardRow(p, k, val)).join("")

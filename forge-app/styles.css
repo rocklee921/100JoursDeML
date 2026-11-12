@@ -2310,3 +2310,10 @@ body.calm *, body.calm *::before, body.calm *::after { animation-duration: .001m
 .tabbar .disco-tab { opacity: .28; }
 .mcard.plain .mcard-in { padding: 16px; min-height: 0; }
 .mcard.plain .mcard-in::after { display: none; }
+
+/* Pas réussi : lien discret sous la quête, choix et heure dans la feuille */
+.q-miss { display: inline-block; margin-top: 8px; font-family: var(--mono); font-size: 11px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
+.tag.miss { color: var(--text); border-style: dashed; }
+.miss-why { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.miss-why .btn { margin: 0; font-size: 13px; padding: 15px 10px; }
+.miss-time { width: 100%; margin-top: 16px; font-size: 22px; text-align: center; }
