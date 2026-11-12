@@ -73,6 +73,9 @@ const check = (name, ok, info = "") => results.push(`${ok ? "ok  " : "FAIL"} ${n
     check("échec noté dans la liste", /pas réussi, noté/.test(w.document.querySelector('.hq-row[data-id="t-push"]')?.textContent || ""));
     const bots = w.eval("botHunters()");
     check("40 chasseurs du Système", bots.length === 40 && bots.every((b) => b.bot && b.xp > 0 && /^[A-Z]$/.test(b.rank)));
+    w.eval(`state.avatar = "assets/art/hero-e.png?moi"; state.avatarRank = "E"; ui.tab = "profile"; render();`); await wait(80);
+    check("mon chasseur dans la carte du héros", !!w.document.querySelector('.hero-card.mine .hc-me[src*="?moi"]'));
+    w.eval(`delete state.avatar; delete state.avatarRank; ui.tab = "quests"; render();`);
     // 6. Coach : règles validées au bilan du soir, heures concrètes, profil à envoyer.
     w.eval(`state.quests.push({ id: "t-junk", title: "Zéro malbouffe", sub: "", stat: "ENE", xp: 20 }, { id: "t-bed", title: "Au lit à heure fixe", sub: "", stat: "ENE", xp: 20 }); state.answers.wake = "07:30"; save(); render();`); await wait(50);
     const kinds = w.eval(`["Zéro malbouffe", "Boire 2 L d'eau", "Noter 3 choses réussies aujourd'hui", "20 pompes"].map((t) => coachKind({ id: "x", title: t })).join(",")`);

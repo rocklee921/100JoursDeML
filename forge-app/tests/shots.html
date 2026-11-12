@@ -25,13 +25,15 @@
   if (screen === "plan") {
     w.eval(`(() => { const P = planEnsure(); P.items = [{ id: "a1", t: "Aller à la salle avec Sam", time: "", when: "Ce soir" }, { id: "a2", t: "Réviser le chapitre 4", time: "", when: "" }, { id: "a3", t: "Appeler maman", time: "18:00", when: "" }]; ui.planEdit = true; save(); })()`);
     T().ui.tab = "quests";
-  } else T().ui.tab = screen === "ranks" ? "path" : screen === "bilan" ? "quests" : screen;
+  } else T().ui.tab = screen === "ranks" ? "path" : screen === "bilan" ? "quests" : screen === "me" ? "profile" : screen;
+  if (screen === "me") w.eval(`state.avatar = "assets/art/char-aicha.png"; state.avatarRank = "E"`);
   // Animations d'entrée coupées : sans fenêtre, Chrome les fige à mi-chemin.
   w.document.head.insertAdjacentHTML("beforeend", "<style>*,*::before,*::after{animation:none!important;transition:none!important}</style>");
   w.eval("render()"); await wait(800);
   w.document.querySelectorAll(".modal, .se-reward, .levelup, .toast").forEach((e) => e.remove());
   if (screen === "plan") w.document.querySelector(".plan-card")?.scrollIntoView();
   if (screen === "bilan") { w.eval(`state.quests.push({ id: "t-junk", title: "Zéro malbouffe", sub: "", stat: "ENE", xp: 20 }); save()`); T().actions.bilanopen(); T().actions.bilancrack(); await wait(300); }
+  if (screen === "me") w.document.querySelector(".hero-card")?.scrollIntoView();
   if (screen === "ranks") w.document.querySelector(".rk")?.scrollIntoView();
   document.title = "READY";
 })();

@@ -1754,7 +1754,7 @@ function rankCard(L) {
   if (next) for (let l = L.lvl + 1; l < next.min; l++) xpLeft += xpToNext(l);
   const span = next ? next.min - cur.min : 1, pct = next ? Math.round(((L.lvl - cur.min + L.cur / L.need) / span) * 100) : 100;
   return `<section class="rk" style="--rc:${cur.color}">
-    <div class="rk-hero"><img src="assets/art/hero-${cur.letter.toLowerCase()}.png" alt=""><span class="rk-letter">${cur.letter}</span></div>
+    <div class="rk-hero ${state.avatar ? "me" : ""}"><img src="${state.avatar ? esc(state.avatar) : `assets/art/hero-${cur.letter.toLowerCase()}.png`}" alt=""><span class="rk-letter">${cur.letter}</span></div>
     <div class="rk-now"><small>RANG ACTUEL</small><b>${esc(cur.name)}</b><em>${esc((typeof HERO_LINES !== "undefined" && HERO_LINES[cur.letter]) || "")}</em></div>
     ${next ? `<div class="rk-next"><div class="rk-bar"><i style="width:${pct}%"></i></div>
       <p><span>Rang ${next.letter} · ${esc(next.name)}</span><span>${next.min - L.lvl} niveau${next.min - L.lvl > 1 ? "x" : ""} · ${xpLeft.toLocaleString("fr-FR")} XP</span></p></div>`
@@ -2077,7 +2077,7 @@ avatarInput.addEventListener("change", async () => {
   if (!file || !state) return;
   toast("Encrage en cours…");
   try {
-    state.avatar = await mangaFilter(file);
+    state.avatar = await mangaFilter(file); delete state.avatarRank;
     save();
     impactFrame();
     render();
@@ -2297,7 +2297,7 @@ const actions = {
       const traits = { ...ui.hero, rank: rankFor(levelInfo(totalXp()).lvl).letter };
       const r = await cloud.api.generateHero({ traits, selfie: ui.selfie || undefined });
       ui.heroResult = r.url;
-      state.avatar = r.url;
+      state.avatar = r.url; state.avatarRank = traits.rank;
       if (cloud.profile) cloud.profile.avatar = r.url;
       save();
       impactFrame(); vibrate([40, 60, 120]);

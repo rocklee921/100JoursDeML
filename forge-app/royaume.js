@@ -35,10 +35,12 @@ function heroCard(compact = false) {
   const fresh = state.heroSeen !== r.letter;
   if (compact) return `<button class="hero-mini ${fresh ? "fresh" : ""}" data-action="tab" data-v="profile" style="--rc:${r.color}"><img src="assets/art/hero-${letter}.png" alt=""><span><small>TON HÉROS · RANG ${r.letter}</small><b>${HERO_FORMS[r.letter]}</b><em>${next ? `Nouvelle forme au niveau ${next.min}` : "Forme ultime atteinte"}</em></span></button>`;
   if (fresh) { state.heroSeen = r.letter; setTimeout(save, 0); }
-  return `<section class="hero-card ${fresh ? "fresh" : ""}" style="--rc:${r.color}"><div class="hc-stage"><div class="hc-aura"></div><img src="assets/art/hero-${letter}.png" alt=""></div>
-    <div class="hc-info"><small>FORME ${r.letter} · ${esc(r.name.toUpperCase())}</small><b>${HERO_FORMS[r.letter]}</b><p>${HERO_LINES[r.letter]}</p>
+  const mine = state.avatar, redraw = mine && state.avatarRank && RANKS.findIndex((x) => x.letter === state.avatarRank) < i;
+  return `<section class="hero-card ${fresh ? "fresh" : ""} ${mine ? "mine" : ""}" style="--rc:${r.color}"><div class="hc-stage"><div class="hc-aura"></div>${mine ? `<img class="hc-me" src="${esc(mine)}" alt="Ton chasseur">` : `<img src="assets/art/hero-${letter}.png" alt="">`}</div>
+    <div class="hc-info"><small>FORME ${r.letter} · ${esc(r.name.toUpperCase())}</small><b>${mine ? esc(state.name) : HERO_FORMS[r.letter]}</b><p>${mine ? `Ton chasseur, au rang ${r.letter}. Son aura change à chaque nouveau rang.` : HERO_LINES[r.letter]}</p>
+      ${redraw ? `<button class="hc-redraw" data-action="creator" data-v="1">Redessine-le au rang ${r.letter}</button>` : ""}
       ${next ? `<i class="pg-bar"><em style="width:${Math.round(((L.lvl - r.min) / (next.min - r.min)) * 100)}%"></em></i><em class="hc-next">Niveau ${L.lvl} · prochaine forme, ${HERO_FORMS[next.letter]}, au niveau ${next.min}</em>` : `<em class="hc-next">Tu as atteint la forme ultime.</em>`}</div>
-    <div class="hc-forms">${RANKS.map((x, k) => `<span class="${k < i ? "past" : k === i ? "now" : "locked"}" style="--fc:${x.color}"><img src="assets/art/hero-${x.letter.toLowerCase()}.png" alt=""><i>${x.letter}</i></span>`).join("")}</div></section>`;
+    <div class="hc-forms">${RANKS.map((x, k) => `<span class="${k < i ? "past" : k === i ? "now" : "locked"}${k === i && mine ? " me" : ""}" style="--fc:${x.color}"><img src="${k === i && mine ? esc(mine) : `assets/art/hero-${x.letter.toLowerCase()}.png`}" alt=""><i>${x.letter}</i></span>`).join("")}</div></section>`;
 }
 
 // La carte s'ouvre centrée sur l'Arène.
