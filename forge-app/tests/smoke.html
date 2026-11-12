@@ -69,7 +69,23 @@ const check = (name, ok, info = "") => results.push(`${ok ? "ok  " : "FAIL"} ${n
     check("échec noté dans la liste", /pas réussi, noté/.test(w.document.querySelector('.hq-row[data-id="t-push"]')?.textContent || ""));
     const bots = w.eval("botHunters()");
     check("40 chasseurs du Système", bots.length === 40 && bots.every((b) => b.bot && b.xp > 0 && /^[A-Z]$/.test(b.rank)));
-    // 6. Ancien compte : tout reste ouvert, héros masculin.
+    // 6. Coach : règles validées au bilan du soir, heures concrètes, profil à envoyer.
+    w.eval(`state.quests.push({ id: "t-junk", title: "Zéro malbouffe", sub: "", stat: "ENE", xp: 20 }, { id: "t-bed", title: "Au lit à heure fixe", sub: "", stat: "ENE", xp: 20 }); state.answers.wake = "07:30"; save(); render();`); await wait(50);
+    const kinds = w.eval(`["Zéro malbouffe", "Boire 2 L d'eau", "Noter 3 choses réussies aujourd'hui", "20 pompes"].map((t) => coachKind({ id: "x", title: t })).join(",")`);
+    check("règles, soir et actions reconnues", kinds === "rule,rule,evening,", kinds);
+    check("coucher calculé depuis le réveil", w.eval(`questsFor(today()).find((q) => q.id === "t-bed").title`) === "Au lit à 23h30", w.eval(`questsFor(today()).find((q) => q.id === "t-bed").title`));
+    check("une règle ne passe jamais dans Maintenant", !/Zéro malbouffe/.test(w.document.querySelector(".hq-now")?.textContent || ""));
+    w.__t().actions.bilanopen(); await wait(30);
+    let guard = 0;
+    while (w.__t().ui.bilan && w.__t().ui.bilan.step === "rule" && guard++ < 20) {
+      const id = w.__t().ui.bilan.ids[w.__t().ui.bilan.i];
+      if (id === "t-junk") { w.__t().actions.bilancrack(); w.__t().actions.bilanwhy({ dataset: { v: "envie" } }); } else w.__t().actions.bilanheld();
+    }
+    w.__t().actions.bilanwake({ dataset: { v: "08:00" } }); await wait(30);
+    check("bilan : réveil de demain et conseil", w.eval("state.answers.wake") === "08:00" && /alternative/.test(w.document.querySelector(".miss-sheet")?.textContent || ""), w.eval("state.answers.wake"));
+    w.__t().actions.bilanclose();
+    check("profil à envoyer", /RÉPONSES[\s\S]*PROGRAMME[\s\S]*AUJOURD'HUI/.test(w.eval("coachExport()")));
+    // 7. Ancien compte : tout reste ouvert, héros masculin.
     const S = JSON.parse(JSON.stringify(w.__t().state)); S.startMode = "full"; S.unlockMode = "all"; delete S.answers.gender; delete S.plan;
     localStorage.setItem(STORAGE, JSON.stringify(S));
     w = await boot(false);

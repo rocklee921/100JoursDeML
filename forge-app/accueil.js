@@ -1,6 +1,6 @@
 // SOUL LEVELING : accueil épuré. En haut le boss du jour, puis une seule mission « Maintenant », puis la journée en liste par moment.
 // Le reste de l'aventure (mentor, chapitre, rituels, boss complet, saison, mission secrète) passe dans l'onglet Parcours.
-const HQ_MOMENTS = ["Ce matin", "Dans la journée", "Cet après-midi", "Ce soir"];
+const HQ_MOMENTS = ["Ce matin", "Dans la journée", "Cet après-midi", "Ce soir", "Règles du jour, à valider ce soir"];
 const HQ_MORNING = ["wake", "sunlight", "nophone", "top3", "bed", "coldshower", "eatfrog", "breath", "meditate"];
 const HQ_EVENING = ["noscreen", "bedtime", "stretch", "plan", "journal", "gratitude", "nosnack", "expenses", "st-notes", "st-sac", "call", "pl-rest"];
 
@@ -9,11 +9,14 @@ function hqParse(q) {
   const t = q.title.match(/^(\d{1,2})h(\d{2}) · (.+)$/), w = q.title.match(/^(Ce matin|Cet après-midi|Ce soir|À midi) · (.+)$/);
   if (t) { const h = Number(t[1]); return { title: t[3], at: `${t[1]}h${t[2]}`, m: h < 12 ? 0 : h < 18 ? 2 : 3 }; }
   if (w) return { title: w[2], at: "", m: w[1] === "Ce matin" ? 0 : w[1] === "Ce soir" ? 3 : w[1] === "À midi" ? 1 : 2 };
+  const kind = typeof coachKind === "function" ? coachKind(q) : "";
+  if (kind === "rule") return { title: q.title, at: "", m: 4 };
+  if (kind === "evening") return { title: q.title, at: "", m: 3 };
   if (q.id === "wake" || HQ_MORNING.includes(q.id)) return { title: q.title, at: "", m: 0 };
   if (HQ_EVENING.includes(q.id)) return { title: q.title, at: "", m: 3 };
   return { title: q.title, at: "", m: 1 };
 }
-const hqNowMoment = () => { const h = new Date().getHours(); return h < 12 ? 0 : h < 18 ? 2 : 3; };
+const hqNowMoment = () => { const h = new Date().getHours(); return h < 12 ? 0 : h < 19 ? 2 : 3; };
 
 // Missions (celles qui valident la journée, plus ce que le joueur a prévu) et bonus.
 function hqLists(d = today()) {
@@ -27,7 +30,9 @@ function hqNow(lists, done) {
   const open = (q) => !done.includes(q.id) && !missed[q.id] && !hqLaterOf(q.id);
   const picked = ui.hqFocus && [...lists.main, ...lists.bonus].find((q) => q.id === ui.hqFocus && open(q));
   if (picked) return picked;
-  const now = hqNowMoment(), byMoment = (L) => [...L].filter(open).sort((a, b) => hqParse(a).m - hqParse(b).m);
+  // Les règles se valident au bilan du soir ; les quêtes du soir n'arrivent qu'à partir de 19h.
+  const now = hqNowMoment(), due = (q) => hqParse(q).m < 4 && (hqParse(q).m < 3 || now === 3);
+  const byMoment = (L) => [...L].filter((q) => open(q) && due(q)).sort((a, b) => hqParse(a).m - hqParse(b).m);
   const main = byMoment(lists.main);
   return main.find((q) => hqParse(q).m <= now) || main[0] || byMoment(lists.bonus)[0] || null;
 }
@@ -54,6 +59,8 @@ function hqNowCard(q) {
   if (!q) {
     const wait = questsFor(today()).filter((x) => hqLaterOf(x.id) && !doneOn(today()).includes(x.id)).sort((a, b) => hqLaterOf(a.id).localeCompare(hqLaterOf(b.id)))[0];
     if (wait) return `<section class="hq-now hq-wait"><small>PROCHAINE MISSION</small><b>${esc(hqParse(wait).title)}</b><p>À ${hqLaterOf(wait.id).replace(":", "h")}. Le Système te prévient, profite en attendant.</p></section>`;
+    const eve = questsFor(today()).find((x) => hqParse(x).m === 3 && !doneOn(today()).includes(x.id));
+    if (eve) return `<section class="hq-now hq-wait"><small>PROCHAINE MISSION</small><b>${esc(hqParse(eve).title)}</b><p>Ce soir, à partir de 19h. D'ici là, tiens tes règles du jour.</p></section>`;
     return `<section class="hq-now hq-clear"><small>MAINTENANT</small><b>Tout est fait pour aujourd'hui.</b><p>Repose-toi, le Système te retrouve demain.</p></section>`;
   }
   const p = hqParse(q), when = p.at || HQ_MOMENTS[p.m], photo = q.proof === "photo";
@@ -109,11 +116,13 @@ function hqLaterOf(id) {
   const n = new Date(), t = L.items[id];
   return t > `${pad(n.getHours())}:${pad(n.getMinutes())}` ? t : "";
 }
-function hqLaterChoices() {
+function hqLaterChoices(q) {
   const n = new Date(), h = n.getHours(), out = [];
+  // Une quête du soir se repousse à une heure du soir, pas à 12h.
+  const evening = q && hqParse(q).m === 3;
   const add = (t, label) => { if (t > `${pad(h)}:${pad(n.getMinutes())}` && !out.some((o) => o[0] === t)) out.push([t, label]); };
   add(`${pad(Math.min(23, h + 1))}:${pad(n.getMinutes() < 30 ? 0 : 30)}`, "Dans 1 h");
-  [12, 17, 18, 20].forEach((x) => add(`${pad(x)}:00`, `${x}h`));
+  (evening ? [20, 21, 22, 23] : [12, 17, 18, 20]).forEach((x) => add(`${pad(x)}:00`, `${x}h`));
   return out.slice(0, 4);
 }
 function hqLaterSheet() {
@@ -121,7 +130,7 @@ function hqLaterSheet() {
   if (!q) return "";
   return `<div class="modal" data-action="hqlaterclose"><div class="sheet miss-sheet" data-action="noop"><div class="sys-tag">[SYSTÈME] PAS ENCORE</div><h2>${esc(hqParse(q).title)}</h2>
     <p class="sub">Pas de souci. À quelle heure tu comptes la faire ? Le Système te la rappelle à ce moment-là.</p>
-    <div class="miss-why">${hqLaterChoices().map(([t, n]) => `<button class="btn ghost" data-action="hqlaterset" data-v="${t}">${n}</button>`).join("")}</div>
+    <div class="miss-why">${hqLaterChoices(q).map(([t, n]) => `<button class="btn ghost" data-action="hqlaterset" data-v="${t}">${n}</button>`).join("")}</div>
     <input class="text-in miss-time" id="laterTime" type="time" value="18:00">
     <button class="btn primary" data-action="hqlaterset">Cette heure-là</button></div></div>`;
 }

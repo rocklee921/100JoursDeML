@@ -3,7 +3,9 @@
 // pour affiner le programme sans tout demander d'un coup. Héroïne et textes accordés pour les filles. Moins d'illustrations.
 const CORE_STEPS = ["name", "gender", "age", "life", "focus", "time"];
 // Jamais posées en question du jour : l'interface se change dans les réglages, la voie se choisit en ouvrant le Parcours.
-const ASK_SKIP = ["theme", "path"];
+const ASK_SKIP = ["theme", "path", "mindIssue", "duration", "coping", "mbtiKnow", "mbti", "mt0", "mt1", "mt2", "mt3"];
+// Posées en premier : elles changent tout de suite les heures et les quêtes du jour.
+const ASK_FIRST = ["wake", "sports", "quit", "status"];
 const ASK_PER_DAY = 3;
 QUIZ.splice(1, 0, {
   id: "gender", type: "single", q: "Tu es…", sub: "Pour dessiner ton héros et accorder les textes.",
@@ -41,7 +43,8 @@ actions.launch = (el) => {
 // ---------- Questions du Système ----------
 function nextAsk() {
   const a = state.answers, asked = state.asked || {};
-  return QUIZ.find((s) => !CORE_STEPS.includes(s.id) && !ASK_SKIP.includes(s.id) && !asked[s.id] && (!s.showIf || s.showIf(a)));
+  const ok = (s) => !CORE_STEPS.includes(s.id) && !ASK_SKIP.includes(s.id) && !asked[s.id] && (!s.showIf || s.showIf(a));
+  return ASK_FIRST.map((id) => QUIZ.find((s) => s.id === id)).find((s) => s && ok(s)) || QUIZ.find(ok);
 }
 const askedToday = () => ((state.askLog || {})[today()] || 0);
 function askCard() {

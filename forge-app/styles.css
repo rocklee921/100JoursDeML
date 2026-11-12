@@ -2404,3 +2404,20 @@ body.calm *, body.calm *::before, body.calm *::after { animation-duration: .001m
 .rk-step.locked b { color: var(--faint); }
 .rk-step small { font: 600 9px var(--mono); }
 .rk-step.cur { border-color: var(--rc); box-shadow: 0 0 16px -4px var(--rc); background: color-mix(in srgb, var(--rc) 12%, var(--bg2)); }
+
+/* ---------- Coach : bilan du soir et profil à envoyer ---------- */
+.bilan-card { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; background: color-mix(in srgb, var(--ember) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--ember) 55%, var(--line)); border-radius: 18px; padding: 14px 16px; color: var(--text); margin-bottom: 22px; }
+.bilan-card span { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.bilan-card small { font: 600 11px var(--mono); letter-spacing: 2px; color: var(--gold); }
+.bilan-card b { font: 700 16px var(--display); }
+.bilan-card em { font-style: normal; font-size: 13px; color: var(--muted); }
+.bilan-card > .ico { width: 20px; height: 20px; color: var(--gold); }
+.miss-why .btn.on { border: 1px solid var(--gold); color: var(--gold); }
+.bilan-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.bilan-sum p { background: var(--card2); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+.bilan-sum b { font: 600 11px var(--mono); letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+.bilan-sum span { font: 700 22px var(--display); }
+.bilan-tips { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.bilan-tips p { font-size: 14px; line-height: 1.45; display: flex; gap: 8px; }
+.bilan-tips .ico { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--gold); }
+.coach-txt { width: 100%; height: 260px; margin-top: 14px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 10px; font: 12px/1.5 var(--mono); resize: none; }
