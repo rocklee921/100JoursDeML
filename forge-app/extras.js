@@ -545,12 +545,18 @@ function missionBoard(todo) {
 // Le pont natif n'expose pas registerPlugin (réservé au paquet @capacitor/core) : on passe par nativePromise.
 const widgetBridge = NATIVE && window.Capacitor.nativePromise ? { update: (o) => window.Capacitor.nativePromise("WidgetBridge", "update", o) } : null;
 let lastWidget = "";
+// Titre court pour l'écran verrouillé : on garde le cœur de la quête (« Manger une portion de protéines à chaque repas » devient « Manger une portion de protéines »).
+function widgetTitle(t) {
+  let s = String(t).replace(/\s*\(.*?\)/g, "").split(/\s*[:;]\s|\s(?:à chaque|chaque|pendant|avant de|avant|après|sans|pour|dès|dès que)\s/i)[0].trim();
+  if (s.length > 32) { s = s.slice(0, 32); s = s.slice(0, s.lastIndexOf(" ") > 16 ? s.lastIndexOf(" ") : 32).replace(/\s+(de|des|du|la|le|les|à|a|au|et|en|un|une|avec|sur|ton|ta|tes|mon|ma|mes)$/i, ""); }
+  return s || String(t).slice(0, 32);
+}
 function syncWidget() {
   if (!widgetBridge || !state) return;
   const d = today(), all = questsFor(d), done = doneOn(d), L = levelInfo(totalXp());
   // Avec les missions prioritaires : elles passent en tête du widget, la première devient la mission principale.
   const P = typeof prioOf === "function" && prioOf(d), order = P ? [...P.map((id) => all.find((q) => q.id === id)).filter(Boolean), ...all.filter((q) => !P.includes(q.id))] : all, main = P ? order[0] : mainMissionOf(all);
-  const mission = (q) => ({ id: q.id, title: q.title, xp: q.xp, done: done.includes(q.id), prio: !!(P && P.includes(q.id)) });
+  const mission = (q) => ({ id: q.id, title: widgetTitle(q.title), xp: q.xp, done: done.includes(q.id), prio: !!(P && P.includes(q.id)) });
   const n = all.filter((q) => done.includes(q.id)).length, m = dailySecret(), found = secretDone();
   const json = JSON.stringify({
     ymd: d, day: Math.min(dayNumber(), CHALLENGE_DAYS), total: CHALLENGE_DAYS, pct: all.length ? Math.round((n / all.length) * 100) : 0,

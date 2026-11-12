@@ -163,12 +163,12 @@ struct DayRow: View {
             HStack(spacing: 9) {
                 Image(systemName: q.main ? "diamond.fill" : "circle.fill")
                     .font(.system(size: q.main ? 11 : 7, weight: .black)).foregroundStyle(q.main ? DayInk.gold : Palette.cyan).frame(width: 12)
-                Text(q.title).font(.system(size: big ? 17 : 16, weight: q.main ? .heavy : .semibold)).foregroundStyle(Palette.text)
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                Text(q.title).font(.system(size: big ? 17 : 15, weight: q.main ? .heavy : .semibold)).foregroundStyle(Palette.text)
+                    .lineLimit(1).minimumScaleFactor(0.75)
                 Spacer(minLength: 4)
-                Image(systemName: "circle").font(.system(size: 21, weight: .medium)).foregroundStyle((q.main ? DayInk.gold : Palette.cyan).opacity(0.9))
+                Image(systemName: "circle").font(.system(size: big ? 21 : 19, weight: .medium)).foregroundStyle((q.main ? DayInk.gold : Palette.cyan).opacity(0.9))
             }
-            .padding(.vertical, 3)
+            .padding(.vertical, big ? 3 : 2)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -186,11 +186,12 @@ struct DayLockView: View {
     var sideCount: Int { max(sides.count, state.count - mains.count) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        // L'écran verrouillé coupe au-delà d'environ 160 points : en-tête, barre et 3 quêtes au plus.
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Text("[SYSTÈME] JOUR \(state.day)").font(.system(size: 12, weight: .black)).foregroundStyle(Palette.cyan)
-                if !state.chapter.isEmpty { Text(state.chapter.uppercased()).font(.system(size: 10, weight: .heavy)).foregroundStyle(Palette.muted).lineLimit(1) }
                 Spacer(minLength: 0)
+                if todo.count > 3 { Text("+\(todo.count - 3)").foregroundStyle(Palette.muted) }
                 Label("\(mainDone)/\(mains.count)", systemImage: "diamond.fill").foregroundStyle(DayInk.gold)
                 Label("\(sideDone)/\(sideCount)", systemImage: "circle.fill").foregroundStyle(Palette.cyan)
             }
@@ -199,7 +200,7 @@ struct DayLockView: View {
             // Une case par quête : principales en or, secondaires en bleu, faites en vert.
             HStack(spacing: 3) {
                 ForEach(Array((mains + sides).enumerated()), id: \.offset) { _, q in
-                    Capsule().fill(q.done ? DayInk.green : (q.main ? DayInk.gold : Palette.cyan).opacity(0.3)).frame(height: 5)
+                    Capsule().fill(q.done ? DayInk.green : (q.main ? DayInk.gold : Palette.cyan).opacity(0.3)).frame(height: 4)
                 }
             }
             if todo.isEmpty {
@@ -212,17 +213,13 @@ struct DayLockView: View {
                 }
                 .padding(.vertical, 6)
             } else {
-                if mains.allSatisfy(\.done) {
-                    Label("Principales accomplies", systemImage: "checkmark.seal.fill").font(.system(size: 12, weight: .heavy)).foregroundStyle(DayInk.green)
-                }
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(todo.prefix(mains.allSatisfy(\.done) ? 3 : 4), id: \.id) { q in DayRow(q: q) }
+                    ForEach(todo.prefix(3), id: \.id) { q in DayRow(q: q) }
                 }
-                if todo.count > 4 { Text("+\(todo.count - 4) dans l'appli").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.muted) }
             }
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 11)
+        .padding(.vertical, 10)
     }
 }
 
