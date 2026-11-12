@@ -1,0 +1,50 @@
+// Tests rapides sans navigateur : découpage de « Ta journée » et titres courts du widget.
+// Lancer : node --test tests/
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const root = new URL("..", import.meta.url).pathname;
+function load(files, extra = "") {
+  const ctx = { console, Date, Math, JSON, RegExp, String, Number, Array, Object, setTimeout: () => 0,
+    pad: (n) => String(n).padStart(2, "0"), state: null, today: () => "2026-11-12", actions: {}, missionBoard: () => "", prioOf: () => [],
+    document: { addEventListener() {}, getElementById: () => null, querySelectorAll: () => [] }, window: {}, NATIVE: false };
+  vm.createContext(ctx);
+  for (const f of files) vm.runInContext(fs.readFileSync(root + f, "utf8"), ctx, { filename: f });
+  if (extra) vm.runInContext(extra, ctx);
+  return ctx;
+}
+const J = load(["journee.js"], "this.planDump = planDump; this.planKind = planKind;");
+// Les objets créés dans le bac à sable vm ne sont pas « égaux » aux nôtres : on les recopie.
+const plain = (x) => JSON.parse(JSON.stringify(x));
+const day = (t) => plain(J.planDump(t).items.map((i) => [i.time || i.when || "", i.t, J.planKind(i.t)[0]]));
+
+test("Ta journée : une phrase dictée devient une quête par tâche", () => {
+  const r = day("Jeudi , le soir jv à la salle avec mon pote et sinon la journée je vais avancer sur l’appli soul leveling , faire la prière manger tt ça , réfléchir à améliorer igor , je dois faire mon marketing d’igor journalier : post tiktok et voilà");
+  assert.deepEqual(r.map((x) => x[1]), ["Aller à la salle avec mon pote", "Avancer sur l’appli soul leveling", "Faire la prière", "Manger", "Réfléchir à améliorer igor", "Faire mon marketing d’igor journalier : post tiktok"]);
+  assert.equal(r[0][0], "Ce soir");
+  assert.deepEqual(r.map((x) => x[2]), ["sport", "project", "faith", "meal", "project", "project"]);
+});
+
+test("Ta journée : repos, prénoms et heures avec accents", () => {
+  const D = plain(J.planDump("repos aujourd'hui, je vois Léa, on mange chez elle puis on court, vers 21h hôpital pour les médicaments de ma sœur"));
+  assert.equal(D.rest, true);
+  assert.deepEqual(D.items.map((i) => i.t), ["Voir Léa", "Manger chez Léa", "Courir", "Hôpital pour les médicaments de ma sœur"]);
+  assert.equal(D.items[3].time, "21:00");
+});
+
+test("Ta journée : une heure ou un moment seul s'accroche à la tâche suivante", () => {
+  assert.deepEqual(day("À 21h, appeler maman"), [["21:00", "Appeler maman", "task"]]);
+  assert.deepEqual(day("ce matin réviser les maths et cet aprem aller à la banque"), [["Ce matin", "Réviser les maths", "learn"], ["Cet après-midi", "Aller à la banque", "task"]]);
+  assert.deepEqual(day("2h de révisions"), [["", "2h de révisions", "learn"]]);
+});
+
+test("Widget : titres courts pour l'écran verrouillé", () => {
+  const src = fs.readFileSync(root + "extras.js", "utf8").match(/function widgetTitle[\s\S]*?\n}\n/)[0];
+  const W = vm.runInNewContext(src + "; widgetTitle");
+  assert.equal(W("Manger une portion de protéines à chaque repas"), "Manger une portion de protéines");
+  assert.equal(W("Zéro boisson sucrée"), "Zéro boisson sucrée");
+  assert.equal(W("Lire 10 pages avant de dormir (sans écran)"), "Lire 10 pages");
+  for (const t of ["Faire mon marketing d’igor journalier : post tiktok", "Une très longue quête qui ne s'arrête jamais vraiment de parler"]) assert.ok(W(t).length <= 32, t);
+});

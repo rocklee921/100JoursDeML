@@ -31,7 +31,18 @@ public class SoulStorePlugin: CAPPlugin, CAPBridgedPlugin {
         Task {
             do {
                 let list = try await Product.products(for: ids)
-                call.resolve(["products": list.map { ["id": $0.id, "price": $0.displayPrice, "name": $0.displayName] }])
+                var out: [[String: Any]] = []
+                for p in list {
+                    // Essai gratuit réglé dans App Store Connect (offre de lancement) et droit d'en profiter (une fois par groupe).
+                    var trialDays = 0
+                    if let offer = p.subscription?.introductoryOffer, offer.paymentMode == .freeTrial {
+                        let u = offer.period.unit
+                        trialDays = offer.period.value * (u == .day ? 1 : u == .week ? 7 : u == .month ? 30 : 365)
+                    }
+                    let eligible = await p.subscription?.isEligibleForIntroOffer ?? false
+                    out.append(["id": p.id, "price": p.displayPrice, "name": p.displayName, "trialDays": trialDays, "eligible": eligible])
+                }
+                call.resolve(["products": out])
             } catch { call.reject("Produits indisponibles") }
         }
     }

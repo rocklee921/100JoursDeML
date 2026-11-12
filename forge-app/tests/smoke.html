@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Soul Leveling · parcours de test</title></head>
+<body>
+<!-- Parcours complet dans un vrai navigateur : nouvelle joueuse (inscription courte), Ta journée, Soul Pro, mesure, ancien compte.
+     Lancé par tests/run.sh dans Chrome sans fenêtre ; le résultat s'écrit dans <pre id="out"> (SMOKE OK ou SMOKE FAIL). -->
+<pre id="out">SMOKE RUNNING</pre>
+<iframe id="app" style="width:390px;height:844px;border:0"></iframe>
+<script src="drive.js"></script>
+<script>
+const out = document.getElementById("out");
+const results = [];
+const check = (name, ok, info = "") => results.push(`${ok ? "ok  " : "FAIL"} ${name}${info ? " · " + info : ""}`);
+(async () => {
+  try {
+    // 1. Nouvelle joueuse : inscription courte, accueil simple, héroïne.
+    let w = await boot(true);
+    check("écran d'accueil sans compte", !w.__t().state && w.__t().ui.screen === "welcome");
+    await signup(w); w.document.querySelectorAll(".modal, .se-reward").forEach((e) => e.remove());
+    check("compte créé en mode court", !!w.__t().state && w.__t().state.startMode === "short", w.__t().state ? w.__t().state.startMode : "pas de compte, écran " + w.__t().ui.screen + " " + [...w.document.querySelectorAll("[data-action]")].map((b) => b.dataset.action).slice(0, 12).join(","));
+    check("6 écrans d'inscription", w.quizSteps().length === 6, String(w.quizSteps().length));
+    w.__t().ui.tab = "quests"; w.eval("render()"); await wait(200);
+    check("accueil affiché", !!w.document.querySelector(".tabbar"));
+    check("Guilde fermée au niveau 1", !!w.document.querySelector('.tabbar [data-v="guild"].disco-tab'));
+    check("question du Système sur l'accueil", !!w.document.querySelector(".ask-card"));
+    check("textes accordés au féminin", w.eval("heroGender()") === "woman");
+    // 2. Ta journée : la phrase devient plusieurs quêtes.
+    w.__t().ui.planEdit = true; w.eval("render()"); await wait(100);
+    w.document.getElementById("planIn").value = "ce soir salle avec Sam, avancer sur mon projet, appeler maman à 18h";
+    w.__t().actions.planadd(); await wait(150);
+    const plans = w.eval("questsFor(today())").filter((q) => q.id.startsWith("pl-")).map((q) => q.title);
+    check("Ta journée découpe en 3 quêtes", plans.length === 3, plans.join(" | "));
+    // 3. Soul Pro : l'offre s'ouvre, rien n'est vendu tant que l'abonnement est éteint.
+    w.eval('openPaywall()'); await wait(100);
+    check("écran Soul Pro", !!w.document.querySelector(".paywall .pw-cta"));
+    check("essai gratuit affiché", !!w.document.querySelector(".paywall .pw-trial"));
+    w.__t().actions.pwclose();
+    // Le bon moment : jamais au jour 1, même si l'offre était ouverte.
+    w.__t().ui.proMomentTest = true; w.eval("proMoment()");
+    check("pas d'offre au jour 1", !w.document.querySelector(".paywall"));
+    w.eval('openPaywall("moment")');
+    check("offre du bon moment", /Ta progression reste gratuite/.test(w.document.querySelector(".paywall .pw-why")?.textContent || ""));
+    w.__t().actions.pwclose(); w.__t().ui.proMomentTest = false;
+    // 4. Mesure anonyme : rien dans la file une fois coupée.
+    w.__t().actions.mesure(); w.eval('track("open")');
+    check("mesure coupée = rien d'enregistré", !w.eval('mesOn()') && w.eval('mesQueue()').length === 0);
+    w.__t().actions.mesure();
+    // 5. Ancien compte : tout reste ouvert, héros masculin.
+    const S = JSON.parse(JSON.stringify(w.__t().state)); S.startMode = "full"; S.unlockMode = "all"; delete S.answers.gender; delete S.plan;
+    localStorage.setItem(STORAGE, JSON.stringify(S));
+    w = await boot(false);
+    w.__t().ui.tab = "quests"; w.eval("render()"); await wait(150);
+    check("ancien compte : onglets ouverts", !!w.__t().state && !w.document.querySelector(".tabbar .disco-tab"));
+    for (const t of ["tools", "guild", "path", "profile", "quests"]) { w.__t().ui.tab = t; w.eval("render()"); await wait(60); }
+    check("tous les onglets s'affichent", true);
+  } catch (e) { errors.push("scénario : " + (e && e.stack || e)); }
+  const ignored = /vibrate|ResizeObserver/;
+  const real = errors.filter((e) => !ignored.test(e));
+  real.forEach((e) => check("erreur JavaScript", false, e));
+  const ok = results.every((r) => r.startsWith("ok"));
+  out.textContent = `${ok ? "SMOKE OK" : "SMOKE FAIL"}\n${results.join("\n")}`;
+})();
+</script>
+</body></html>

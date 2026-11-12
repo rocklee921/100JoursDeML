@@ -27,6 +27,8 @@ function track(name, props = {}) {
 let mesBusy = false;
 async function mesFlush() {
   const cfg = window.SOUL_CONFIG || {};
+  // Essais sur ordinateur et tests automatiques : rien ne part vers les vrais chiffres.
+  if (!NATIVE && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
   if (mesBusy || !mesOn() || !cfg.supabaseUrl || !cfg.supabaseAnonKey || !navigator.onLine) return;
   const q = mesQueue(); if (!q.length) return;
   mesBusy = true;

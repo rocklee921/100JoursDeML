@@ -2564,7 +2564,8 @@ document.addEventListener("visibilitychange", () => {
 
 scheduleReminders();
 
-if ("serviceWorker" in navigator && location.protocol !== "file:") {
+// Pas de cache hors ligne pendant les tests automatiques (127.0.0.1) : chaque test repart des fichiers du disque.
+if ("serviceWorker" in navigator && location.protocol !== "file:" && location.hostname !== "127.0.0.1") {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 

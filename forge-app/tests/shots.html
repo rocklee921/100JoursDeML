@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Soul Leveling · captures App Store</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}iframe{width:100vw;height:100vh;border:0;display:block}</style></head>
+<body>
+<!-- Captures pour la fiche App Store : un joueur au jour 23, toutes ses quêtes faites sauf deux jours, puis l'écran demandé (?s=quests|plan|profile|path|tools|guild).
+     Lancé par tests/shots.sh dans Chrome sans fenêtre, au format iPhone 6,9 pouces. -->
+<iframe id="app"></iframe>
+<script src="drive.js"></script>
+<script>
+(async () => {
+  const screen = new URLSearchParams(location.search).get("s") || "quests";
+  let w = await boot(true);
+  await signup(w, { name: "Kai", gender: "man", focus: ["body", "discipline", "learn"] });
+  const T = () => w.__t();
+  // 22 jours déjà joués : chaque quête faite, sauf deux jours de repos.
+  w.eval(`(() => {
+    state.startDate = addDays(today(), -22); state.unlockMode = "all"; state.startMode = "full";
+    for (let k = 22; k >= 1; k--) { const d = addDays(today(), -k); if (k === 9 || k === 16) continue;
+      state.log[d] = {}; for (const q of questsFor(d)) state.log[d][q.id] = { xp: q.xp, stat: q.stat }; }
+    const d = today(); state.log[d] = {}; questsFor(d).slice(0, 2).forEach((q) => (state.log[d][q.id] = { xp: q.xp, stat: q.stat }));
+    localStorage.setItem("soul.mesure.off", "1"); save();
+  })()`);
+  w = await boot(false);
+  w.document.querySelectorAll(".modal, .se-reward, .levelup").forEach((e) => e.remove());
+  if (screen === "plan") {
+    w.eval(`(() => { const P = planEnsure(); P.items = [{ id: "a1", t: "Aller à la salle avec Sam", time: "", when: "Ce soir" }, { id: "a2", t: "Réviser le chapitre 4", time: "", when: "" }, { id: "a3", t: "Appeler maman", time: "18:00", when: "" }]; ui.planEdit = true; save(); })()`);
+    T().ui.tab = "quests";
+  } else T().ui.tab = screen;
+  // Animations d'entrée coupées : sans fenêtre, Chrome les fige à mi-chemin.
+  w.document.head.insertAdjacentHTML("beforeend", "<style>*,*::before,*::after{animation:none!important;transition:none!important}</style>");
+  w.eval("render()"); await wait(800);
+  w.document.querySelectorAll(".modal, .se-reward, .levelup, .toast").forEach((e) => e.remove());
+  if (screen === "plan") w.document.querySelector(".plan-card")?.scrollIntoView();
+  document.title = "READY";
+})();
+</script>
+</body></html>

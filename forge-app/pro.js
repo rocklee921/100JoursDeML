@@ -7,6 +7,19 @@ const PRO_CFG = {
   products: { year: "com.rocklee921.levelapp.pro.year", month: "com.rocklee921.levelapp.pro.month" },
   prices: { year: "39,99 €", month: "5,99 €", yearPerMonth: "3,33 €", saving: "44 %" },
   free: { ego: 30, chessBoss: 3, lienChapters: 1, plateScans: 3, recipes: 8 },
+  trialDays: 7,        // essai gratuit de l'abonnement annuel (offre de lancement à créer dans App Store Connect)
+};
+// Prix et essai lus chez Apple au démarrage (dans la devise du joueur) ; à défaut, les valeurs ci-dessus.
+let proStore = {};
+async function proLoad() {
+  if (!PRO_CFG.enabled || !NATIVE) return;
+  const r = await proNative("products", { ids: Object.values(PRO_CFG.products) });
+  if (r && r.products) proStore = Object.fromEntries(r.products.map((p) => [p.id, p]));
+}
+const proPlanInfo = (plan) => {
+  const p = proStore[PRO_CFG.products[plan]] || {};
+  const trial = plan === "year" ? (p.id ? (p.eligible ? p.trialDays : 0) : PRO_CFG.trialDays) : 0;
+  return { price: p.price || PRO_CFG.prices[plan], trial };
 };
 // Éteint : tout est ouvert, sauf si l'on simule la version gratuite depuis l'aperçu.
 const isPro = () => !state || (PRO_CFG.enabled ? !!(state.pro && state.pro.active) : state.proPreview !== "free");
@@ -32,23 +45,24 @@ const PRO_WHY = {
 
 function openPaywall(why) {
   document.querySelectorAll(".paywall").forEach((e) => e.remove());
-  const plan = ui.proPlan || "year", live = PRO_CFG.enabled, P = PRO_CFG.prices;
+  const plan = ui.proPlan || "year", live = PRO_CFG.enabled, P = PRO_CFG.prices, Y = proPlanInfo("year"), M = proPlanInfo("month");
   const el = document.createElement("div");
   el.className = "paywall";
   el.innerHTML = `<div class="pw-sheet"><button class="pw-close" data-action="pwclose" aria-label="Fermer">✕</button>
     <div class="pw-hero"><div class="hc-aura"></div><img src="assets/art/hero-s.png" alt=""></div>
     <div class="pw-tag">SOUL PRO</div><h2>Va au bout de ton potentiel.</h2>
-    ${why && PRO_WHY[why] ? `<p class="pw-why">${esc(PRO_WHY[why])}</p>` : ""}
+    ${why === "moment" ? `<p class="pw-why">${esc(proMomentText())}</p>` : why && PRO_WHY[why] ? `<p class="pw-why">${esc(PRO_WHY[why])}</p>` : ""}
     <ul class="pw-perks">${PRO_PERKS.map(([i, t, s]) => `<li>${ico(i)}<span><b>${t}</b><small>${s}</small></span></li>`).join("")}</ul>
     <p class="pw-free">${ico("check")} Ton défi des 100 jours, tes quêtes, ton XP, tes rangs, les boss et tous les outils de base restent gratuits.</p>
     <div class="pw-plans">
-      <button class="pw-plan ${plan === "year" ? "on" : ""}" data-action="pwplan" data-v="year"><em>−${P.saving}</em><b>Annuel</b><span>${P.year} / an</span><small>soit ${P.yearPerMonth} par mois</small></button>
-      <button class="pw-plan ${plan === "month" ? "on" : ""}" data-action="pwplan" data-v="month"><b>Mensuel</b><span>${P.month} / mois</span><small>sans engagement</small></button>
+      <button class="pw-plan ${plan === "year" ? "on" : ""}" data-action="pwplan" data-v="year"><em>${Y.trial ? `${Y.trial} jours offerts` : `−${P.saving}`}</em><b>Annuel</b><span>${Y.price} / an</span><small>soit ${P.yearPerMonth} par mois</small></button>
+      <button class="pw-plan ${plan === "month" ? "on" : ""}" data-action="pwplan" data-v="month"><b>Mensuel</b><span>${M.price} / mois</span><small>sans engagement</small></button>
     </div>
-    <button class="btn primary pw-cta" data-action="pwbuy" ${live ? "" : "disabled"}>${live ? (plan === "year" ? `S'abonner pour ${P.year} par an` : `S'abonner pour ${P.month} par mois`) : "Bientôt disponible"}</button>
+    <button class="btn primary pw-cta" data-action="pwbuy" ${live ? "" : "disabled"}>${!live ? "Bientôt disponible" : plan === "year" ? (Y.trial ? `Essayer ${Y.trial} jours gratuitement` : `S'abonner pour ${Y.price} par an`) : `S'abonner pour ${M.price} par mois`}</button>
+    ${plan === "year" && Y.trial ? `<p class="pw-trial">${ico("check")} ${Y.trial} jours gratuits, puis ${Y.price} par an. Annulable à tout moment dans les réglages de ton compte Apple, sans frais pendant l'essai. On te prévient la veille de la fin.</p>` : ""}
     ${live ? "" : `<p class="pw-soon">Aperçu : l'abonnement ouvrira au lancement officiel. Rien n'est facturé aujourd'hui.</p>`}
     <button class="link pw-restore" data-action="pwrestore">Restaurer mes achats</button>
-    <p class="pw-legal">L'abonnement se renouvelle automatiquement au même prix, sauf résiliation au moins 24 heures avant la fin de la période en cours. Le paiement est débité sur ton compte Apple. Tu gères ou résilies ton abonnement dans les réglages de ton compte Apple. <a href="privacy.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Conditions d'utilisation</a></p></div>`;
+    <p class="pw-legal">${Y.trial ? `L'essai gratuit de ${Y.trial} jours se transforme en abonnement annuel à ${Y.price} s'il n'est pas annulé au moins 24 heures avant sa fin. ` : ""}L'abonnement se renouvelle automatiquement au même prix, sauf résiliation au moins 24 heures avant la fin de la période en cours. Le paiement est débité sur ton compte Apple. Tu gères ou résilies ton abonnement dans les réglages de ton compte Apple. <a href="privacy.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Conditions d'utilisation</a></p></div>`;
   el.addEventListener("click", (e) => { if (e.target === el) el.remove(); });
   document.body.appendChild(el);
   play("system");
@@ -69,7 +83,15 @@ actions.pwplan = (el) => { ui.proPlan = el.dataset.v; openPaywall(); };
 actions.pwbuy = async () => {
   if (!PRO_CFG.enabled) return toast("L'abonnement ouvrira au lancement officiel.");
   const r = await proNative("buy", { id: PRO_CFG.products[ui.proPlan || "year"] });
-  if (r && r.ok) { await proRefresh(); actions.pwclose(); play("levelup"); toast("Bienvenue dans Soul Pro"); render(); }
+  if (r && r.ok) {
+    // Essai gratuit : rappel la veille de la fin, comme promis sur l'écran d'offre.
+    const Y = proPlanInfo("year"), N = typeof plugin === "function" && plugin("LocalNotifications");
+    if ((ui.proPlan || "year") === "year" && Y.trial && N) {
+      const at = new Date(Date.now() + (Y.trial - 1) * 86400000); at.setHours(19, 0, 0, 0);
+      N.schedule({ notifications: [{ id: 399, title: "[SYSTÈME] Ton essai Soul Pro finit demain", body: `Sans action de ta part, l'abonnement annuel démarre à ${Y.price}. Tu peux l'annuler dans les réglages de ton compte Apple.`, schedule: { at, allowWhileIdle: true } }] }).catch(() => {});
+    }
+    await proRefresh(); actions.pwclose(); play("levelup"); toast("Bienvenue dans Soul Pro"); render();
+  }
   else if (r && r.state === "cancelled") return;
   else toast("L'achat n'a pas abouti. Réessaie dans un instant.");
 };
@@ -133,5 +155,25 @@ viewSettings = function () {
     ${PRO_CFG.enabled ? "" : setRow(ico("eye"), "Voir l'appli en version gratuite", "Aperçu des verrous, rien n'est bloqué pour de vrai", toggle(state.proPreview === "free"), 'data-action="propreview"')}</div>`;
   return viewSettingsFlat().replace('<h3 class="set-title">Aide</h3>', `${rows}<h3 class="set-title">Aide</h3>`);
 };
+// ---------- Le bon moment : l'offre arrive après une vraie victoire, jamais au premier jour ni en boucle ----------
+// Au plus 3 fois, espacées d'au moins 7 jours, à partir du jour 3 : la veille validée ou le niveau 4 atteint.
+function proMomentText() {
+  const d = Math.min(dayNumber(), CHALLENGE_DAYS);
+  return `Jour ${d}. Tu tiens ta parole, le Système l'a vu. Ta progression reste gratuite jusqu'au jour 100. Soul Pro t'ouvre le reste de l'aventure${proPlanInfo("year").trial ? `, avec ${proPlanInfo("year").trial} jours pour essayer sans payer` : ""}.`;
+}
+function proMoment() {
+  if (!state || isPro() || !(PRO_CFG.enabled || ui.proMomentTest) || ui.screen !== "app" || ui.tool || ui.tab !== "quests") return;
+  if (document.querySelector(".paywall, .levelup, .se-reward, .modal, .overlay")) return;
+  const O = state.proOffer || { n: 0, last: "" }, d = today();
+  if (O.n >= 3 || dayNumber() < 3 || (O.last && diffDays(O.last, d) < 7)) return;
+  const win = dayValidated(addDays(d, -1)) || levelInfo(totalXp()).lvl >= 4;
+  if (!win) return;
+  state.proOffer = { n: O.n + 1, last: d }; save();
+  openPaywall("moment");
+}
+const proMomentRender = window.render;
+window.render = function (...a) { const r = proMomentRender.apply(this, a); setTimeout(proMoment, 2500); return r; };
+
+setTimeout(proLoad, 1200);
 setTimeout(proRefresh, 1500);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) proRefresh(); });

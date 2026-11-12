@@ -1,0 +1,22 @@
+#!/bin/sh
+# Tous les tests de Soul Leveling : unitaires (Node) puis parcours complet dans Chrome sans fenêtre.
+# Lancer depuis n'importe où : sh forge-app/tests/run.sh
+set -e
+cd "$(dirname "$0")/.."
+node --test tests/ 2>&1 | grep -E "^(✔|✖|ℹ (pass|fail))"
+node --test tests/ > /dev/null 2>&1 || { echo "TESTS UNITAIRES EN ÉCHEC"; exit 1; }
+CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+[ -x "$CHROME" ] || { echo "Chrome absent : parcours complet non lancé"; exit 0; }
+PORT=8765
+# Serveur avec une grande file d'attente : celui par défaut (5 connexions) refusait des scripts au hasard.
+python3 -c "
+import http.server, functools
+class S(http.server.ThreadingHTTPServer): request_queue_size = 128
+S(('127.0.0.1', $PORT), functools.partial(http.server.SimpleHTTPRequestHandler, directory='.')).serve_forever()
+" > /dev/null 2>&1 & SRV=$!
+PROFILE=$(mktemp -d)
+trap 'kill $SRV 2>/dev/null; rm -rf "$PROFILE"' EXIT
+sleep 1
+OUT=$("$CHROME" --headless=new --disable-gpu --user-data-dir="$PROFILE" --virtual-time-budget=30000 --dump-dom "http://127.0.0.1:$PORT/tests/smoke.html" 2>/dev/null | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g')
+echo "$OUT"
+echo "$OUT" | grep -q "SMOKE OK" || { echo "PARCOURS EN ÉCHEC"; exit 1; }
