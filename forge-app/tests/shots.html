@@ -25,12 +25,13 @@
   if (screen === "plan") {
     w.eval(`(() => { const P = planEnsure(); P.items = [{ id: "a1", t: "Aller à la salle avec Sam", time: "", when: "Ce soir" }, { id: "a2", t: "Réviser le chapitre 4", time: "", when: "" }, { id: "a3", t: "Appeler maman", time: "18:00", when: "" }]; ui.planEdit = true; save(); })()`);
     T().ui.tab = "quests";
-  } else T().ui.tab = screen;
+  } else T().ui.tab = screen === "ranks" ? "path" : screen;
   // Animations d'entrée coupées : sans fenêtre, Chrome les fige à mi-chemin.
   w.document.head.insertAdjacentHTML("beforeend", "<style>*,*::before,*::after{animation:none!important;transition:none!important}</style>");
   w.eval("render()"); await wait(800);
   w.document.querySelectorAll(".modal, .se-reward, .levelup, .toast").forEach((e) => e.remove());
   if (screen === "plan") w.document.querySelector(".plan-card")?.scrollIntoView();
+  if (screen === "ranks") w.document.querySelector(".rk")?.scrollIntoView();
   document.title = "READY";
 })();
 </script>

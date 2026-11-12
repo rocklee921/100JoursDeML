@@ -1744,19 +1744,24 @@ function viewPath() {
         return `<div class="badge ${got ? "got" : ""}"><span>${ico(got ? b.ico : "lock")}</span><small>${b.label}</small></div>`;
       }).join(""); })()}</div>
     </section>
-    <section class="card">
-      <h3>Rangs</h3>
-      <div class="ladder">${[...RANKS]
-        .reverse()
-        .map((r) => {
-          const cur = rankFor(L.lvl) === r;
-          const got = L.lvl >= r.min;
-          return `<div class="rung ${cur ? "cur" : ""} ${got ? "got" : "locked"}">
-            ${emblem(r, 52, !got)}
-            <div><b>${r.name}</b><small>${cur ? "Rang actuel · " : ""}Niveau ${r.min}+</small></div></div>`;
-        })
-        .join("")}</div>
-    </section>`;
+    ${rankCard(L)}`;
+}
+
+// Rangs : la forme actuelle du héros en grand, la distance jusqu'au prochain rang, puis le chemin E → S en silhouettes.
+function rankCard(L) {
+  const cur = rankFor(L.lvl), k = RANKS.indexOf(cur), next = RANKS[k + 1];
+  let xpLeft = L.need - L.cur;
+  if (next) for (let l = L.lvl + 1; l < next.min; l++) xpLeft += xpToNext(l);
+  const span = next ? next.min - cur.min : 1, pct = next ? Math.round(((L.lvl - cur.min + L.cur / L.need) / span) * 100) : 100;
+  return `<section class="rk" style="--rc:${cur.color}">
+    <div class="rk-hero"><img src="assets/art/hero-${cur.letter.toLowerCase()}.png" alt=""><span class="rk-letter">${cur.letter}</span></div>
+    <div class="rk-now"><small>RANG ACTUEL</small><b>${esc(cur.name)}</b><em>${esc((typeof HERO_LINES !== "undefined" && HERO_LINES[cur.letter]) || "")}</em></div>
+    ${next ? `<div class="rk-next"><div class="rk-bar"><i style="width:${pct}%"></i></div>
+      <p><span>Rang ${next.letter} · ${esc(next.name)}</span><span>${next.min - L.lvl} niveau${next.min - L.lvl > 1 ? "x" : ""} · ${xpLeft.toLocaleString("fr-FR")} XP</span></p></div>`
+      : `<p class="rk-top">Rang maximal atteint. Tu es une légende.</p>`}
+    <div class="rk-path">${RANKS.map((r, i) => `<button class="rk-step ${i < k ? "got" : i === k ? "cur" : "locked"}" data-action="rankinfo" data-v="${i}" style="--rc:${r.color}">
+      <span class="rk-pic"><img src="assets/art/hero-${r.letter.toLowerCase()}.png" alt="" loading="lazy">${i > k ? `<i>?</i>` : ""}</span><b>${r.letter}</b><small>Niv. ${r.min}</small></button>`).join("")}</div>
+  </section>`;
 }
 
 function viewProfile() {

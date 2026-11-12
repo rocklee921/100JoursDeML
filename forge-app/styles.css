@@ -2345,7 +2345,13 @@ body.calm *, body.calm *::before, body.calm *::after { animation-duration: .001m
 .hq-now-meta .ico { width: 13px; height: 13px; }
 .hq-now h2 { font: 700 21px/1.25 var(--display); }
 .hq-now p { font-size: 14px; color: var(--muted); margin-top: 6px; line-height: 1.45; }
-.hq-now-btns { display: flex; gap: 8px; margin-top: 16px; }
+.hq-now .hq-done { margin: 16px 0 0; padding: 15px; font-size: 13px; letter-spacing: .08em; display: flex; gap: 8px; align-items: center; justify-content: center; }
+.hq-now .hq-done .ico { width: 17px; height: 17px; }
+.hq-now-btns { display: flex; gap: 8px; margin-top: 8px; }
+.hq-now-btns .btn.ghost { flex: 1; display: flex; gap: 6px; align-items: center; justify-content: center; text-transform: none; letter-spacing: 0; font: 500 14px var(--body); color: var(--muted); }
+.hq-now-btns .btn.ghost .ico { width: 16px; height: 16px; }
+.hq-wait b, .hq-clear b { display: block; font: 700 19px var(--display); margin-top: 8px; }
+.hq-wait { border-color: var(--line); }
 .hq-now-btns .btn { width: auto; margin: 0; padding: 15px 14px; font-size: 13px; letter-spacing: .08em; white-space: nowrap; }
 .hq-now-btns .btn.primary { flex: 1; display: flex; gap: 8px; align-items: center; justify-content: center; }
 .hq-now-btns .btn .ico { width: 17px; height: 17px; }
@@ -2373,3 +2379,28 @@ body.calm *, body.calm *::before, body.calm *::after { animation-duration: .001m
 .hq-rule { font-size: 12px; color: var(--muted); margin: 14px 0 22px; display: flex; gap: 6px; align-items: center; }
 .hq-rule .ico { width: 14px; height: 14px; color: var(--ok); }
 .hq-adv { margin-bottom: 22px; }
+
+/* ---------- Rangs : héros actuel, distance au prochain rang, chemin E → S ---------- */
+.rk { position: relative; border: 1px solid color-mix(in srgb, var(--rc) 45%, var(--line)); border-radius: 22px; background: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--rc) 22%, transparent), var(--card) 70%); padding: 18px 16px 16px; margin: 16px 0; overflow: hidden; }
+.rk-hero { position: relative; height: 230px; display: grid; place-items: end center; }
+.rk-hero img { height: 230px; width: auto; max-width: 100%; object-fit: contain; filter: drop-shadow(0 0 24px color-mix(in srgb, var(--rc) 55%, transparent)); }
+.rk-letter { position: absolute; top: 0; right: 4px; font: 800 64px/1 var(--display); color: var(--rc); opacity: .9; text-shadow: 0 0 30px color-mix(in srgb, var(--rc) 70%, transparent); }
+.rk-now { text-align: center; margin-top: 10px; }
+.rk-now small { font: 600 11px var(--mono); letter-spacing: 3px; color: var(--muted); }
+.rk-now b { display: block; font: 800 26px var(--display); color: var(--rc); margin-top: 4px; }
+.rk-now em { font-style: normal; font-size: 13px; color: var(--muted); }
+.rk-next { margin-top: 16px; }
+.rk-bar { height: 8px; border-radius: 4px; background: var(--card2); overflow: hidden; }
+.rk-bar i { display: block; height: 100%; border-radius: 4px; background: var(--rc); box-shadow: 0 0 12px var(--rc); }
+.rk-next p { display: flex; justify-content: space-between; gap: 8px; font: 600 11px var(--mono); color: var(--muted); margin-top: 8px; }
+.rk-top { text-align: center; font-size: 13px; color: var(--muted); margin-top: 12px; }
+.rk-path { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 18px; }
+.rk-step { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 6px 2px 6px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.rk-pic { position: relative; width: 100%; height: 54px; border-radius: 8px; overflow: hidden; }
+.rk-pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 6%; }
+.rk-step.locked .rk-pic img { filter: brightness(0); opacity: .55; }
+.rk-pic i { position: absolute; inset: 0; display: grid; place-items: center; font: 800 18px var(--display); font-style: normal; color: var(--faint); }
+.rk-step b { font: 800 14px var(--display); color: var(--rc); }
+.rk-step.locked b { color: var(--faint); }
+.rk-step small { font: 600 9px var(--mono); }
+.rk-step.cur { border-color: var(--rc); box-shadow: 0 0 16px -4px var(--rc); background: color-mix(in srgb, var(--rc) 12%, var(--bg2)); }

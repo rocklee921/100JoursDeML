@@ -24,7 +24,7 @@ function hqLists(d = today()) {
 // La mission à faire maintenant : celle que le joueur a choisie, sinon la première pas faite dont le moment est arrivé.
 function hqNow(lists, done) {
   const missed = typeof missOf === "function" ? missOf() : {};
-  const open = (q) => !done.includes(q.id) && !missed[q.id];
+  const open = (q) => !done.includes(q.id) && !missed[q.id] && !hqLaterOf(q.id);
   const picked = ui.hqFocus && [...lists.main, ...lists.bonus].find((q) => q.id === ui.hqFocus && open(q));
   if (picked) return picked;
   const now = hqNowMoment(), byMoment = (L) => [...L].filter(open).sort((a, b) => hqParse(a).m - hqParse(b).m);
@@ -51,12 +51,17 @@ function hqBoss() {
 }
 
 function hqNowCard(q) {
-  if (!q) return `<section class="hq-now hq-clear"><small>MAINTENANT</small><b>Tout est fait pour aujourd'hui.</b><p>Repose-toi, le Système te retrouve demain.</p></section>`;
+  if (!q) {
+    const wait = questsFor(today()).filter((x) => hqLaterOf(x.id) && !doneOn(today()).includes(x.id)).sort((a, b) => hqLaterOf(a.id).localeCompare(hqLaterOf(b.id)))[0];
+    if (wait) return `<section class="hq-now hq-wait"><small>PROCHAINE MISSION</small><b>${esc(hqParse(wait).title)}</b><p>À ${hqLaterOf(wait.id).replace(":", "h")}. Le Système te prévient, profite en attendant.</p></section>`;
+    return `<section class="hq-now hq-clear"><small>MAINTENANT</small><b>Tout est fait pour aujourd'hui.</b><p>Repose-toi, le Système te retrouve demain.</p></section>`;
+  }
   const p = hqParse(q), when = p.at || HQ_MOMENTS[p.m], photo = q.proof === "photo";
   return `<section class="hq-now"><small>MAINTENANT</small>
     <div class="hq-now-meta">${esc(when)} · +${q.xp} XP${photo ? ` · ${ico("camera")} photo` : ""}</div>
     <h2>${esc(p.title)}</h2>${q.sub ? `<p>${esc(q.sub)}</p>` : ""}
-    <div class="hq-now-btns"><button class="btn primary" data-action="quest" data-id="${esc(q.id)}">${ico(photo ? "camera" : "check")} C'est fait</button>
+    <button class="btn primary hq-done" data-action="quest" data-id="${esc(q.id)}">${ico(photo ? "camera" : "check")} C'est fait</button>
+    <div class="hq-now-btns"><button class="btn ghost hq-later" data-action="hqlater" data-id="${esc(q.id)}">${ico("timer")} Pas encore</button>
       <button class="btn ghost q-miss" data-action="qmiss" data-id="${esc(q.id)}">Pas réussi</button></div></section>`;
 }
 
@@ -64,7 +69,7 @@ function hqRow(q, done, P, nowId) {
   const p = hqParse(q), ok = done.includes(q.id), missed = typeof missOf === "function" && missOf()[q.id];
   return `<div class="hq-row ${ok ? "done" : ""} ${q.id === nowId ? "cur" : ""}" data-id="${esc(q.id)}">
     <button class="hq-check" data-action="quest" data-id="${esc(q.id)}" aria-label="${ok ? "Annuler" : "Valider"} ${esc(p.title)}">${ok ? ico("check") : ""}</button>
-    <button class="hq-title" data-action="hqfocus" data-id="${esc(q.id)}">${p.at ? `<em>${p.at}</em>` : ""}${esc(p.title)}${missed && !ok ? `<small>pas réussi, noté</small>` : ""}</button>
+    <button class="hq-title" data-action="hqfocus" data-id="${esc(q.id)}">${p.at ? `<em>${p.at}</em>` : !ok && hqLaterOf(q.id) ? `<em>${hqLaterOf(q.id).replace(":", "h")}</em>` : ""}${esc(p.title)}${missed && !ok ? `<small>pas réussi, noté</small>` : ""}</button>
     ${P && P.includes(q.id) ? `<i class="hq-prio" aria-label="Mission qui valide la journée">◆</i>` : ""}</div>`;
 }
 
@@ -87,13 +92,62 @@ viewQuests = function () {
     ${ui.planEdit ? planCard() : ""}
     ${hqNowCard(nowQ)}
     ${hqDay(lists, done, nowQ)}
-    ${typeof askCard === "function" ? askCard() : ""}`;
+    ${typeof askCard === "function" ? askCard() : ""}
+    ${ui.hqLater ? hqLaterSheet() : ""}`;
 };
 actions.hqfocus = (el) => { ui.hqFocus = el.dataset.id; vibrate(8); render(); document.querySelector(".hq-now")?.scrollIntoView({ behavior: "smooth", block: "center" }); };
 actions.hqbonus = () => { ui.hqBonus = !ui.hqBonus; render(); };
 // Mission faite : la carte « Maintenant » passe à la suivante.
 const questHq = actions.quest;
 actions.quest = (el) => { if (ui.hqFocus === el.dataset.id) ui.hqFocus = null; questHq(el); };
+
+// ---------- « Pas encore » : la quête attend son heure, avec un rappel à ce moment-là ----------
+// state.later = { date, items: { id: "17:00" } } ; elle revient dans « Maintenant » quand l'heure arrive.
+function hqLaterOf(id) {
+  const L = state.later;
+  if (!L || L.date !== today() || !L.items[id]) return "";
+  const n = new Date(), t = L.items[id];
+  return t > `${pad(n.getHours())}:${pad(n.getMinutes())}` ? t : "";
+}
+function hqLaterChoices() {
+  const n = new Date(), h = n.getHours(), out = [];
+  const add = (t, label) => { if (t > `${pad(h)}:${pad(n.getMinutes())}` && !out.some((o) => o[0] === t)) out.push([t, label]); };
+  add(`${pad(Math.min(23, h + 1))}:${pad(n.getMinutes() < 30 ? 0 : 30)}`, "Dans 1 h");
+  [12, 17, 18, 20].forEach((x) => add(`${pad(x)}:00`, `${x}h`));
+  return out.slice(0, 4);
+}
+function hqLaterSheet() {
+  const q = questsFor(today()).find((x) => x.id === ui.hqLater);
+  if (!q) return "";
+  return `<div class="modal" data-action="hqlaterclose"><div class="sheet miss-sheet" data-action="noop"><div class="sys-tag">[SYSTÈME] PAS ENCORE</div><h2>${esc(hqParse(q).title)}</h2>
+    <p class="sub">Pas de souci. À quelle heure tu comptes la faire ? Le Système te la rappelle à ce moment-là.</p>
+    <div class="miss-why">${hqLaterChoices().map(([t, n]) => `<button class="btn ghost" data-action="hqlaterset" data-v="${t}">${n}</button>`).join("")}</div>
+    <input class="text-in miss-time" id="laterTime" type="time" value="18:00">
+    <button class="btn primary" data-action="hqlaterset">Cette heure-là</button></div></div>`;
+}
+actions.hqlater = (el) => { ui.hqLater = el.dataset.id; render(); };
+actions.hqlaterclose = () => { ui.hqLater = null; render(); };
+actions.hqlaterset = async (el) => {
+  const t = el.dataset.v || (document.getElementById("laterTime") || {}).value || "18:00", id = ui.hqLater;
+  if (!state.later || state.later.date !== today()) state.later = { date: today(), items: {} };
+  state.later.items[id] = t;
+  if (ui.hqFocus === id) ui.hqFocus = null;
+  ui.hqLater = null; save(); vibrate(10); render();
+  toast(`${ico("timer")} Rappel à ${t.replace(":", "h")}`);
+  if (typeof track === "function") track("quest_later", { q: id.startsWith("pl-") ? "plan" : id });
+  const N = plugin("LocalNotifications"), q = questsFor(today()).find((x) => x.id === id);
+  if (!N || !q) return;
+  const [hh, mm] = t.split(":").map(Number), at = new Date(); at.setHours(hh, mm, 0, 0);
+  if (at <= new Date()) return;
+  await N.requestPermissions().catch(() => {});
+  await N.schedule({ notifications: [{ id: 340 + (Object.keys(state.later.items).indexOf(id) % 20), title: "[SYSTÈME] C'est l'heure", body: hqParse(q).title, sound: "default", schedule: { at, allowWhileIdle: true } }] }).catch(() => {});
+};
+
+// Rangs (carte du Parcours) : toucher une étape dit où elle en est.
+actions.rankinfo = (el) => {
+  const r = RANKS[Number(el.dataset.v)], L = levelInfo(totalXp());
+  toast(L.lvl >= r.min ? `Rang ${r.letter} · ${r.name} : atteint` : `Rang ${r.letter} · ${r.name} : au niveau ${r.min}. Sa forme reste secrète jusque-là.`);
+};
 
 // ---------- L'aventure du jour, déplacée dans Parcours ----------
 function hqSecret() {
