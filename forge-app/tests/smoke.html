@@ -51,6 +51,10 @@ const check = (name, ok, info = "") => results.push(`${ok ? "ok  " : "FAIL"} ${n
     w.__t().actions.hqlater({ dataset: { id: first } }); await wait(30);
     await w.__t().actions.hqlaterset({ dataset: { v: "23:59" } }); await wait(50);
     check("Pas encore : la quête attend son heure", w.document.querySelector(".hq-now .hq-later")?.dataset.id !== first && /23h59/.test(w.document.querySelector(`.hq-row[data-id="${first}"]`)?.textContent || ""), first);
+    const second = w.document.querySelector(".hq-now .hq-later")?.dataset.id;
+    w.__t().actions.hqlater({ dataset: { id: second } }); w.__t().actions.hqlaterside(); await wait(30);
+    check("Je sais pas : passe en secondaire", !w.eval("hqLists().main").some((q) => q.id === second) && w.eval("hqLists().bonus").some((q) => q.id === second), second);
+    check("réflexe reconnu comme règle", w.eval(`coachKind({ id: "x", title: "Silence stratégique : 3 secondes avant de répondre" })`) === "rule");
     w.eval("state.later = null; save()");
     w.__t().actions.hqfocus({ dataset: { id: "wake" } }); await wait(50);
     check("toucher une quête la met dans Maintenant", !!w.document.querySelector('.hq-now .q-miss[data-id="wake"]'));

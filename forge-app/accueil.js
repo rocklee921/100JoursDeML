@@ -21,7 +21,9 @@ const hqNowMoment = () => { const h = new Date().getHours(); return h < 12 ? 0 :
 // Missions (celles qui valident la journée, plus ce que le joueur a prévu) et bonus.
 function hqLists(d = today()) {
   const all = questsFor(d).filter((q) => !q.event), P = typeof prioOf === "function" && prioOf(d);
-  const main = P ? all.filter((q) => P.includes(q.id) || q.id.startsWith("pl-")) : all;
+  // « Je sais pas encore » : la quête passe en mission secondaire pour aujourd'hui.
+  const side = (state.later && state.later.date === d && state.later.side) || {};
+  const main = (P ? all.filter((q) => P.includes(q.id) || q.id.startsWith("pl-")) : all).filter((q) => !side[q.id]);
   return { main, bonus: all.filter((q) => !main.includes(q)), P: P || null };
 }
 // La mission à faire maintenant : celle que le joueur a choisie, sinon la première pas faite dont le moment est arrivé.
@@ -86,7 +88,7 @@ function hqDay(lists, done, nowQ) {
   const bonusLeft = lists.bonus.filter((q) => !done.includes(q.id)).length;
   return `<div class="hq-sec"><span>TA JOURNÉE · ${n} SUR ${lists.main.length}</span><button class="link" data-action="planedit">${ico("plus")} Ajouter</button></div>
     ${groups.map(([name, L]) => `<div class="hq-moment">${name}</div>${L.map((q) => hqRow(q, done, lists.P, nowId)).join("")}`).join("")}
-    ${lists.bonus.length ? `<button class="hq-bonus" data-action="hqbonus">${bonusLeft ? `${bonusLeft} quête${bonusLeft > 1 ? "s" : ""} bonus` : "Quêtes bonus faites"}<span>${ico(ui.hqBonus ? "up" : "down")}</span></button>
+    ${lists.bonus.length ? `<button class="hq-bonus" data-action="hqbonus">${bonusLeft ? `${bonusLeft} quête${bonusLeft > 1 ? "s" : ""} secondaire${bonusLeft > 1 ? "s" : ""}` : "Quêtes secondaires faites"}<span>${ico(ui.hqBonus ? "up" : "down")}</span></button>
       ${ui.hqBonus ? lists.bonus.map((q) => hqRow(q, done, lists.P, nowId)).join("") : ""}` : ""}
     ${lists.P ? `<p class="hq-rule">${dayValidated(today()) ? `${ico("check")} Journée validée · +${DAY_BONUS} XP` : `◆ ${lists.P.length} missions marquées = journée validée`}</p>` : ""}`;
 }
@@ -132,10 +134,19 @@ function hqLaterSheet() {
     <p class="sub">Pas de souci. À quelle heure tu comptes la faire ? Le Système te la rappelle à ce moment-là.</p>
     <div class="miss-why">${hqLaterChoices(q).map(([t, n]) => `<button class="btn ghost" data-action="hqlaterset" data-v="${t}">${n}</button>`).join("")}</div>
     <input class="text-in miss-time" id="laterTime" type="time" value="18:00">
-    <button class="btn primary" data-action="hqlaterset">Cette heure-là</button></div></div>`;
+    <button class="btn primary" data-action="hqlaterset">Cette heure-là</button>
+    <button class="link hq-side" data-action="hqlaterside">Je sais pas encore : mets-la en secondaire</button></div></div>`;
 }
 actions.hqlater = (el) => { ui.hqLater = el.dataset.id; render(); };
 actions.hqlaterclose = () => { ui.hqLater = null; render(); };
+actions.hqlaterside = () => {
+  const id = ui.hqLater;
+  if (!state.later || state.later.date !== today()) state.later = { date: today(), items: {} };
+  state.later.side = { ...(state.later.side || {}), [id]: 1 };
+  if (ui.hqFocus === id) ui.hqFocus = null;
+  ui.hqLater = null; ui.hqBonus = true; save(); vibrate(10); render();
+  toast("Rangée dans tes quêtes secondaires. Fais-la quand tu peux.");
+};
 actions.hqlaterset = async (el) => {
   const t = el.dataset.v || (document.getElementById("laterTime") || {}).value || "18:00", id = ui.hqLater;
   if (!state.later || state.later.date !== today()) state.later = { date: today(), items: {} };

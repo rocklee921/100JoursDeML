@@ -1,7 +1,8 @@
 // SOUL LEVELING : le Système en coach. Quêtes concrètes (heures calculées depuis le réveil), conseils précis,
 // règles de la journée validées au bilan du soir, et un export lisible du profil pour l'analyser avec le joueur.
 const hFmt = (t) => { const [h, m] = t.split(":"); return `${Number(h)}h${m === "00" ? "" : m}`; };
-const COACH_RULE = /^(zéro|zero|pas de|pas d'|aucun|aucune|sans |ni |jamais|boire \d)|à chaque repas|(légumes|protéines).*repas/i;
+// Règles : ce qui se tient toute la journée, y compris les réflexes (« Silence stratégique : 3 secondes avant de répondre »).
+const COACH_RULE = /^(zéro|zero|pas de|pas d'|aucun|aucune|sans |ni |jamais|boire \d|silence)|à chaque|chaque fois|avant de répondre|quand tu|(légumes|protéines).*repas/i;
 const COACH_EVENING = /au lit|coucher|avant de dormir|journal|gratitude|réussies|bilan|préparer demain|préparer ton sac|relire tes notes|dépenses/i;
 const COACH_EVENING_IDS = ["noscreen", "bedtime", "stretch", "plan", "journal", "gratitude", "expenses", "st-notes", "st-sac", "pl-rest"];
 // « rule » : se tient toute la journée, se valide le soir. « evening » : à faire en fin de journée.

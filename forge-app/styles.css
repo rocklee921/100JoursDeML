@@ -2421,3 +2421,4 @@ body.calm *, body.calm *::before, body.calm *::after { animation-duration: .001m
 .bilan-tips p { font-size: 14px; line-height: 1.45; display: flex; gap: 8px; }
 .bilan-tips .ico { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--gold); }
 .coach-txt { width: 100%; height: 260px; margin-top: 14px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 10px; font: 12px/1.5 var(--mono); resize: none; }
+.miss-sheet .hq-side { display: block; width: 100%; margin-top: 16px; text-align: center; font-size: 14px; }
