@@ -66,6 +66,34 @@ jobs:
           echo "$APPLE_TEAM_ID" | grep -Eq '^[A-Z0-9]{10}$' || { echo "::error::APPLE_TEAM_ID doit faire 10 caractères (lettres majuscules et chiffres)."; exit 1; }
           sed "s/__TEAM_ID__/$APPLE_TEAM_ID/" mobile/ios/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
 
+      - name: Enregistrer l'iPhone de test dans l'équipe
+        # Apple exige au moins un appareil dans l'équipe pour la signature automatique.
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          DEVICE_UDID: "00008130-001C3DC13604001C"
+          DEVICE_NAME: "iPhone Mohamed"
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check "pyjwt[crypto]==2.10.1" 2>/dev/null || python3 -m pip install --quiet --break-system-packages "pyjwt[crypto]==2.10.1"
+          python3 - <<'PY'
+          import json, os, time, urllib.request, urllib.error, jwt
+          key = open(os.path.join(os.environ["RUNNER_TEMP"], "AuthKey.p8")).read()
+          now = int(time.time())
+          tok = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": now, "exp": now + 600, "aud": "appstoreconnect-v1"},
+                           key, algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"]})
+          H = {"Authorization": "Bearer " + tok, "Content-Type": "application/json"}
+          udid = os.environ["DEVICE_UDID"]
+          req = urllib.request.Request("https://api.appstoreconnect.apple.com/v1/devices?filter[udid]=" + udid, headers=H)
+          if json.load(urllib.request.urlopen(req))["data"]:
+              print("iPhone déjà enregistré."); raise SystemExit(0)
+          body = json.dumps({"data": {"type": "devices", "attributes": {"name": os.environ["DEVICE_NAME"], "platform": "IOS", "udid": udid}}}).encode()
+          try:
+              urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1/devices", data=body, headers=H, method="POST"))
+              print("iPhone enregistré dans l'équipe.")
+          except urllib.error.HTTPError as e:
+              print("::warning::Enregistrement de l'iPhone refusé :", e.code, e.read().decode()[:400])
+          PY
+
       - name: Numéro de build
         run: |
           # Nouvelle appli dans MO LABS : on numérote à partir de 1001.
