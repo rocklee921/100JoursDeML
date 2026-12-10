@@ -22,6 +22,7 @@ concurrency:
 jobs:
   testflight:
     # Mac Intel : les Mac Apple Silicon de GitHub sont souvent saturés.
+    # L'archive est signée provisoirement ; la vraie signature App Store est faite à l'envoi (signature cloud d'Apple).
     runs-on: ${{ vars.IOS_RUNNER || 'macos-15-intel' }}
     timeout-minutes: 60
     env:
@@ -87,8 +88,10 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGN_STYLE=Automatic \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            CODE_SIGNING_REQUIRED=NO \
             CURRENT_PROJECT_VERSION="$BUILD" \
             | tail -n 60
           test -d "$RUNNER_TEMP/App.xcarchive" || { echo "::error::L'archive n'a pas été créée (voir le journal ci-dessus)."; exit 1; }
