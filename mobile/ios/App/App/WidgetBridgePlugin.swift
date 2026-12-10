@@ -13,7 +13,7 @@ public class WidgetBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func update(_ call: CAPPluginCall) {
         guard let json = call.getString("json"), let data = json.data(using: .utf8),
-              let shared = UserDefaults(suiteName: "group.com.rocklee921.levelapp") else {
+              let shared = UserDefaults(suiteName: "group.com.molabs.soulleveling") else {
             call.reject("Données du widget invalides")
             return
         }
@@ -27,7 +27,7 @@ public class WidgetBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// Missions cochées depuis le widget (« jour|identifiant »), à valider dans l'appli.
     @objc func pending(_ call: CAPPluginCall) {
-        let shared = UserDefaults(suiteName: "group.com.rocklee921.levelapp")
+        let shared = UserDefaults(suiteName: "group.com.molabs.soulleveling")
         let ids = shared?.stringArray(forKey: "pendingDone") ?? []
         shared?.removeObject(forKey: "pendingDone")
         call.resolve(["ids": ids])

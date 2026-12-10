@@ -7,7 +7,7 @@ import WidgetKit
 // Partagé entre l'appli et le widget : la séance en cours, sa Live Activity et le bouton « Terminé ».
 // L'état vit dans le groupe partagé pour que l'écran verrouillé avance même quand l'appli dort.
 
-let seanceGroup = "group.com.rocklee921.levelapp"
+let seanceGroup = "group.com.molabs.soulleveling"
 
 @available(iOS 17.0, *)
 struct SeanceAttributes: ActivityAttributes {

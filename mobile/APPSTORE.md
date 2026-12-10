@@ -29,7 +29,7 @@ SQL Editor → New query → colle le bloc « Suppression de compte » qui se tr
 
 ## D. Sur App Store Connect (https://appstoreconnect.apple.com)
 1. **Mes apps → + → Nouvelle app** : nom « Soul Leveling », langue Français, identifiant
-   `com.rocklee921.levelapp`, SKU `soulleveling1`.
+   `com.molabs.soulleveling`, SKU `soulleveling1`.
 2. Remplis : sous-titre, description, mots-clés, captures d'écran (iPhone 6,7 pouces),
    **URL de confidentialité** : `https://rocklee921.github.io/100JoursDeML/privacy.html`.
 3. **Confidentialité de l'app** : email, nom d'utilisateur, contenu créé (« liés à l'utilisateur »,
@@ -56,6 +56,7 @@ sur TestFlight, à chaque fusion dans `main` ou à la demande (onglet **Actions*
    - `ASC_KEY_ID` : l'ID de clé
    - `ASC_ISSUER_ID` : l'Issuer ID
    - `ASC_KEY_P8` : tout le contenu du fichier `.p8` (ouvre-le avec TextEdit, copie tout).
+   - `APPLE_TEAM_ID` : le Team ID de MO LABS (developer.apple.com → Membership, 10 caractères).
 3. Onglet **Actions** > « Soul Leveling — iPhone (TestFlight) » > **Run workflow**.
 
 Les builds du cloud sont numérotés à partir de 1001, au-dessus des builds faits à la main.

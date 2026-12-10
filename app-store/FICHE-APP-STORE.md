@@ -88,7 +88,7 @@ Pour les refaire après un changement d'interface : `sh forge-app/tests/shots.sh
 
 L'appli fonctionne sans compte : l'inscription pose 6 questions, puis le défi commence.
 Pour tout voir sans attendre de monter de niveau : Profil, Réglages, « Tout débloquer maintenant ».
-Soul Pro : produits `com.rocklee921.levelapp.pro.year` (essai de 7 jours) et `com.rocklee921.levelapp.pro.month`. Aucun XP ni avantage de progression n'est vendu.
+Soul Pro : produits `com.molabs.soulleveling.pro.year` (essai de 7 jours) et `com.molabs.soulleveling.pro.month`. Aucun XP ni avantage de progression n'est vendu.
 
 ## Avant d'appuyer sur « Envoyer pour vérification »
 

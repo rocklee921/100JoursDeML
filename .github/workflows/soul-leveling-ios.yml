@@ -5,6 +5,7 @@
 #   ASC_KEY_ID      identifiant de la clé API App Store Connect (10 caractères)
 #   ASC_ISSUER_ID   Issuer ID affiché en haut de la page des clés API
 #   ASC_KEY_P8      contenu complet du fichier AuthKey_XXXXXXXXXX.p8
+#   APPLE_TEAM_ID   Team ID de l'équipe MO LABS (developer.apple.com > Membership, 10 caractères)
 # La clé doit avoir le rôle « Admin » pour qu'Apple crée les certificats et profils tout seul.
 name: Soul Leveling — iPhone (TestFlight)
 
@@ -51,22 +52,26 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
             [ -n "${!v}" ] || { echo "::error::Secret $v manquant (Settings > Secrets and variables > Actions)."; exit 1; }
           done
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
           grep -q "BEGIN PRIVATE KEY" "$RUNNER_TEMP/AuthKey.p8" || { echo "::error::ASC_KEY_P8 doit contenir tout le fichier .p8, lignes BEGIN et END comprises."; exit 1; }
+          echo "$APPLE_TEAM_ID" | grep -Eq '^[A-Z0-9]{10}$' || { echo "::error::APPLE_TEAM_ID doit faire 10 caractères (lettres majuscules et chiffres)."; exit 1; }
+          sed "s/__TEAM_ID__/$APPLE_TEAM_ID/" mobile/ios/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
 
       - name: Numéro de build
         run: |
-          # Toujours au-dessus des builds faits à la main sur le Mac (jusqu'à 54).
+          # Nouvelle appli dans MO LABS : on numérote à partir de 1001.
           echo "BUILD=$((1000 + BUILD_NUMBER))" >> "$GITHUB_ENV"
 
       - name: Fabriquer l'archive
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           xcodebuild archive \
             -project mobile/ios/App/App.xcodeproj \
@@ -78,6 +83,7 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CURRENT_PROJECT_VERSION="$BUILD" \
             | tail -n 60
           test -d "$RUNNER_TEMP/App.xcarchive" || { echo "::error::L'archive n'a pas été créée (voir le journal ci-dessus)."; exit 1; }
@@ -89,7 +95,7 @@ jobs:
         run: |
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            -exportOptionsPlist mobile/ios/ExportOptions.plist \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \

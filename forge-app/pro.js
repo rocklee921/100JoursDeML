@@ -4,7 +4,7 @@
 const PRO_CFG = {
   enabled: false,      // true : les verrous et l'achat s'activent (après l'ouverture de l'abonnement chez Apple)
   preview: true,       // true : l'écran d'offre est visible dans les réglages, pour le relire avant le lancement
-  products: { year: "com.rocklee921.levelapp.pro.year", month: "com.rocklee921.levelapp.pro.month" },
+  products: { year: "com.molabs.soulleveling.pro.year", month: "com.molabs.soulleveling.pro.month" },
   prices: { year: "39,99 €", month: "5,99 €", yearPerMonth: "3,33 €", saving: "44 %" },
   free: { ego: 30, chessBoss: 3, lienChapters: 1, plateScans: 3, recipes: 8 },
   trialDays: 7,        // essai gratuit de l'abonnement annuel (offre de lancement à créer dans App Store Connect)

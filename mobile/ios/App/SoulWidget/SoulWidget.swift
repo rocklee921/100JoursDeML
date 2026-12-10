@@ -4,7 +4,7 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-let appGroup = "group.com.rocklee921.levelapp"
+let appGroup = "group.com.molabs.soulleveling"
 
 // MARK: - Données envoyées par l'appli
 

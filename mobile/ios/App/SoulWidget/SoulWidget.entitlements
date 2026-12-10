@@ -4,7 +4,7 @@
 <dict>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.rocklee921.levelapp</string>
+		<string>group.com.molabs.soulleveling</string>
 	</array>
 </dict>
 </plist>
