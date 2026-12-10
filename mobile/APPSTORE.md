@@ -52,7 +52,7 @@ sur TestFlight, à chaque fusion dans `main` ou à la demande (onglet **Actions*
    > **+** : nom « GitHub Soul Leveling », accès **Admin** > **Générer**. Télécharge le fichier `.p8`
    (une seule fois possible) et note l'**ID de clé** et l'**Issuer ID**.
 2. GitHub > dépôt `100JoursDeML` > **Settings** > **Secrets and variables** > **Actions** >
-   **New repository secret**, trois fois :
+   **New repository secret**, quatre fois :
    - `ASC_KEY_ID` : l'ID de clé
    - `ASC_ISSUER_ID` : l'Issuer ID
    - `ASC_KEY_P8` : tout le contenu du fichier `.p8` (ouvre-le avec TextEdit, copie tout).
