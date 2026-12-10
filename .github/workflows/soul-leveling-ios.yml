@@ -66,7 +66,7 @@ jobs:
           echo "$APPLE_TEAM_ID" | grep -Eq '^[A-Z0-9]{10}$' || { echo "::error::APPLE_TEAM_ID doit faire 10 caractères (lettres majuscules et chiffres)."; exit 1; }
           sed "s/__TEAM_ID__/$APPLE_TEAM_ID/" mobile/ios/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
 
-      - name: Enregistrer l'iPhone de test dans l'équipe
+      - name: Préparer l'équipe Apple (iPhone de test, anciens certificats temporaires)
         # Apple exige au moins un appareil dans l'équipe pour la signature automatique.
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -92,6 +92,15 @@ jobs:
               print("iPhone enregistré dans l'équipe.")
           except urllib.error.HTTPError as e:
               print("::warning::Enregistrement de l'iPhone refusé :", e.code, e.read().decode()[:400])
+          # Les Mac de GitHub sont effacés après chaque fabrication : les certificats de développement
+          # créés par une fabrication précédente (« Created via API ») n'ont plus leur clé. On les retire
+          # pour qu'Xcode en crée un neuf. Les certificats faits à la main et ceux de distribution restent.
+          req = urllib.request.Request("https://api.appstoreconnect.apple.com/v1/certificates?limit=200", headers=H)
+          for c in json.load(urllib.request.urlopen(req))["data"]:
+              a = c["attributes"]
+              if a.get("certificateType") in ("DEVELOPMENT", "IOS_DEVELOPMENT") and "Created via API" in (a.get("displayName") or "") + (a.get("name") or ""):
+                  urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1/certificates/" + c["id"], headers=H, method="DELETE"))
+                  print("Certificat de développement temporaire retiré :", a.get("name"), a.get("expirationDate"))
           PY
 
       - name: Numéro de build
