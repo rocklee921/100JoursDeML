@@ -3,8 +3,8 @@
 # Lancer depuis n'importe où : sh forge-app/tests/run.sh
 set -e
 cd "$(dirname "$0")/.."
-node --test tests/ 2>&1 | grep -E "^(✔|✖|ℹ (pass|fail))"
-node --test tests/ > /dev/null 2>&1 || { echo "TESTS UNITAIRES EN ÉCHEC"; exit 1; }
+node --test --test-reporter=spec tests/*.test.mjs 2>&1 | grep -E "^(✔|✖|ℹ (pass|fail))"
+node --test tests/*.test.mjs > /dev/null 2>&1 || { echo "TESTS UNITAIRES EN ÉCHEC"; exit 1; }
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 [ -x "$CHROME" ] || { echo "Chrome absent : parcours complet non lancé"; exit 0; }
 PORT=8765

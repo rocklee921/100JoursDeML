@@ -1,0 +1,103 @@
+# Fabrique l'appli iPhone Soul Leveling sur un Mac de GitHub et l'envoie sur TestFlight.
+# Aucun Mac personnel n'est nécessaire.
+#
+# Secrets à créer une seule fois (Settings > Secrets and variables > Actions) :
+#   ASC_KEY_ID      identifiant de la clé API App Store Connect (10 caractères)
+#   ASC_ISSUER_ID   Issuer ID affiché en haut de la page des clés API
+#   ASC_KEY_P8      contenu complet du fichier AuthKey_XXXXXXXXXX.p8
+# La clé doit avoir le rôle « Admin » pour qu'Apple crée les certificats et profils tout seul.
+name: Soul Leveling — iPhone (TestFlight)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["forge-app/**", "mobile/**", ".github/workflows/soul-leveling-ios.yml"]
+
+concurrency:
+  group: soul-leveling-ios
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Choisir la dernière version d'Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Tests de l'appli
+        run: sh forge-app/tests/run.sh
+
+      - name: Préparer le projet iPhone
+        working-directory: mobile
+        run: |
+          npm ci
+          node scripts/copy-web.mjs
+          npx cap sync ios
+
+      - name: Vérifier les secrets
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            [ -n "${!v}" ] || { echo "::error::Secret $v manquant (Settings > Secrets and variables > Actions)."; exit 1; }
+          done
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          grep -q "BEGIN PRIVATE KEY" "$RUNNER_TEMP/AuthKey.p8" || { echo "::error::ASC_KEY_P8 doit contenir tout le fichier .p8, lignes BEGIN et END comprises."; exit 1; }
+
+      - name: Numéro de build
+        run: |
+          # Toujours au-dessus des builds faits à la main sur le Mac (jusqu'à 54).
+          echo "BUILD=$((1000 + BUILD_NUMBER))" >> "$GITHUB_ENV"
+
+      - name: Fabriquer l'archive
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          xcodebuild archive \
+            -project mobile/ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD" \
+            | tail -n 60
+          test -d "$RUNNER_TEMP/App.xcarchive" || { echo "::error::L'archive n'a pas été créée (voir le journal ci-dessus)."; exit 1; }
+
+      - name: Envoyer sur TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist mobile/ios/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "### Build $BUILD envoyé sur App Store Connect" >> "$GITHUB_STEP_SUMMARY"
+          echo "Il apparaît dans TestFlight après 5 à 15 minutes de traitement par Apple." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Nettoyer la clé
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
