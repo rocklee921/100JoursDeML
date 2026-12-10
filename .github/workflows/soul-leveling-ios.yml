@@ -58,8 +58,10 @@ jobs:
           for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
             [ -n "${!v}" ] || { echo "::error::Secret $v manquant (Settings > Secrets and variables > Actions)."; exit 1; }
           done
-          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
-          grep -q "BEGIN PRIVATE KEY" "$RUNNER_TEMP/AuthKey.p8" || { echo "::error::ASC_KEY_P8 doit contenir tout le fichier .p8, lignes BEGIN et END comprises."; exit 1; }
+          # La clé collée peut avoir perdu ses lignes BEGIN/END ou ses retours à la ligne : on la reconstruit.
+          BODY=$(printf '%s' "$ASC_KEY_P8" | sed 's/\\n/\n/g; s/-----[A-Z ]*-----//g' | tr -d ' \r\n\t')
+          echo "$BODY" | grep -Eq '^[A-Za-z0-9+/=]{100,}$' || { echo "::error::ASC_KEY_P8 ne ressemble pas au contenu d'un fichier .p8 (${#BODY} caractères utiles). Colle tout le texte du fichier AuthKey_XXXX.p8."; exit 1; }
+          { echo "-----BEGIN PRIVATE KEY-----"; echo "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$RUNNER_TEMP/AuthKey.p8"
           echo "$APPLE_TEAM_ID" | grep -Eq '^[A-Z0-9]{10}$' || { echo "::error::APPLE_TEAM_ID doit faire 10 caractères (lettres majuscules et chiffres)."; exit 1; }
           sed "s/__TEAM_ID__/$APPLE_TEAM_ID/" mobile/ios/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
 
