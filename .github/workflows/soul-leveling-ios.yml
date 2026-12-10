@@ -21,7 +21,8 @@ concurrency:
 
 jobs:
   testflight:
-    runs-on: macos-latest
+    # Mac Intel : les Mac Apple Silicon de GitHub sont souvent saturés.
+    runs-on: ${{ vars.IOS_RUNNER || 'macos-15-intel' }}
     timeout-minutes: 60
     env:
       BUILD_NUMBER: ${{ github.run_number }}
