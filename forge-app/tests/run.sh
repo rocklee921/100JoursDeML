@@ -15,7 +15,7 @@ class S(http.server.ThreadingHTTPServer): request_queue_size = 128
 S(('127.0.0.1', $PORT), functools.partial(http.server.SimpleHTTPRequestHandler, directory='.')).serve_forever()
 " > /dev/null 2>&1 & SRV=$!
 PROFILE=$(mktemp -d)
-trap 'kill $SRV 2>/dev/null; rm -rf "$PROFILE"' EXIT
+trap 'kill $SRV 2>/dev/null; rm -rf "$PROFILE" 2>/dev/null; true' EXIT
 sleep 1
 OUT=$("$CHROME" --headless=new --disable-gpu --user-data-dir="$PROFILE" --virtual-time-budget=30000 --dump-dom "http://127.0.0.1:$PORT/tests/smoke.html" 2>/dev/null | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g')
 echo "$OUT"
