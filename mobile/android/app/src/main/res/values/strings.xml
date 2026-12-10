@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Soul Leveling</string>
+    <string name="title_activity_main">Soul Leveling</string>
+    <string name="package_name">com.molabs.soulleveling</string>
+    <string name="custom_url_scheme">com.molabs.soulleveling</string>
+</resources>

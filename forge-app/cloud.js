@@ -72,7 +72,6 @@ function supabaseApi(sb) {
     async request(from, to) { fail(await sb.from("friendships").insert({ requester: from, addressee: to })); },
     async accept(linkId) { fail(await sb.from("friendships").update({ status: "accepted" }).eq("id", linkId)); },
     async remove(linkId) { fail(await sb.from("friendships").delete().eq("id", linkId)); },
-    async world() { return fail(await sb.from("profiles").select(COLS).order("xp", { ascending: false }).limit(50)); },
     async season(eventId) {
       return fail(await sb.from("season_board").select("*").eq("event_id", eventId).order("days", { ascending: false }).order("xp", { ascending: false }).limit(50));
     },
@@ -159,6 +158,33 @@ async function cloudBoot() {
   }
 }
 
+// ---------- Chasseurs du Système (classements Monde et Saison) ----------
+// Les mêmes chaque jour, avec une XP calée sur le rythme du joueur pour que le classement reste vivant.
+const BOT_HUNTERS = [["kaito_r", "Kaito"], ["yuna_s", "Yuna"], ["ilyes_93", "Ilyes"], ["sora_k", "Sora"], ["ines_lvl", "Inès"], ["ryu_dsc", "Ryu"],
+  ["lena_m", "Léna"], ["adam_rangs", "Adam"], ["mira_9", "Mira"], ["noah_shd", "Noah"], ["aya_rise", "Aya"], ["sami_z", "Sami"],
+  ["kenji_04", "Kenji"], ["lina_qst", "Lina"], ["yanis_s", "Yanis"], ["hana_x", "Hana"], ["rayan_b", "Rayan"], ["emi_lune", "Emi"],
+  ["theo_grd", "Théo"], ["nora_k", "Nora"], ["akira_77", "Akira"], ["sarah_dj", "Sarah"], ["malik_e", "Malik"], ["rin_s", "Rin"],
+  ["lucas_vx", "Lucas"], ["jade_nt", "Jade"], ["haru_m", "Haru"], ["selma_r", "Selma"], ["ren_kz", "Ren"], ["maya_up", "Maya"],
+  ["zak_92", "Zak"], ["koa_lvl", "Koa"], ["amel_s", "Amel"], ["tao_rk", "Tao"], ["nael_j", "Naël"], ["sakura_v", "Sakura"],
+  ["enzo_fz", "Enzo"], ["leila_q", "Leïla"], ["jin_hx", "Jin"], ["chloe_rn", "Chloé"]];
+function botSeed(s) {
+  let h = 2166136261;
+  for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return (h >>> 0) / 4294967296;
+}
+function botHunters() {
+  const day = Math.max(1, dayNumber()), ev = eventAt();
+  const rate = Math.max(120, totalXp() / day);
+  const end = ev.end < today() ? ev.end : today();
+  const evDays = diffDays(ev.start, end) + 1;
+  return BOT_HUNTERS.map(([username, display_name]) => {
+    const a = botSeed(username), b = botSeed(username + today());
+    const xp = Math.round(rate * (0.35 + a * 1.4) * (day + Math.floor(a * 20)) * (0.97 + b * 0.06));
+    return { id: "bot-" + username, username, display_name, xp, rank: rankFor(levelInfo(xp).lvl).letter, bot: true,
+      streak: Math.floor(botSeed(username + "s") * Math.min(day + 10, 45)), days: Math.min(evDays, Math.round(evDays * (0.3 + a * 0.75))) };
+  });
+}
+
 // ---------- Amis & classements ----------
 async function cloudRefresh(board) {
   if (!cloud.user) return;
@@ -171,9 +197,14 @@ async function cloudRefresh(board) {
     cloud.data.friends = links.filter((l) => l.status === "accepted").map((l) => ({ link: l.id, ...people[l.requester === id ? l.addressee : l.requester] })).filter((p) => p.id);
     cloud.data.incoming = links.filter((l) => l.status === "pending" && l.addressee === id).map((l) => ({ link: l.id, ...people[l.requester] })).filter((p) => p.id);
     cloud.data.outgoing = links.filter((l) => l.status === "pending" && l.requester === id).map((l) => ({ link: l.id, ...people[l.addressee] })).filter((p) => p.id);
-    if (board === "world") cloud.data.board = await cloud.api.world();
-    else if (board === "season") cloud.data.board = await cloud.api.season(eventAt().id);
-    else cloud.data.board = [people[id] || cloud.profile, ...cloud.data.friends].filter(Boolean).sort((x, y) => y.xp - x.xp);
+    // Monde et Saison : le joueur et ses amis face aux chasseurs du Système, jamais d'autres joueurs inconnus.
+    const mine = [people[id] || cloud.profile, ...cloud.data.friends].filter(Boolean);
+    if (board === "season") {
+      const ids = new Set(mine.map((p) => p.id));
+      const real = (await cloud.api.season(eventAt().id)).filter((p) => ids.has(p.id));
+      cloud.data.board = [...real, ...botHunters()].sort((x, y) => y.days - x.days || y.xp - x.xp);
+    } else if (board === "world") cloud.data.board = [...mine, ...botHunters()].sort((x, y) => y.xp - x.xp);
+    else cloud.data.board = mine.sort((x, y) => y.xp - x.xp);
     cloud.status = "idle";
   } catch (e) {
     cloud.status = "error";

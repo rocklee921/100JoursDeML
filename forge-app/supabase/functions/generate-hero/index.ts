@@ -25,6 +25,7 @@ const TRAITS: Record<string, Record<string, string>> = {
   build: { slim: "slim build", athletic: "athletic build", strong: "broad muscular build", round: "sturdy rounded build" },
   beard: { none: "", stubble: "light stubble", beard: "a full short beard" },
   glasses: { no: "", yes: "wearing glasses" },
+  jewelry: { none: "", earrings: "small earrings", necklace: "a thin necklace", both: "small earrings and a thin necklace" },
   outfit: { hunter: "a long dark high-collar hunter coat with a leather strap", street: "a hooded streetwear jacket", samurai: "a traditional dark kimono with a haori", sport: "a sleek dark athletic outfit", mage: "a flowing hooded robe" },
 };
 const RANKS: Record<string, string> = {
@@ -41,16 +42,19 @@ function buildPrompt(t: Record<string, unknown>, fromSelfie: boolean) {
   const hair = pick("hair", t.hair);
   const hairColor = ["hijab", "bald"].includes(String(t.hair)) ? "" : pick("hairColor", t.hairColor);
   const look = [pick("gender", t.gender) || "young person", pick("skin", t.skin), hairColor && hair ? `${hairColor} ${hair}` : hair,
-    pick("eyes", t.eyes), pick("build", t.build), pick("beard", t.beard), pick("glasses", t.glasses)].filter(Boolean).join(", ");
+    pick("eyes", t.eyes), pick("build", t.build), pick("beard", t.beard), pick("glasses", t.glasses), pick("jewelry", t.jewelry)].filter(Boolean).join(", ");
   const rank = RANKS[String(t.rank)] || RANKS.E;
   return [
-    "Original black-and-white manga illustration, black ink on cream paper, halftone screentone shading, dramatic shonen style, clean bold line art, strong contrast.",
+    "Original black-and-white Japanese manga panel art in a modern shonen action style, black ink on cream paper. " +
+      "Stylized manga anatomy: larger expressive eyes with sharp highlights, simplified nose and mouth, sharp angular jawline, hair drawn as bold stylized ink strands. " +
+      "Bold variable-weight outlines, flat halftone screentone shading, speed lines, strong contrast. Clearly a hand-drawn manga character, not a realistic or photographic portrait.",
     fromSelfie
-      ? "Redraw the person in the reference photo as a manga hero, keeping their recognizable facial features, face shape, skin tone and hairstyle."
+      ? "Turn the person in the reference photo into a stylized manga hero: keep what makes them recognizable (face shape, skin tone, hairstyle, facial hair) but redraw every feature with manga proportions, never photorealistic."
       : `The hero is a ${look}.`,
     fromSelfie && look ? `Details: ${look}.` : "",
     `Outfit: ${pick("outfit", t.outfit) || TRAITS.outfit.hunter}.`,
     `Determined expression, looking up toward the light, waist-up portrait in 3/4 view, ${rank}.`,
+    pick("jewelry", t.jewelry) ? "Do not add tattoos or any other accessory that was not requested." : "Do not add any earrings, piercings, jewelry, tattoos or accessories that were not requested.",
     "Plain white background, no text, no logo, no frame. Original character, not resembling any existing anime or manga character.",
   ].filter(Boolean).join(" ");
 }

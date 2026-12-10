@@ -1,10 +1,10 @@
 {
-  "appId": "com.rocklee921.levelapp",
+  "appId": "com.molabs.soulleveling",
   "appName": "Soul Leveling",
   "webDir": "www",
   "ios": {
     "contentInset": "never",
-    "backgroundColor": "#050914",
+    "backgroundColor": "#000000",
     "scheme": "Soul Leveling"
   },
   "plugins": {

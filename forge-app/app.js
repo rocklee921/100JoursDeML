@@ -33,18 +33,34 @@ const vibrate = (p) => {
   } else if (navigator.vibrate) navigator.vibrate(p);
 };
 
-// Rappels quotidiens (notifications locales, sans serveur).
+// Programme du Système : réveil, séance, défi, coucher et bilan (notifications locales, sans serveur).
+const REMINDER_IDS = [1, 2, 10, 11, 12, 20, 21, 22];
+const hm = (t, fallback) => (t || fallback).split(":").map(Number);
+const shiftTime = (t, min) => { const [h, m] = hm(t, "07:00"), x = (((h * 60 + m + min) % 1440) + 1440) % 1440; return `${pad(Math.floor(x / 60))}:${pad(x % 60)}`; };
+const bedTime = () => shiftTime(state.answers.wake || "07:00", -8 * 60);
 async function scheduleReminders() {
   const N = plugin("LocalNotifications");
   if (!N || !state) return;
-  await N.cancel({ notifications: [{ id: 1 }, { id: 2 }] }).catch(() => {});
-  if (!state.reminders || !state.reminders.on) return;
-  const [mh, mm] = (state.answers.wake || "07:00").split(":").map(Number);
-  const [eh, em] = (state.reminders.evening || "20:30").split(":").map(Number);
-  await N.schedule({ notifications: [
-    { id: 1, title: "[SYSTÈME] Nouvelle journée", body: "Tes quêtes du jour sont disponibles. Lève-toi, chasseur.", schedule: { on: { hour: mh, minute: mm }, allowWhileIdle: true } },
-    { id: 2, title: "[SYSTÈME] Rappel", body: "Valide tes quêtes avant minuit pour garder ta série.", schedule: { on: { hour: eh, minute: em }, allowWhileIdle: true } },
-  ] });
+  await N.cancel({ notifications: REMINDER_IDS.map((id) => ({ id })) }).catch(() => {});
+  const R = state.reminders, wakeOn = R && R.on && !(R.off || {}).wake;
+  // Vrai réveil (sonne en silencieux) quand l'iPhone le permet ; sinon les 3 notifications prennent le relais.
+  const alarm = (m, o = {}) => (window.Capacitor && window.Capacitor.nativePromise ? window.Capacitor.nativePromise("SystemAlarm", m, o).catch(() => ({ ok: false })) : Promise.resolve({ ok: false }));
+  const [wh, wm] = hm(state.answers.wake, "07:00");
+  const real = wakeOn ? await alarm("set", { hour: wh, minute: wm, title: "Réveil du Système" }) : await alarm("clear");
+  if (R) { const was = R.realAlarm; R.realAlarm = !!(wakeOn && real && real.ok); if (was !== R.realAlarm) { save(); if (ui.tab === "profile") render(); } }
+  if (!R || !R.on) return;
+  const off = R.off || {}, wake = state.answers.wake || "07:00", list = [];
+  const at = (id, t, title, body) => { const [hour, minute] = hm(t, "07:00"); list.push({ id, title, body, sound: "default", schedule: { on: { hour, minute }, allowWhileIdle: true } }); };
+  if (!off.wake && !R.realAlarm) {
+    at(10, wake, "[SYSTÈME] Réveil", "Debout au premier réveil : +20 XP de Discipline. Tes quêtes du jour sont prêtes.");
+    at(11, shiftTime(wake, 3), "[SYSTÈME] Toujours au lit ?", "Pose les pieds par terre. La quête du lever expire bientôt.");
+    at(12, shiftTime(wake, 7), "[SYSTÈME] Dernier appel", "Lève-toi maintenant, chasseur. Chaque minute compte.");
+  }
+  if (!off.art) at(21, R.art || "12:30", "[SYSTÈME] Défi de ta Voie", "Ton défi du jour t'attend. Deux minutes pour le lire, la journée pour le réussir.");
+  if (!off.sport) at(20, R.sport || "18:00", "[SYSTÈME] Séance", "C'est l'heure de ta séance. Ouvre ton programme et lance le chrono.");
+  if (!off.evening) at(2, R.evening || "20:30", "[SYSTÈME] Bilan du soir", "Valide tes quêtes avant minuit pour garder ta série.");
+  if (!off.bed) at(22, shiftTime(bedTime(), -30), "[SYSTÈME] Coucher dans 30 minutes", `Écrans éteints. Au lit à ${bedTime().replace(":", "h")} pour tenir ton réveil. Lance le Souffle si le sommeil tarde.`);
+  if (list.length) await N.schedule({ notifications: list }).catch(() => {});
 }
 
 function load() {
@@ -210,6 +226,20 @@ function profileScores(a) {
   if (quit.includes("junk")) s.ENE -= 10;
   s.DIS -= quit.length * 4;
   s.MEN += { today: 8, days: 4, weeks: 0, months: -6, forgot: -12 }[a.proud] ?? 0;
+  // Réponses concrètes de l'évaluation : elles priment sur les estimations ci-dessus.
+  const num = (v) => (v === undefined || v === null || v === "" || isNaN(Number(v)) ? null : Number(v));
+  const mean = (...v) => { const x = v.filter((n) => n !== null); return x.length ? x.reduce((n, m) => n + m, 0) / x.length : null; };
+  const force = mean(num(a.pushups), num(a.pullups), num(a.bench));
+  if (force !== null) s.FOR = force * 0.75 + (Math.min(steps, 12000) / 120) * 0.25 + ({ 0: -8, 2: 0, 4: 6, 6: 10 }[a.sessions] ?? 0);
+  const answered = ["logic1", "logic2", "logic3"].filter((k) => a[k]);
+  const logic = answered.length ? 20 + (answered.filter((k) => a[k] === "ok").length / answered.length) * 70 : null;
+  const savoir = mean(num(a.study), num(a.reading), logic, num(a.iq));
+  if (savoir !== null) s.SAV += savoir - 52;
+  const foi = mean(num(a.practice), num(a.meaning));
+  if (foi !== null) s.FOI = foi;
+  if (num(a.friends) !== null) s.SOC += num(a.friends) - 58;
+  if (num(a.fear) !== null) s.COU += num(a.fear) - 55;
+  if (num(a.kept) !== null) s.DIS = (s.DIS + num(a.kept)) / 2;
   for (const k in s) s[k] = clamp(s[k]);
   return s;
 }
@@ -348,9 +378,15 @@ function startChallenge() {
 // ---------- Calculs de progression ----------
 const doneOn = (d) => (state.log[d] ? Object.keys(state.log[d]) : []);
 const isoDay = (d) => ((parseYmd(d).getDay() + 6) % 7) + 1; // 1 = lundi … 7 = dimanche
-const questsFor = (d) => state.quests.filter((q) => !q.days || q.days.includes(isoDay(d)));
-const needed = (d = today()) => Math.max(1, Math.ceil(questsFor(d).length * VALIDATE_RATIO));
-const dayValidated = (d) => doneOn(d).filter((id) => !id.startsWith("ev")).length >= needed(d);
+// `since` : une quête ajoutée en cours de route ne change pas le bilan des jours passés.
+const questsFor = (d) => {
+  const L = state.quests.filter((q) => (!q.days || q.days.includes(isoDay(d))) && (!q.since || d >= q.since) && (!q.until || d <= q.until));
+  return typeof dayAdjust === "function" ? dayAdjust(d, L) : L;
+};
+// À partir du jour où les missions prioritaires existent, une journée est réussie quand ses 3 priorités sont faites
+// (voir priorites.js) ; les jours d'avant gardent l'ancienne règle, pour ne rien changer au passé.
+const needed = (d = today()) => (typeof prioOf === "function" && prioOf(d) ? prioOf(d).length : Math.max(1, Math.ceil(questsFor(d).length * VALIDATE_RATIO)));
+const dayValidated = (d) => (typeof prioOf === "function" && prioOf(d) ? prioOf(d).every((id) => doneOn(d).includes(id)) : doneOn(d).filter((id) => !id.startsWith("ev")).length >= needed(d));
 const cycleOf = (n = dayNumber()) => Math.floor((n - 1) / CHALLENGE_DAYS) + 1;
 const dayInCycle = (n = dayNumber()) => ((n - 1) % CHALLENGE_DAYS) + 1;
 const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
@@ -434,7 +470,7 @@ function statPoints() {
 }
 
 // XP gagnée hors quêtes (outils). Limitée à `cap` gains par jour et par type.
-function awardExtra(kind, xp, stat, cap = 3, meta = {}) {
+let awardExtra = function (kind, xp, stat, cap = 3, meta = {}) {
   state.extra = state.extra || [];
   const d = today();
   if (state.extra.filter((e) => e.kind === kind && e.date === d).length >= cap) return false;
@@ -443,7 +479,7 @@ function awardExtra(kind, xp, stat, cap = 3, meta = {}) {
   toast(`✦ +${xp} XP · ${STATS[stat].label}`);
   setTimeout(checkLevelUp, 300);
   return true;
-}
+};
 function toast(html) {
   const t = document.createElement("div");
   t.className = "toast";
@@ -711,7 +747,7 @@ function mangaCard({ kicker, title, text, link, linkAction, seal = true, hero = 
 
 function viewWelcome() {
   return `<section class="screen welcome">
-    <button class="snd-fab" data-action="sound" aria-label="Activer ou couper le son">${typeof snd !== "undefined" && (snd.prefs.music || snd.prefs.sfx) ? "🔊" : "🔇"}</button>
+    <button class="snd-fab" data-action="sound" aria-label="Activer ou couper le son">${typeof snd !== "undefined" && (snd.prefs.music || snd.prefs.sfx) ? ico("volume") : ico("mute")}</button>
     <div class="welcome-art"><img src="assets/welcome-scene.webp" alt="Soul Leveling : un chasseur face aux rangs E à S" fetchpriority="high">${embers()}</div>
     <div class="welcome-body frame">
       <span class="w-kick">◆ L'ÉPREUVE DES ${CHALLENGE_DAYS} JOURS ◆</span>
@@ -724,6 +760,7 @@ function viewWelcome() {
 }
 
 // Case de manga en tête d'écran : image, trame, lignes de vitesse, encart narratif.
+// Chaque illustration revient recadrée ou retournée, pour éviter de revoir deux fois la même case.
 const PANELS = [
   { img: "art/system", pos: "50% 30%", text: "Le Système t'a choisi." },
   { img: "art/training", pos: "50% 40%", text: "Chaque rang se gagne." },
@@ -731,11 +768,22 @@ const PANELS = [
   { img: "art/rest", pos: "55% 45%", text: "La force naît du calme." },
   { img: "art/friends", pos: "50% 45%", text: "Tu n'avances pas seul." },
   { img: "art/summit", pos: "40% 35%", text: "Le sommet t'attend." },
+  { img: "art/awakening", pos: "50% 30%", text: "Quelque chose s'éveille." },
+  { img: "art/pact", pos: "50% 50%", text: "Un pacte avec toi-même." },
+  { img: "art/training", pos: "35% 25%", zoom: 1.7, flip: 1, text: "Encore une répétition." },
+  { img: "art/system", pos: "50% 22%", zoom: 2, text: "Le Système t'observe." },
+  { img: "art/friends", pos: "30% 40%", zoom: 1.8, flip: 1, text: "Trouve ta guilde." },
+  { img: "art/study", pos: "45% 30%", zoom: 1.8, text: "Une page de plus." },
+  { img: "art/summit", pos: "48% 40%", zoom: 1.9, flip: 1, text: "Plus haut." },
+  { img: "art/rest", pos: "60% 40%", zoom: 1.9, text: "Respire." },
+  { img: "art/awakening", pos: "50% 18%", zoom: 1.6, flip: 1, text: "Ton regard change." },
+  { img: "art/pact", pos: "58% 58%", zoom: 1.6, flip: 1, text: "Tu as donné ta parole." },
 ];
 function mangaPanel(k, label) {
   const p = PANELS[k % PANELS.length];
+  const fx = p.zoom ? `;transform:scale(${p.zoom}${p.flip ? `,${p.zoom}` : ""})${p.flip ? " scaleX(-1)" : ""}` : "";
   return `<figure class="mpanel ${p.img.startsWith("art/") ? "art" : p.img === "welcome-scene" ? "color" : ""} ${k % 2 ? "tilt-r" : "tilt-l"}">
-    <img src="assets/${p.img}.webp" alt="" style="object-position:${p.pos}">
+    <img src="assets/${p.img}.webp" alt="" style="object-position:${p.pos}${fx}">
     <div class="mp-lines"></div>
     <figcaption>${esc(label || p.text)}</figcaption>
   </figure>`;
@@ -856,12 +904,12 @@ function viewBaseline() {
     <h2 class="big-title">Ton point de départ.</h2>
     <p class="sub">Pas besoin d'être prêt. Il suffit de savoir d'où tu pars.</p>
     <div class="base-card">
-      <small>👣 PAS</small>
+      <small>${ico("body")} PAS</small>
       <div class="base-row"><div><b>${steps.toLocaleString("fr-FR")}</b><span>par jour</span></div><div class="bars">${bars}<em></em></div></div>
       <p>${stepsMsg}</p>
     </div>
     <div class="base-card">
-      <small>🌙 SOMMEIL</small>
+      <small>${ico("sleep")} SOMMEIL</small>
       <div class="base-row"><div><b>${String(sleep).replace(".", ",")} h</b><span>par nuit</span></div>
         <div class="sleep-gauge"><div style="width:${Math.min(100, (sleep / 9) * 100)}%"></div><em style="left:${(7.5 / 9) * 100}%"></em></div></div>
       <p>${sleepMsg}</p>
@@ -1170,7 +1218,7 @@ function viewApp() {
   return `<section class="screen main">${content}</section>
   <nav class="tabbar">${["quests", "tools", "guild", "path", "profile"]
     .map((t) => `<button class="${ui.tab === t ? "on" : ""}" data-action="tab" data-v="${t}">${NAV[t]}<span>${{ quests: "Quêtes", tools: "Outils", guild: "Guilde", path: "Parcours", profile: "Profil" }[t]}</span></button>`)
-    .join("")}</nav>`;
+    .join("")}</nav>${ui.widgetHelp && typeof widgetHelp === "function" ? widgetHelp() : ""}`;
 }
 
 function hud() {
@@ -1185,39 +1233,49 @@ function hud() {
 }
 
 function viewQuests() {
+  if (ui.se && ui.se.def.host === "quests") return `${hud()}${seanceView()}`;
   const d = today();
   const day = dayNumber();
   const done = doneOn(d);
   const L = levelInfo(totalXp());
   const todo = questsFor(d).filter((q) => !done.includes(q.id));
-  const finished = state.quests.filter((q) => done.includes(q.id));
+  const finished = [...state.quests, ...(typeof planQuests === "function" ? planQuests(d) : [])].filter((q) => done.includes(q.id));
   const list = ui.filter === "todo" ? todo : finished;
   const validated = dayValidated(d);
   const quote = QUOTES[day % QUOTES.length];
-  const left = needed() - done.length;
+  const left = typeof prioLeft === "function" ? prioLeft() : needed() - done.length;
 
   const cyc = cycleOf(day);
   const status = validated
     ? `Journée validée ! +${DAY_BONUS} XP bonus.`
-    : `Encore ${left} quête${left > 1 ? "s" : ""} pour valider la journée.`;
+    : `Encore ${left} mission${left > 1 ? "s" : ""} ${typeof prioOf === "function" && prioOf(today()) ? `prioritaire${left > 1 ? "s" : ""} ` : ""}pour valider la journée.`;
 
+  // Accueil : où j'en suis (en-tête), quoi faire (missions), puis l'aventure (boss, rituels, objectif).
+  const R = rankFor(L.lvl), ch = typeof CHAPTERS !== "undefined" ? CHAPTERS[chapterIndex()] : null, ttl = state.title && typeof titleOf === "function" && titleOf(state.title);
   return `${hud()}
-    <header class="day-head">
-      ${cyc > 1 ? `<div class="sys-tag">[SYSTÈME] MODE QUOTIDIEN · CYCLE ${ROMAN[cyc] || cyc}</div>` : ""}
-      <h1>JOUR ${dayInCycle(day)}<small>/${CHALLENGE_DAYS}</small></h1>
-      <p class="${validated ? "ok" : ""}">${status}</p>
-      <div class="xpbar" title="Niveau ${L.lvl}"><div style="width:${(L.cur / L.need) * 100}%"></div></div>
-      <div class="xpbar-label"><span>Niv. ${L.lvl}</span><span>${L.cur} / ${L.need} XP</span></div>
+    <header class="home-head">
+      <div class="hh-txt">${cyc > 1 ? `<div class="sys-tag">[SYSTÈME] MODE QUOTIDIEN · CYCLE ${ROMAN[cyc] || cyc}</div>` : ""}
+        ${ch ? `<small class="hh-ch">CHAPITRE ${ch[2]} · ${esc(ch[3]).toUpperCase()}</small>` : ""}
+        <h1>JOUR ${dayInCycle(day)}<small>/${CHALLENGE_DAYS}</small></h1>
+        <div class="xpbar" title="Niveau ${L.lvl}"><div style="width:${(L.cur / L.need) * 100}%"></div></div>
+        <div class="xpbar-label"><span>Niv. ${L.lvl}${ttl ? ` · ${esc(ttl[1])}` : ""}</span><span>${L.cur} / ${L.need} XP</span></div></div>
+      <button class="hh-hero" data-action="tab" data-v="profile" style="--rc:${state.aura || R.color}" aria-label="Mon héros"><span class="hh-aura"></span><img src="assets/art/hero-${R.letter.toLowerCase()}.png" alt=""><i>${R.letter}</i></button>
     </header>
-    ${state.answers.mainGoal ? `<div class="goal-pin">${ico("target")}<span><small>TON OBJECTIF</small>${esc(state.answers.mainGoal)}</span></div>` : ""}
-    ${eventCard()}
+    ${typeof chapterCard === "function" ? chapterCard(true) : ""}
+    ${mentorCard()}
+    ${validated ? `<p class="home-status ok">${ico("check")}${status}</p>` : ""}
     <div class="seg">
       <button class="${ui.filter === "todo" ? "on" : ""}" data-action="filter" data-v="todo">À faire <i>${todo.length}</i></button>
       <button class="${ui.filter === "done" ? "on" : ""}" data-action="filter" data-v="done">Terminées <i>${finished.length}</i></button>
     </div>
     <div class="quests">
-      ${list.length ? list.map(questCard).join("") : `<div class="empty">${ui.filter === "todo" ? "🏆 Toutes les quêtes du jour sont terminées.<br>Reviens demain, guerrier." : "Aucune quête terminée pour l'instant.<br>La première est la plus dure."}</div>`}
+      ${ui.filter === "todo" ? missionBoard(todo) : list.length ? list.map(questCard).join("") : `<div class="empty">Aucune quête terminée pour l'instant.<br>La première est la plus dure.</div>`}
     </div>
+    <h3 class="home-sec">L'AVENTURE DU JOUR</h3>
+    <div class="home-adv">${chapterBossCard()}${dayProgress()}</div>
+    ${ritualCard()}
+    ${state.answers.mainGoal ? `<div class="goal-pin">${ico("target")}<span><small>TON OBJECTIF</small>${esc(state.answers.mainGoal)}</span></div>` : ""}
+    ${eventCard()}
     <blockquote>« ${esc(quote)} »</blockquote>`;
 }
 
@@ -1250,6 +1308,7 @@ function questCard(q) {
       <div class="q-tags"><span class="tag">${ico("bolt")} ${s} j</span><span class="tag stat">${sIco(q.stat)} ${st.label}</span>${q.proof === "photo" ? `<span class="tag">${ico("camera")} Photo</span>` : ""}</div>
       <div class="q-title">${esc(q.title)}</div>
       <div class="q-sub">${esc(q.sub || "")}</div>
+      ${done || !questWhy(q) ? "" : `<div class="q-why">${esc(questWhy(q))}</div>`}
     </div>
     <div class="q-side"><span class="q-xp">+${q.xp} XP</span>${done && state.log[today()][q.id].photo
       ? `<img class="q-photo" src="${state.log[today()][q.id].photo}" alt="Photo de preuve">`
@@ -1325,6 +1384,7 @@ function viewGuild() {
       <button class="btn small" data-action="faccept" data-v="${p.link}">Accepter</button><button class="icon-btn danger" data-action="fremove" data-v="${p.link}" aria-label="Refuser">✕</button></div>`).join("")}</section>` : ""}
     <div class="seg wide">${[["friends", "Amis"], ["season", "Saison"], ["world", "Monde"]].map(([k, n]) => `<button class="${b === k ? "on" : ""}" data-action="board" data-v="${k}">${n}</button>`).join("")}</div>
     ${b === "season" ? `<p class="sub small">${ev.active ? `Épreuve en cours : <b>${ev.name}</b>` : `Dernière épreuve : <b>${ev.name}</b>`} · classement par journées complètes.</p>` : ""}
+    ${b !== "friends" ? `<p class="sub small">Toi et tes amis face aux chasseurs du Système.</p>` : ""}
     <section class="g-board">${cloud.status === "loading" && !d.board.length ? `<p class="sub">Chargement…</p>`
       : cloud.status === "error" ? `<p class="auth-err">${esc(authMsg(cloud.error))}</p>`
       : d.board.length ? d.board.map((p, k) => boardRow(p, k, val)).join("")
@@ -1342,6 +1402,8 @@ async function guildLoad() {
 // ---------- Outils ----------
 const timer = { kind: null, endAt: 0, total: 0, paused: 0, iv: null };
 const TOOLS = [
+  { id: "ego", ico: "mind", name: "Comportement", sub: "Un scénario par jour" },
+  { id: "arena", ico: "people", name: "Arène", sub: "Jeux à plusieurs" },
   { id: "focus", ico: "timer", name: "Focus", sub: "Minuteur de concentration" },
   { id: "breath", ico: "wind", name: "Respiration", sub: "Cohérence guidée, 2 min" },
   { id: "journal", ico: "pen", name: "Journal", sub: "Une question par jour" },
@@ -1350,16 +1412,26 @@ const TOOLS = [
   { id: "nutrition", ico: "food", name: "Nutrition", sub: "Coach et recettes" },
   { id: "revision", ico: "learn", name: "Révisions", sub: "Cartes mémoire" },
   { id: "project", ico: "target", name: "Projet", sub: "Étapes et prochaine action" },
-  { id: "coach", ico: "people", name: "Coach IA", sub: "Pose tes questions" },
+  { id: "report", ico: "compass", name: "Rapport", sub: "Ce que tes données révèlent" },
+  { id: "coach", ico: "people", name: "Coach IA", sub: "Il connaît ta partie" },
+  { id: "listen", ico: "mind", name: "Écoute", sub: "Parle de ce que tu vis" },
+  { id: "faith", ico: "light", name: "Foi", sub: "Prière et spiritualité" },
+  { id: "sleep", ico: "sleep", name: "Sommeil", sub: "Hypnose, jeu et sons" },
+  { id: "games", ico: "learn", name: "Jeux de l'esprit", sub: "Culture, éloquence, psycho" },
+  { id: "look", ico: "eye", name: "Look", sub: "Peau, style, posture" },
+  { id: "share", ico: "rise", name: "Partager", sub: "Ta carte pour les stories" },
   { id: "path", ico: "blade", name: "Ta voie", sub: "Lumière ou Ombre" },
 ];
 
 function viewTools() {
-  if (ui.tool) return `<button class="back-link" data-action="tool" data-v="">${BACK} Outils</button>` + { focus: viewFocus, breath: viewBreath, journal: viewJournal, library: viewLibrary, sport: viewSport, nutrition: viewNutrition, revision: viewRevision, project: viewProject, coach: viewCoach, path: viewPathTool }[ui.tool]();
+  if (ui.tool) return `<button class="back-link" data-action="tool" data-v="">${BACK} Outils</button>${masteryStrip(ui.tool)}` + { focus: viewFocus, breath: viewBreath, journal: viewJournal, library: viewLibrary, sport: viewSport, nutrition: viewNutrition, revision: viewRevision, project: viewProject, coach: viewCoach, path: viewPathTool, report: viewReport, faith: viewFaith, listen: viewListen, sleep: viewSleep, games: viewGames, look: viewLook, share: viewShare, ego: viewEgo, arena: viewArena }[ui.tool]();
   const m = metrics();
   return `${hud()}
     <h1 class="page-title">Outils</h1>
-    <div class="tools-grid">${TOOLS.map((t) => `<button class="tool" data-action="tool" data-v="${t.id}"><span>${ico(t.ico)}</span><b>${t.name}</b><small>${t.sub}</small></button>`).join("")}</div>
+    ${kingdomMap()}
+    ${toolsDaily()}
+    <div class="tools-grid">${TOOLS.map((t) => { const M = toolMastery(t.id);
+      return `<button class="tool pic" data-action="tool" data-v="${t.id}"><div class="tool-img"><img src="assets/art/tool-${t.id}.jpg" alt="" loading="lazy" onerror="this.parentNode.classList.add('noimg')"><span>${ico(t.ico)}</span>${M ? `<i class="tool-rank" style="--rc:${ART_RANK_COLORS[M.letter]}">${M.letter}</i>` : ""}</div><b>${t.name}</b><small>${M && M.n ? M.title : t.sub}</small></button>`; }).join("")}</div>
     <div class="stats-row">
       <div class="stat-box"><b>${m.focus}</b><small>min de focus</small></div>
       <div class="stat-box"><b>${m.journal}</b><small>pages de journal</small></div>
@@ -1374,6 +1446,7 @@ function timerLeft() {
 }
 
 function viewFocus() {
+  if (ui.se && ui.se.def.kind === "focus") return seanceView();
   const running = timer.kind === "focus";
   const left = running ? timerLeft() : (ui.focusMin || 25) * 60;
   const total = running ? timer.total : left;
@@ -1390,7 +1463,8 @@ function viewFocus() {
     ${running ? `<div class="ask-row"><button class="btn ghost" data-action="tstop">Abandonner</button>
       <button class="btn primary" data-action="tpause">${timer.paused ? "Reprendre" : "Pause"}</button></div>`
       : `<div class="seg wide">${[15, 25, 50].map((n) => `<button class="${(ui.focusMin || 25) === n ? "on" : ""}" data-action="fmin" data-v="${n}">${n} min</button>`).join("")}</div>
-      <button class="btn primary" data-action="tstart" data-v="focus">Lancer</button>`}
+      <button class="btn primary" data-action="tstart" data-v="focus">Lancer</button>
+      <button class="btn ghost guide-btn" data-action="focusguide">${ico("timer")} Focus guidé · 4 blocs de 25 min avec pauses</button>${focusForge()}`}
   </div>`;
 }
 
@@ -1419,6 +1493,7 @@ function viewJournal() {
     ${ui.jmode === "ink" ? inkPad("j-" + d, "Écris ou dessine avec ton doigt", 300)
       : `<textarea id="journal-in" class="journal-in" rows="7" placeholder="Écris librement, personne d'autre ne le lira.">${esc(state.journal[d] || "")}</textarea>`}
     <button class="btn primary" data-action="jsave">${state.journal[d] || inkGet("j-" + d) ? "Mettre à jour" : "Enregistrer (+15 XP)"}</button>
+    ${journalPlus()}
     ${past.length ? `<h3 class="j-past-title">Pages précédentes</h3>${past.map((k) => `<div class="j-entry"><small>${fmt(k)}</small>${state.journal[k] ? `<p>${esc(state.journal[k])}</p>` : ""}${inkGet("j-" + k) ? `<img class="j-ink" src="${inkGet("j-" + k)}" alt="Page manuscrite">` : ""}</div>`).join("")}` : ""}
   </div>`;
 }
@@ -1428,10 +1503,12 @@ function viewLibrary() {
   if (ui.book) {
     const b = BOOKS.find((x) => x.id === ui.book);
     return `<div class="tool-view left">
+      <div class="book-head">${cover(b.id, b.title)}<div>
       <div class="sys-tag">${sIco(b.stat)} ${STATS[b.stat].label.toUpperCase()}</div>
-      <h2 class="big-title">${esc(b.title)}</h2><p class="sub">${esc(b.author)}</p>
+      <h2 class="big-title">${esc(b.title)}</h2><p class="sub">${esc(b.author)}</p></div></div>
       <ol class="ideas">${b.ideas.map((i) => `<li>${esc(i)}</li>`).join("")}</ol>
       <p class="sub small">Ces idées clés sont résumées avec nos mots. Pour aller plus loin, lis le livre !</p>
+      ${whereToFind(BOOK_SHOPS, b.title + " " + b.author, "Où le trouver")}
       ${read.has(b.id) ? `<button class="btn ghost" data-action="book" data-v="">✓ Déjà lu · retour</button>` : `<button class="btn primary" data-action="bookdone" data-v="${b.id}">J'ai lu ces idées (+20 XP)</button>`}
     </div>`;
   }
@@ -1440,65 +1517,41 @@ function viewLibrary() {
     const weak = weakestAxis(profileScores(state.answers));
     const list = MEDIA.filter((m) => m.kind === ui.libTab).sort((x, y) => (y.stat === weak) - (x.stat === weak));
     return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] À REGARDER</div><h2 class="big-title">Nourris ton mental.</h2>${tabs}
-      <div class="media">${list.map((m) => `<div class="medium" style="--sc:${STATS[m.stat].color}">
-        <div><b>${esc(m.title)}</b><small>${m.kind} · ${m.year} · ${STATS[m.stat].label}${m.stat === weak ? " · conseillé pour toi" : ""}</small><p>${esc(m.why)}</p></div></div>`).join("")}</div></div>`;
+      <div class="media">${list.map((m) => `<div class="medium with-cover" style="--sc:${STATS[m.stat].color}">${cover(m.title, m.title)}
+        <div><b>${esc(m.title)}</b><small>${m.kind} · ${m.year} · ${STATS[m.stat].label}${m.stat === weak ? " · conseillé pour toi" : ""}</small><p>${esc(m.why)}</p>
+        <a class="watch-main" href="https://www.justwatch.com/fr/recherche?q=${encodeURIComponent(m.title)}" target="_blank" rel="noopener">Voir où le regarder ›</a>
+        ${whereToFind(/^Anime/.test(m.why) ? [["Crunchyroll", "https://www.crunchyroll.com/fr/search?q="], ...WATCH_SITES] : WATCH_SITES, m.title, "Chercher sur")}</div></div>`).join("")}</div></div>`;
   }
   return `<div class="tool-view left">
     <div class="sys-tag">[SYSTÈME] BIBLIOTHÈQUE</div>
-    <h2 class="big-title">3 idées, 3 minutes.</h2>${tabs}
+    <h2 class="big-title">3 idées, 3 minutes.</h2>${libraryPlus()}${tabs}
     <div class="books">${BOOKS.map((b) => `<button class="book ${read.has(b.id) ? "read" : ""}" data-action="book" data-v="${b.id}" style="--sc:${STATS[b.stat].color}">
-      <b>${esc(b.title)}</b><small>${esc(b.author)}</small><em>${read.has(b.id) ? "✓ lu" : STATS[b.stat].label}</em></button>`).join("")}</div>
+      ${cover(b.id, b.title)}<b>${esc(b.title)}</b><small>${esc(b.author)}</small><em>${read.has(b.id) ? "✓ lu" : STATS[b.stat].label}</em></button>`).join("")}</div>
   </div>`;
 }
 
 // ---------- Sport ----------
 const coachBtn = (mode, label) => `<button class="btn ghost coach-link" data-action="tool" data-v="coach" data-mode="${mode}">${ico("people")} ${label}</button>`;
 function viewSport() {
+  const custom = (state.answers.customSports || []).map((x) => "c:" + x);
+  const sportName = (x) => (x.startsWith("c:") ? x.slice(2) : x === "other" && state.answers.sportOther ? state.answers.sportOther : SPORT_NAMES[x]);
   const mine = (state.answers.sports || []).filter((x) => SPORT_PLANS[x]);
-  const list = [...new Set([...mine, ...Object.keys(SPORT_PLANS).filter((x) => x !== "other")])];
+  const list = [...new Set([...mine, ...custom, ...Object.keys(SPORT_PLANS).filter((x) => x !== "other")])];
   const sp = (ui.sport = ui.sport || list[0]);
-  const name = sp === "other" && state.answers.sportOther ? state.answers.sportOther : SPORT_NAMES[sp];
-  const plan = SPORT_PLANS[sp];
-  if (ui.session != null) {
-    const [title, ex] = plan[ui.session];
-    const done = ui.exDone || [];
-    return `<div class="tool-view left"><button class="back-link" data-action="session" data-v="">${BACK} ${esc(name)}</button>
-      <div class="sys-tag">[SYSTÈME] SÉANCE</div><h2 class="big-title">${esc(title)}</h2>
-      <div class="checklist">${ex.map((e, k) => `<button class="chk ${done.includes(k) ? "on" : ""}" data-action="exdone" data-v="${k}"><span class="q-check">${CHECK}</span>${esc(e)}</button>`).join("")}</div>
-      <button class="btn primary" data-action="sessiondone" ${done.length < ex.length ? "disabled" : ""}>Séance terminée (+30 XP)</button></div>`;
-  }
-  return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] SPORT</div><h2 class="big-title">${esc(name)}</h2>
-    <div class="sugg">${list.map((x) => `<button class="chip-s ${x === sp ? "on" : ""}" data-action="sportpick" data-v="${x}">${esc(x === "other" && state.answers.sportOther ? state.answers.sportOther : SPORT_NAMES[x])}${mine.includes(x) ? " ★" : ""}</button>`).join("")}</div>
+  const name = sportName(sp);
+  const plan = SPORT_PLANS[sp] || SPORT_PLANS.other;
+  const banner = visual(`sport-${sp.startsWith("c:") ? "other" : sp}`, SPORT_ICO[sp] || SPORT_ICO.other, "", "sport-other");
+  if (ui.session != null) return sportSession(name, plan[ui.session], banner);
+  return `<div class="tool-view left">${banner}<div class="sys-tag">[SYSTÈME] SPORT</div><h2 class="big-title">${esc(name)}</h2>
+    ${sportHead()}
+    <div class="sugg sport-list">${list.map((x) => `<button class="chip-s ${x === sp ? "on" : ""}" data-action="sportpick" data-v="${esc(x)}">${esc(sportName(x))}${mine.includes(x) ? " ★" : ""}</button>`).join("")}</div>
+    <form class="g-add" id="sport-form"><label class="text-wrap">${ico("pen")}<input class="text-in" name="s" maxlength="30" placeholder="Ton sport n'y est pas ? Écris-le" autocomplete="off" required></label><button class="btn small" type="submit">Ajouter</button></form>
     <div class="sessions">${plan.map(([t, ex], k) => `<button class="session" data-action="session" data-v="${k}"><b>Séance ${k + 1} · ${esc(t)}</b><small>${ex.length} exercices · ${esc(ex.slice(0, 2).join(", "))}…</small></button>`).join("")}</div>
     <p class="sub small">★ = tes sports. Fais 2 à 4 séances par semaine, avec au moins un jour de repos entre deux séances intenses.</p>
     ${coachBtn("sport", "Une séance sur mesure avec le coach")}</div>`;
 }
 
 // ---------- Nutrition ----------
-function viewNutrition() {
-  const a = state.answers;
-  const goal = a.goal_body === "lose" || a.goal_food === "sugar" ? "lose" : a.goal_body === "muscle" ? "muscle" : a.goal_food === "energy" ? "energy" : "default";
-  if (ui.recipe != null) {
-    const r = RECIPES[ui.recipe];
-    return `<div class="tool-view left"><button class="back-link" data-action="recipe" data-v="">${BACK} Recettes</button>
-      <div class="sys-tag">${r.time} MIN · ${r.tags.join(" · ").toUpperCase()}</div><h2 class="big-title">${esc(r.name)}</h2>
-      <section class="card"><h3>Ingrédients</h3><ul class="plain">${r.ing.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>
-      <section class="card"><h3>Étapes</h3><ol class="ideas">${r.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>
-      <button class="btn primary" data-action="cooked">J'ai cuisiné ce plat (+20 XP)</button></div>`;
-  }
-  const tags = ["Tout", ...new Set(RECIPES.flatMap((r) => r.tags))];
-  const tag = ui.rtag || "Tout";
-  const list = RECIPES.map((r, k) => [r, k]).filter(([r]) => tag === "Tout" || r.tags.includes(tag));
-  return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] NUTRITION</div><h2 class="big-title">Ton carburant.</h2>
-    <section class="card"><h3>Tes 4 règles${goal !== "default" ? ` · objectif ${{ lose: "perte de poids", muscle: "prise de muscle", energy: "énergie" }[goal]}` : ""}</h3>
-      <ol class="ideas">${NUTRI_TIPS[goal].map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>
-    <h3 class="j-past-title">Recettes faciles</h3>
-    <div class="sugg">${tags.map((t) => `<button class="chip-s ${t === tag ? "on" : ""}" data-action="rtag" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div>
-    <div class="media">${list.map(([r, k]) => `<button class="medium recipe" data-action="recipe" data-v="${k}" style="--sc:var(--gold)"><b>${esc(r.name)}</b><small>${r.time} min · ${esc(r.tags.join(" · "))}</small></button>`).join("")}</div>
-    ${coachBtn("nutrition", "Demander un menu au coach")}
-    <p class="sub small">Conseils généraux, pas un avis médical. En cas de problème de santé, parles-en à un médecin.</p></div>`;
-}
-
 // ---------- Révisions : cartes mémoire (boîtes de Leitner) ----------
 const BOX_DAYS = [0, 1, 3, 7, 16];
 function viewRevision() {
@@ -1516,6 +1569,7 @@ function viewRevision() {
   }
   return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] RÉVISIONS</div><h2 class="big-title">Retiens pour de bon.</h2>
     <div class="stats-row"><div class="stat-box"><b>${state.cards.length}</b><small>cartes</small></div><div class="stat-box"><b>${due.length}</b><small>à revoir</small></div><div class="stat-box"><b>${state.cards.filter((c) => c.box >= 4).length}</b><small>maîtrisées</small></div></div>
+    ${revisionPlus()}
     ${due.length ? `<button class="btn primary" data-action="review" data-v="1">Réviser ${due.length} carte${due.length > 1 ? "s" : ""}</button>` : `<p class="sub">Rien à revoir aujourd'hui. Ajoute des cartes ou reviens demain.</p>`}
     <form class="auth frame" id="card-form"><label>Question<input name="q" maxlength="200" required placeholder="Ex : Article 1240 du Code civil ?"></label>
       <label>Réponse<input name="a" maxlength="300" required placeholder="La réponse à retenir"></label>
@@ -1543,6 +1597,7 @@ function viewProject() {
     ${p.goal ? `<p class="sub">Réussite : ${esc(p.goal)}</p>` : ""}
     <div class="xpbar"><div style="width:${p.steps.length ? (done / p.steps.length) * 100 : 0}%"></div></div>
     <div class="xpbar-label"><span>${done}/${p.steps.length} étapes</span></div>
+    ${projectPlus(p)}
     ${next ? `<div class="goal-pin">${ico("target")}<span><small>PROCHAINE ACTION</small>${esc(next.t)}</span></div>` : ""}
     <div class="checklist">${p.steps.map((x, k) => `<button class="chk ${x.done ? "on" : ""}" data-action="stepdone" data-v="${k}"><span class="q-check">${CHECK}</span>${esc(x.t)}</button>`).join("")}</div>
     <form class="g-add" id="step-form"><label class="text-wrap">${ico("pen")}<input class="text-in" name="t" maxlength="100" placeholder="Nouvelle étape (moins de 30 min)" required></label><button class="btn small" type="submit">Ajouter</button></form>
@@ -1566,9 +1621,7 @@ function viewPathTool() {
     ${tr ? `<section class="card"><h3>Ton type ${t}</h3><div class="sw-row"><div><small>FORCES À EXPLOITER</small>${tr[0].map((x) => `<span class="pill-s up">${esc(x)}</span>`).join("")}</div>
       <div><small>FAIBLESSES À TRAVAILLER</small>${tr[1].map((x) => `<span class="pill-s down">${esc(x)}</span>`).join("")}</div></div></section>`
       : `<p class="sub small">Indique ta personnalité MBTI dans ton Profil pour voir tes forces et tes faiblesses.</p>`}
-    <h3 class="j-past-title">${cur === "shadow" ? "Arts de l'Ombre : maîtrise et protection" : "Arts de la Lumière"}</h3>
-    <div class="arts">${ARTS[cur].map(([n, use, guard]) => `<details class="art"><summary>${esc(n)}</summary>
-      <p><b>${cur === "shadow" ? "Le maîtriser" : "Le pratiquer"} :</b> ${esc(use)}</p><p><b>${cur === "shadow" ? "Te protéger" : "Défi du jour"} :</b> ${esc(guard)}</p></details>`).join("")}</div>
+    ${pathTraining(cur)}
     <section class="card"><h3>À lire</h3><ul class="plain">${(cur === "shadow"
       ? ["Les 48 lois du pouvoir, Robert Greene", "Influence et manipulation, Robert Cialdini", "Ne coupez jamais la poire en deux, Chris Voss", "Les lois de la nature humaine, Robert Greene"]
       : ["Comment se faire des amis, Dale Carnegie", "Pensées pour moi-même, Marc Aurèle", "Les quatre accords toltèques, Don Miguel Ruiz", "Découvrir un sens à sa vie, Viktor Frankl"]).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>
@@ -1581,16 +1634,17 @@ function coachProfile() {
   const a = state.answers;
   return [`prénom ${state.name}`, a.age && `âge ${a.age}+`, a.status && `situation ${a.status}`, a.field && `domaine ${a.field}`,
     (a.sports || []).length && `sports ${(a.sports || []).map((x) => SPORT_NAMES[x]).join(", ")}`, a.mainGoal && `objectif ${a.mainGoal}`,
-    `rang ${rankFor(levelInfo(totalXp()).lvl).letter}`].filter(Boolean).join(", ");
+    `rang ${rankFor(levelInfo(totalXp()).lvl).letter}`, ...playerSnapshot()].filter(Boolean).join(", ");
 }
 function viewCoach() {
+  if (ui.coachMode === "ecoute") ui.coachMode = "projet";
   const mode = ui.coachMode || "projet";
   const msgs = ((ui.chat = ui.chat || {})[mode] = ui.chat[mode] || []);
   if (!cloud.enabled || !cloud.user) return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] COACH IA</div>
     ${mangaCard({ kicker: "Coach IA", title: "Connecte-toi d'abord.", text: "Le coach répond grâce à l'IA sur le serveur. Crée ton compte dans l'onglet Guilde.", seal: false })}</div>`;
   return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] COACH IA</div>
     <div class="seg wide">${COACH_MODES.map(([k, n]) => `<button class="${mode === k ? "on" : ""}" data-action="coachmode" data-v="${k}">${n}</button>`).join("")}</div>
-    <div class="chat" id="chat">${msgs.length ? msgs.map((m) => `<div class="bubble ${m.role}">${esc(m.content).replace(/\n/g, "<br>")}</div>`).join("")
+    <div class="chat" id="chat">${msgs.length ? msgs.map(coachBubble).join("")
       : `<div class="bubble assistant">${{ sport: "Dis-moi ton sport, ton niveau et ton matériel : je te prépare une séance.", nutrition: "Ton objectif ? Je te propose des repas simples et des recettes.", revision: "Quelle matière, quel examen, quelle date ? Je t'aide à t'organiser ou je t'interroge.", projet: "Raconte-moi ton projet. On va le découper en petites actions." }[mode]}</div>`}
       ${ui.coachBusy ? `<div class="bubble assistant typing">Le coach écrit…</div>` : ""}</div>
     ${ui.coachError ? `<p class="auth-err">${esc(ui.coachError)}</p>` : ""}
@@ -1653,6 +1707,7 @@ function viewPath() {
 
   return `${hud()}
     <h1 class="page-title">Ton parcours</h1>
+    ${programsHub()}
     <div class="stats-row">
       <div class="stat-box"><b>${validatedDays}</b><small>jours validés</small></div>
       <div class="stat-box"><b>${bestStreak()}</b><small>meilleure série</small></div>
@@ -1689,19 +1744,24 @@ function viewPath() {
         return `<div class="badge ${got ? "got" : ""}"><span>${ico(got ? b.ico : "lock")}</span><small>${b.label}</small></div>`;
       }).join(""); })()}</div>
     </section>
-    <section class="card">
-      <h3>Rangs</h3>
-      <div class="ladder">${[...RANKS]
-        .reverse()
-        .map((r) => {
-          const cur = rankFor(L.lvl) === r;
-          const got = L.lvl >= r.min;
-          return `<div class="rung ${cur ? "cur" : ""} ${got ? "got" : "locked"}">
-            ${emblem(r, 52, !got)}
-            <div><b>${r.name}</b><small>${cur ? "Rang actuel · " : ""}Niveau ${r.min}+</small></div></div>`;
-        })
-        .join("")}</div>
-    </section>`;
+    ${rankCard(L)}`;
+}
+
+// Rangs : la forme actuelle du héros en grand, la distance jusqu'au prochain rang, puis le chemin E → S en silhouettes.
+function rankCard(L) {
+  const cur = rankFor(L.lvl), k = RANKS.indexOf(cur), next = RANKS[k + 1];
+  let xpLeft = L.need - L.cur;
+  if (next) for (let l = L.lvl + 1; l < next.min; l++) xpLeft += xpToNext(l);
+  const span = next ? next.min - cur.min : 1, pct = next ? Math.round(((L.lvl - cur.min + L.cur / L.need) / span) * 100) : 100;
+  return `<section class="rk" style="--rc:${cur.color}">
+    <div class="rk-hero ${state.avatar ? "me" : ""}"><img src="${state.avatar ? esc(state.avatar) : `assets/art/hero-${cur.letter.toLowerCase()}.png`}" alt=""><span class="rk-letter">${cur.letter}</span></div>
+    <div class="rk-now"><small>RANG ACTUEL</small><b>${esc(cur.name)}</b><em>${esc((typeof HERO_LINES !== "undefined" && HERO_LINES[cur.letter]) || "")}</em></div>
+    ${next ? `<div class="rk-next"><div class="rk-bar"><i style="width:${pct}%"></i></div>
+      <p><span>Rang ${next.letter} · ${esc(next.name)}</span><span>${next.min - L.lvl} niveau${next.min - L.lvl > 1 ? "x" : ""} · ${xpLeft.toLocaleString("fr-FR")} XP</span></p></div>`
+      : `<p class="rk-top">Rang maximal atteint. Tu es une légende.</p>`}
+    <div class="rk-path">${RANKS.map((r, i) => `<button class="rk-step ${i < k ? "got" : i === k ? "cur" : "locked"}" data-action="rankinfo" data-v="${i}" style="--rc:${r.color}">
+      <span class="rk-pic"><img src="assets/art/hero-${r.letter.toLowerCase()}.png" alt="" loading="lazy">${i > k ? `<i>?</i>` : ""}</span><b>${r.letter}</b><small>Niv. ${r.min}</small></button>`).join("")}</div>
+  </section>`;
 }
 
 function viewProfile() {
@@ -1711,10 +1771,10 @@ function viewProfile() {
   return `<div class="profile-head">
       <button class="avatar ${state.avatar ? "has-img" : ""}" data-action="avatar" style="--rc:${r.color}" aria-label="Changer mon avatar">${state.avatar ? `<img src="${state.avatar}" alt="Mon avatar manga">` : esc(state.name[0].toUpperCase())}<span class="av-emblem">${emblem(r, 54)}</span></button>
       <button class="btn small av-cta" data-action="creator" data-v="1">${ico("rise")} Crée ton chasseur avec l'IA</button>
-      <button class="link av-link" data-action="avatar">Filtre manga rapide (hors ligne)</button>
       <h1>${esc(state.name)}</h1>
       <p>${r.name} · Niveau ${L.lvl}${mbtiOf(state.answers) ? ` · ${mbtiOf(state.answers)}` : ""}</p>
     </div>
+    ${heroCard()}
     <section class="card">
       <h3>Personnalité MBTI</h3>
       ${mbtiCard(state.answers) || `<p class="sub small">Pas encore renseignée.</p>`}
@@ -1723,10 +1783,11 @@ function viewProfile() {
     </section>
     <section class="card">
       <h3>Mes quêtes quotidiennes</h3>
-      <div class="my-quests">${state.quests
+      <div class="my-quests">${state.quests.filter((q) => !q.until)
         .map((q) => `<div class="mq"><span class="mq-ico" style="color:${STATS[q.stat].color}">${sIco(q.stat)}</span><div><b>${esc(q.title)}</b><small>+${q.xp} XP</small></div>
           <button class="icon-btn danger" data-action="del" data-id="${esc(q.id)}" aria-label="Supprimer">✕</button></div>`)
         .join("")}</div>
+      <p class="sub small">Crée ta propre quête : elle s'ajoute à tes missions de chaque jour et rapporte 20 XP à l'attribut choisi chaque fois que tu la fais.</p>
       <form class="add-form" data-action="add">
         <input name="title" maxlength="40" placeholder="Nouvelle quête (ex : 10 min de guitare)" required>
         <div class="add-row">
@@ -1735,19 +1796,7 @@ function viewProfile() {
         </div>
       </form>
     </section>
-    <section class="card">
-      <h3>Réglages</h3>
-      <div class="theme-pick"><span>Interface</span><div class="seg wide">${Object.entries(THEMES).map(([k, n]) => `<button class="${(state.theme || "forge") === k ? "on" : ""}" data-action="theme" data-v="${k}">${n}</button>`).join("")}</div></div>
-      ${NATIVE ? `<button class="row-btn" data-action="reminders">${ico("bolt")} Rappels quotidiens : ${state.reminders && state.reminders.on ? "activés" : "désactivés"}</button>` : ""}
-      ${typeof snd !== "undefined" ? `<button class="row-btn" data-action="sound" data-v="music">${ico("wind")} Musique d'ambiance : ${snd.prefs.music ? "activée" : "coupée"}</button>
-      <button class="row-btn" data-action="sound" data-v="sfx">${ico("bolt")} Bruitages : ${snd.prefs.sfx ? "activés" : "coupés"}</button>` : ""}
-      <a class="row-btn" href="privacy.html" target="_blank" rel="noopener">${ico("shield")} Politique de confidentialité</a>
-      ${cloud.user ? `<button class="row-btn danger" data-action="delaccount">${ico("lock")} Supprimer mon compte</button>` : ""}
-      <button class="row-btn" data-action="help">💬 Besoin de parler à quelqu'un ?</button>
-      <button class="row-btn" data-action="how">📜 Pourquoi ${CHALLENGE_DAYS} jours ?</button>
-      <button class="row-btn danger" data-action="reset">↺ Recommencer l'épreuve</button>
-    </section>
-    <p class="foot">Tes données restent sur ton appareil.</p>`;
+    ${viewSettings()}`;
 }
 
 // ---------- Modales & effets ----------
@@ -1846,11 +1895,12 @@ function checkLevelUp() {
 
 // ---------- Validation d'une quête ----------
 function completeQuest(el, q, photo) {
-  const d = today();
+  const d = today(), gapBefore = doneOn(d).length ? 0 : absenceDays();
   const wasValidated = dayValidated(d);
   state.log[d] = state.log[d] || {};
   state.log[d][q.id] = photo ? { xp: q.xp, stat: q.stat, photo } : { xp: q.xp, stat: q.stat };
   save();
+  parcoursOnQuest(gapBefore);
   vibrate(25);
   el = el && el.isConnected ? el : document.querySelector(`.quest[data-id="${q.id}"]`);
   if (el) {
@@ -1858,9 +1908,12 @@ function completeQuest(el, q, photo) {
     floatXp(el, `+${q.xp} XP`);
     sfx(el);
   }
+  const wasPerfect = bossState(d).perfect;
+  if (!q.event && !wasValidated) bossHit(q.xp);
   setTimeout(() => {
     render();
-    if (!wasValidated && dayValidated(d)) toast(`✦ Journée validée · +${DAY_BONUS} XP`);
+    if (!wasValidated && dayValidated(d)) bossDown();
+    else if (!wasPerfect && bossState(d).perfect) toast("Exécution parfaite · coffre légendaire débloqué");
     checkLevelUp();
     if (q.event) checkTrophy(eventAt());
   }, 420);
@@ -1893,10 +1946,11 @@ const HERO_OPTS = [
   ["build", "Corpulence", [["slim", "Mince"], ["athletic", "Athlétique"], ["strong", "Costaud"], ["round", "Rond"]]],
   ["beard", "Barbe", [["none", "Aucune"], ["stubble", "Courte"], ["beard", "Barbe"]]],
   ["glasses", "Lunettes", [["no", "Non"], ["yes", "Oui"]]],
+  ["jewelry", "Bijoux", [["none", "Aucun"], ["earrings", "Boucles d'oreilles"], ["necklace", "Collier"], ["both", "Les deux"]]],
   ["outfit", "Tenue", [["hunter", "Chasseur"], ["street", "Streetwear"], ["samurai", "Samouraï"], ["sport", "Sport"], ["mage", "Mage"]]],
 ];
 function viewCreator() {
-  const t = (ui.hero = ui.hero || { gender: "man", skin: "s3", hair: "short", hairColor: "black", eyes: "dark", build: "athletic", beard: "none", glasses: "no", outfit: "hunter" });
+  const t = (ui.hero = ui.hero || { gender: "man", skin: "s3", hair: "short", hairColor: "black", eyes: "dark", build: "athletic", beard: "none", glasses: "no", jewelry: "none", outfit: "hunter" });
   if (!cloud.enabled || !cloud.user) {
     return `<button class="back-link" data-action="creator" data-v="">${BACK} Profil</button>
       ${mangaCard({ kicker: "Crée ton chasseur", title: "Connecte-toi d'abord.", text: "La création par IA se fait sur le serveur. Crée ton compte dans l'onglet Guilde, puis reviens ici.", seal: false })}
@@ -1913,11 +1967,12 @@ function viewCreator() {
         : `<button class="chip-s ${t[k] === v ? "on" : ""}" data-action="htrait" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div></div>`).join("")}
       <div class="cr-row"><span>Selfie (facultatif)</span>
         <div class="cr-selfie">${ui.selfie ? `<img src="${ui.selfie}" alt="Ton selfie"><button class="chip-s" data-action="hselfie" data-v="clear">Retirer</button>`
-          : `<button class="chip-s" data-action="hselfie">${ico("camera")} Ajouter un selfie</button>`}</div>
+          : `<button class="chip-s" data-action="hselfie">${ico("camera")} Prendre un selfie</button><button class="chip-s" data-action="hselfie" data-v="gallery">Choisir dans ma galerie</button>`}</div>
         ${ui.selfie ? `<label class="consent"><input type="checkbox" id="h-consent" ${ui.consent ? "checked" : ""}> J'accepte que ma photo soit envoyée à OpenAI pour dessiner mon personnage. Elle n'est pas conservée par Soul Leveling.</label>` : ""}
       </div>
     </div>
     ${ui.heroError ? `<p class="auth-err">${esc(ui.heroError)}</p>` : ""}
+    ${ui.heroBusy ? heroGauge() : ""}
     <button class="btn primary" data-action="hgen" ${ui.heroBusy ? "disabled" : ""}>${ui.heroBusy ? "Le Système dessine ton chasseur…" : ui.heroResult ? "Générer une autre version" : "Générer mon chasseur"}</button>
     <p class="sub small center">3 créations par mois. Ton rang actuel change l'aura de ton personnage.</p>`;
 }
@@ -2016,14 +2071,13 @@ function mangaFilter(file) {
 }
 const avatarInput = document.createElement("input");
 Object.assign(avatarInput, { type: "file", accept: "image/*", hidden: true });
-avatarInput.setAttribute("capture", "user");
 document.body.appendChild(avatarInput);
 avatarInput.addEventListener("change", async () => {
   const file = avatarInput.files && avatarInput.files[0];
   if (!file || !state) return;
   toast("Encrage en cours…");
   try {
-    state.avatar = await mangaFilter(file);
+    state.avatar = await mangaFilter(file); delete state.avatarRank;
     save();
     impactFrame();
     render();
@@ -2170,12 +2224,11 @@ const actions = {
     render();
   },
   sportpick(el) { ui.sport = el.dataset.v; ui.session = null; render(); },
-  session(el) { ui.session = el.dataset.v === "" ? null : Number(el.dataset.v); ui.exDone = []; render(); },
+  session(el) { ui.session = el.dataset.v === "" ? null : Number(el.dataset.v); ui.exDone = []; sportRunReset(); render(); },
   exdone(el) { const k = Number(el.dataset.v); ui.exDone = ui.exDone.includes(k) ? ui.exDone.filter((x) => x !== k) : [...ui.exDone, k]; render(); },
   sessiondone() { if (!awardExtra("sport-" + (ui.sport || "x"), 30, "FOR", 1)) toast("Séance déjà comptée aujourd'hui pour ce sport."); ui.session = null; render(); },
-  recipe(el) { ui.recipe = el.dataset.v === "" ? null : Number(el.dataset.v); render(); },
+  recipe(el) { ui.recipe = el.dataset.v === "" ? null : Number(el.dataset.v); if (ui.se && ui.se.def.kind === "cook") seStop(); ui.cook = null; render(); },
   rtag(el) { ui.rtag = el.dataset.v; render(); },
-  cooked() { if (!awardExtra("recipe", 20, "ENE", 1)) toast("Déjà compté aujourd'hui. Bon appétit !"); ui.recipe = null; render(); },
   review(el) { ui.review = !!el.dataset.v; ui.reveal = false; render(); },
   reveal() { ui.reveal = true; render(); },
   grade(el) {
@@ -2229,6 +2282,8 @@ const actions = {
   },
   hselfie(el) {
     if (el.dataset.v === "clear") { ui.selfie = null; return render(); }
+    if (el.dataset.v === "gallery") selfieInput.removeAttribute("capture");
+    else selfieInput.setAttribute("capture", "user");
     selfieInput.value = "";
     selfieInput.click();
   },
@@ -2236,12 +2291,13 @@ const actions = {
     const box = document.getElementById("h-consent");
     if (ui.selfie && !(box && box.checked)) { ui.heroError = "Coche la case d'accord pour utiliser ton selfie, ou retire-le."; return render(); }
     ui.consent = !!(box && box.checked);
-    ui.heroBusy = true; ui.heroError = ""; render();
+    ui.heroBusy = true; ui.heroStart = Date.now(); ui.heroError = ""; render();
+    const g = document.querySelector(".hero-gauge"); if (g) g.scrollIntoView({ block: "center", behavior: "smooth" });
     try {
       const traits = { ...ui.hero, rank: rankFor(levelInfo(totalXp()).lvl).letter };
       const r = await cloud.api.generateHero({ traits, selfie: ui.selfie || undefined });
       ui.heroResult = r.url;
-      state.avatar = r.url;
+      state.avatar = r.url; state.avatarRank = traits.rank;
       if (cloud.profile) cloud.profile.avatar = r.url;
       save();
       impactFrame(); vibrate([40, 60, 120]);
@@ -2334,7 +2390,7 @@ const actions = {
   },
   quest(el) {
     const id = el.dataset.id;
-    const q = state.quests.find((x) => x.id === id) || eventAt().quests.find((x) => x.id === id);
+    const q = state.quests.find((x) => x.id === id) || questsFor(today()).find((x) => x.id === id) || eventAt().quests.find((x) => x.id === id);
     const d = today();
     const wasValidated = dayValidated(d);
     state.log[d] = state.log[d] || {};
@@ -2454,6 +2510,19 @@ $app.addEventListener("submit", async (e) => {
     state.projects[0].steps.push({ t: f0.t.value.trim(), done: false });
     save(); render(); return;
   }
+  if (f0.id === "city-form") {
+    state.faith = state.faith || { date: today(), done: [], dhikr: 0 };
+    state.faith.city = f0.c.value.trim().slice(0, 40);
+    save(); render(); return;
+  }
+  if (f0.id === "sport-form") {
+    const name = f0.s.value.trim().slice(0, 30);
+    if (!name) return;
+    state.answers.customSports = [...new Set([...(state.answers.customSports || []), name])];
+    ui.sport = "c:" + name; ui.session = null;
+    save(); render();
+    return;
+  }
   if (f0.id === "coach-form") {
     const mode = ui.coachMode || "projet";
     const text = f0.m.value.trim();
@@ -2462,6 +2531,7 @@ $app.addEventListener("submit", async (e) => {
     ui.coachBusy = true; ui.coachError = ""; render();
     try {
       const r = await cloud.api.coach({ mode, profile: coachProfile(), messages: ui.chat[mode] });
+      if (mode === "ecoute" && r.mode !== "ecoute") throw new Error("L'espace d'écoute n'est pas encore activé sur le serveur.");
       ui.chat[mode].push({ role: "assistant", content: r.reply });
     } catch (err) { ui.coachError = err.message; ui.chat[mode].pop(); }
     ui.coachBusy = false; render();
@@ -2484,7 +2554,7 @@ $app.addEventListener("submit", async (e) => {
   const f = e.target;
   const title = f.title.value.trim();
   if (!title) return;
-  state.quests.push({ id: "c-" + Date.now().toString(36), title, sub: "Quête personnelle", stat: f.stat.value, xp: 20, custom: true });
+  state.quests.push({ id: "c-" + Date.now().toString(36), title, sub: "Quête personnelle", stat: f.stat.value, xp: 20, custom: true, since: today() });
   save();
   render();
 });
@@ -2498,11 +2568,11 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 
-cloudBoot();
 scheduleReminders();
 
-if ("serviceWorker" in navigator && location.protocol !== "file:") {
+// Pas de cache hors ligne pendant les tests automatiques (127.0.0.1) : chaque test repart des fichiers du disque.
+if ("serviceWorker" in navigator && location.protocol !== "file:" && location.hostname !== "127.0.0.1") {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 
-render();
+// Le premier affichage et la connexion au serveur se font à la fin de sound.js, quand tous les scripts sont chargés.

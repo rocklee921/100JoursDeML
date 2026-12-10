@@ -7,6 +7,16 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5E1D0A000000000000000002 /* SoulWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D0A000000000000000001 /* SoulWidget.swift */; };
+		5E1D0A000000000000000007 /* SoulWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E1D0A000000000000000006 /* SoulWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5E1D0A000000000000000013 /* WidgetBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D0A000000000000000012 /* WidgetBridgePlugin.swift */; };
+		5E1D0A0000000000000000A7 /* AlarmPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D0A0000000000000000A6 /* AlarmPlugin.swift */; };
+		5E1D0A0000000000000000A9 /* SeanceLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D0A0000000000000000A8 /* SeanceLive.swift */; };
+		5E1D0A0000000000000000AA /* SeanceLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D0A0000000000000000A8 /* SeanceLive.swift */; };
+		5E1D0A0000000000000000AC /* SeanceLivePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D0A0000000000000000AB /* SeanceLivePlugin.swift */; };
+		5E1D0A0000000000000000B0 /* SoulStorePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D0A0000000000000000AF /* SoulStorePlugin.swift */; };
+		5E1D0A0000000000000000AE /* SeanceLiveWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D0A0000000000000000AD /* SeanceLiveWidget.swift */; };
+		5E1D0A000000000000000015 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D0A000000000000000014 /* MainViewController.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
@@ -18,7 +28,43 @@
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		5E1D0A000000000000000010 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E1D0A00000000000000000C;
+			remoteInfo = SoulWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		5E1D0A000000000000000008 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5E1D0A000000000000000007 /* SoulWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		5E1D0A000000000000000001 /* SoulWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoulWidget.swift; sourceTree = "<group>"; };
+		5E1D0A000000000000000003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		5E1D0A000000000000000004 /* SoulWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SoulWidget.entitlements; sourceTree = "<group>"; };
+		5E1D0A000000000000000006 /* SoulWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SoulWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E1D0A000000000000000012 /* WidgetBridgePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetBridgePlugin.swift; sourceTree = "<group>"; };
+		5E1D0A0000000000000000A6 /* AlarmPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlarmPlugin.swift; sourceTree = "<group>"; };
+		5E1D0A0000000000000000A8 /* SeanceLive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeanceLive.swift; sourceTree = "<group>"; };
+		5E1D0A0000000000000000AF /* SoulStorePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoulStorePlugin.swift; sourceTree = "<group>"; };
+		5E1D0A0000000000000000AB /* SeanceLivePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeanceLivePlugin.swift; sourceTree = "<group>"; };
+		5E1D0A0000000000000000AD /* SeanceLiveWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeanceLiveWidget.swift; sourceTree = "<group>"; };
+		5E1D0A000000000000000014 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
+		5E1D0A000000000000000016 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -41,6 +87,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E1D0A00000000000000000A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -49,6 +102,7 @@
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
+				5E1D0A000000000000000005 /* SoulWidget */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -57,6 +111,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				5E1D0A000000000000000006 /* SoulWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -65,6 +120,13 @@
 			isa = PBXGroup;
 			children = (
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
+				5E1D0A000000000000000014 /* MainViewController.swift */,
+				5E1D0A000000000000000012 /* WidgetBridgePlugin.swift */,
+				5E1D0A0000000000000000A6 /* AlarmPlugin.swift */,
+				5E1D0A0000000000000000A8 /* SeanceLive.swift */,
+				5E1D0A0000000000000000AB /* SeanceLivePlugin.swift */,
+				5E1D0A0000000000000000AF /* SoulStorePlugin.swift */,
+				5E1D0A000000000000000016 /* App.entitlements */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -77,6 +139,17 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		5E1D0A000000000000000005 /* SoulWidget */ = {
+			isa = PBXGroup;
+			children = (
+				5E1D0A000000000000000001 /* SoulWidget.swift */,
+				5E1D0A0000000000000000AD /* SeanceLiveWidget.swift */,
+				5E1D0A000000000000000003 /* Info.plist */,
+				5E1D0A000000000000000004 /* SoulWidget.entitlements */,
+			);
+			path = SoulWidget;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -87,10 +160,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				5E1D0A000000000000000008 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5E1D0A000000000000000011 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -99,6 +174,23 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		5E1D0A00000000000000000C /* SoulWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E1D0A00000000000000000D /* Build configuration list for PBXNativeTarget "SoulWidget" */;
+			buildPhases = (
+				5E1D0A000000000000000009 /* Sources */,
+				5E1D0A00000000000000000A /* Frameworks */,
+				5E1D0A00000000000000000B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SoulWidget;
+			productName = SoulWidget;
+			productReference = 5E1D0A000000000000000006 /* SoulWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -112,6 +204,10 @@
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
+						ProvisioningStyle = Automatic;
+					};
+					5E1D0A00000000000000000C = {
+						CreatedOnToolsVersion = 27.0;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -133,6 +229,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				5E1D0A00000000000000000C /* SoulWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -151,6 +248,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E1D0A00000000000000000B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -160,10 +264,34 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				5E1D0A000000000000000013 /* WidgetBridgePlugin.swift in Sources */,
+				5E1D0A0000000000000000A7 /* AlarmPlugin.swift in Sources */,
+				5E1D0A0000000000000000A9 /* SeanceLive.swift in Sources */,
+				5E1D0A0000000000000000AC /* SeanceLivePlugin.swift in Sources */,
+				5E1D0A0000000000000000B0 /* SoulStorePlugin.swift in Sources */,
+				5E1D0A000000000000000015 /* MainViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E1D0A000000000000000009 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E1D0A000000000000000002 /* SoulWidget.swift in Sources */,
+				5E1D0A0000000000000000AA /* SeanceLive.swift in Sources */,
+				5E1D0A0000000000000000AE /* SeanceLiveWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5E1D0A000000000000000011 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E1D0A00000000000000000C /* SoulWidget */;
+			targetProxy = 5E1D0A000000000000000010 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -299,8 +427,10 @@
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				CURRENT_PROJECT_VERSION = 54;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -309,11 +439,11 @@
 				);
 				MARKETING_VERSION = 1.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
-				PRODUCT_BUNDLE_IDENTIFIER = com.rocklee921.levelapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.molabs.soulleveling;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -321,8 +451,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				CURRENT_PROJECT_VERSION = 54;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -330,11 +462,59 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.rocklee921.levelapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.molabs.soulleveling;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		5E1D0A00000000000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SoulWidget/SoulWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 54;
+				DEVELOPMENT_TEAM = "";
+				INFOPLIST_FILE = SoulWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.molabs.soulleveling.SoulWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+			};
+			name = Debug;
+		};
+		5E1D0A00000000000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SoulWidget/SoulWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 54;
+				DEVELOPMENT_TEAM = "";
+				INFOPLIST_FILE = SoulWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.molabs.soulleveling.SoulWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				SWIFT_COMPILATION_MODE = wholemodule;
 			};
 			name = Release;
 		};
@@ -355,6 +535,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5E1D0A00000000000000000D /* Build configuration list for PBXNativeTarget "SoulWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E1D0A00000000000000000E /* Debug */,
+				5E1D0A00000000000000000F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

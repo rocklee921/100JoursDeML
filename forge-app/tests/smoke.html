@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Soul Leveling · parcours de test</title></head>
+<body>
+<!-- Parcours complet dans un vrai navigateur : nouvelle joueuse (inscription courte), Ta journée, Soul Pro, mesure, ancien compte.
+     Lancé par tests/run.sh dans Chrome sans fenêtre ; le résultat s'écrit dans <pre id="out"> (SMOKE OK ou SMOKE FAIL). -->
+<pre id="out">SMOKE RUNNING</pre>
+<iframe id="app" style="width:390px;height:844px;border:0"></iframe>
+<script src="drive.js"></script>
+<script>
+const out = document.getElementById("out");
+const results = [];
+const check = (name, ok, info = "") => results.push(`${ok ? "ok  " : "FAIL"} ${name}${info ? " · " + info : ""}`);
+(async () => {
+  try {
+    // 1. Nouvelle joueuse : inscription courte, accueil simple, héroïne.
+    let w = await boot(true);
+    check("écran d'accueil sans compte", !w.__t().state && w.__t().ui.screen === "welcome");
+    await signup(w); w.document.querySelectorAll(".modal, .se-reward").forEach((e) => e.remove());
+    check("compte créé en mode court", !!w.__t().state && w.__t().state.startMode === "short", w.__t().state ? w.__t().state.startMode : "pas de compte, écran " + w.__t().ui.screen + " " + [...w.document.querySelectorAll("[data-action]")].map((b) => b.dataset.action).slice(0, 12).join(","));
+    check("6 écrans d'inscription", w.quizSteps().length === 6, String(w.quizSteps().length));
+    w.__t().ui.tab = "quests"; w.eval("render()"); await wait(200);
+    check("accueil affiché", !!w.document.querySelector(".tabbar"));
+    check("Guilde fermée au niveau 1", !!w.document.querySelector('.tabbar [data-v="guild"].disco-tab'));
+    check("question du Système sur l'accueil", !!w.document.querySelector(".ask-card"));
+    check("textes accordés au féminin", w.eval("heroGender()") === "woman");
+    // 2. Ta journée : la phrase devient plusieurs quêtes.
+    w.__t().ui.planEdit = true; w.eval("render()"); await wait(100);
+    w.document.getElementById("planIn").value = "ce soir salle avec Sam, avancer sur mon projet, appeler maman à 18h";
+    w.__t().actions.planadd(); await wait(150);
+    const plans = w.eval("questsFor(today())").filter((q) => q.id.startsWith("pl-")).map((q) => q.title);
+    check("Ta journée découpe en 3 quêtes", plans.length === 3, plans.join(" | "));
+    // 3. Soul Pro : l'offre s'ouvre, rien n'est vendu tant que l'abonnement est éteint.
+    w.eval('openPaywall()'); await wait(100);
+    check("écran Soul Pro", !!w.document.querySelector(".paywall .pw-cta"));
+    check("essai gratuit affiché", !!w.document.querySelector(".paywall .pw-trial"));
+    w.__t().actions.pwclose();
+    // Le bon moment : jamais au jour 1, même si l'offre était ouverte.
+    w.__t().ui.proMomentTest = true; w.eval("proMoment()");
+    check("pas d'offre au jour 1", !w.document.querySelector(".paywall"));
+    w.eval('openPaywall("moment")');
+    check("offre du bon moment", /Ta progression reste gratuite/.test(w.document.querySelector(".paywall .pw-why")?.textContent || ""));
+    w.__t().actions.pwclose(); w.__t().ui.proMomentTest = false;
+    // 4. Mesure anonyme : rien dans la file une fois coupée.
+    w.__t().actions.mesure(); w.eval('track("open")');
+    check("mesure coupée = rien d'enregistré", !w.eval('mesOn()') && w.eval('mesQueue()').length === 0);
+    w.__t().actions.mesure();
+    // 5. Pas réussi : réveil adapté par étapes, quête trop dure allégée, classement avec les chasseurs du Système.
+    w.eval(`state.answers.wake = "08:00"; state.quests.find((q) => q.id === "wake").title = "Se lever à 8h"; save(); ui.tab = "quests"; render();`); await wait(100);
+    check("accueil épuré : boss, Maintenant et liste", !!w.document.querySelector(".hq-now") && w.document.querySelectorAll(".hq-row").length >= 3 && !w.document.querySelector(".prio-tag, .mentor, .boss-art"));
+    const first = w.document.querySelector(".hq-now .hq-later")?.dataset.id;
+    w.__t().actions.hqlater({ dataset: { id: first } }); await wait(30);
+    await w.__t().actions.hqlaterset({ dataset: { v: "23:59" } }); await wait(50);
+    check("Pas encore : la quête attend son heure", w.document.querySelector(".hq-now .hq-later")?.dataset.id !== first && /23h59/.test(w.document.querySelector(`.hq-row[data-id="${first}"]`)?.textContent || ""), first);
+    const second = w.document.querySelector(".hq-now .hq-later")?.dataset.id;
+    w.__t().actions.hqlater({ dataset: { id: second } }); w.__t().actions.hqlaterside(); await wait(30);
+    check("Je sais pas : passe en secondaire", !w.eval("hqLists().main").some((q) => q.id === second) && w.eval("hqLists().bonus").some((q) => q.id === second), second);
+    check("réflexe reconnu comme règle", w.eval(`coachKind({ id: "x", title: "Silence stratégique : 3 secondes avant de répondre" })`) === "rule");
+    w.eval("state.later = null; save()");
+    w.__t().actions.hqfocus({ dataset: { id: "wake" } }); await wait(50);
+    check("toucher une quête la met dans Maintenant", !!w.document.querySelector('.hq-now .q-miss[data-id="wake"]'));
+    w.document.querySelector('.q-miss[data-id="wake"]').click(); await wait(50);
+    w.document.getElementById("missTime").value = "09:30"; w.__t().actions.misswake(); await wait(50);
+    check("réveil raté : plan proposé", /9h15/.test(w.document.querySelector(".miss-sheet")?.textContent || ""));
+    w.__t().actions.missstep(); await wait(50);
+    check("réveil avancé par étapes", w.eval("state.answers.wake + '|' + state.answers.wakeGoal + '|' + state.quests.find((q) => q.id === 'wake').title") === "09:15|08:00|Se lever à 9h15", w.eval("state.answers.wake + '|' + state.answers.wakeGoal"));
+    w.eval(`state.missDay = addDays(today(), -1); const y = addDays(today(), -1); state.log[y] = state.log[y] || {}; state.log[y].wake = { xp: 20, stat: "DIS" }; missDaily();`);
+    check("lendemain réussi : 15 min plus tôt", w.eval("state.answers.wake") === "09:00", w.eval("state.answers.wake"));
+    w.eval(`state.quests.push({ id: "t-push", title: "30 pompes", sub: "", stat: "FOR", xp: 25 }); state.miss = { [addDays(today(), -2)]: { "t-push": "hard" } }; save();`);
+    w.__t().ui.miss = { id: "t-push", step: "why" }; w.eval("render()");
+    w.document.querySelector('.miss-why [data-v="hard"]').click(); await wait(50);
+    check("trop dur 2 fois : quête allégée", w.eval('state.quests.find((q) => q.id === "t-push").title') === "20 pompes", w.eval('state.quests.find((q) => q.id === "t-push").title'));
+    w.__t().ui.hqBonus = true; w.eval("render()");
+    check("échec noté dans la liste", /pas réussi, noté/.test(w.document.querySelector('.hq-row[data-id="t-push"]')?.textContent || ""));
+    const bots = w.eval("botHunters()");
+    check("40 chasseurs du Système", bots.length === 40 && bots.every((b) => b.bot && b.xp > 0 && /^[A-Z]$/.test(b.rank)));
+    w.eval(`state.avatar = "assets/art/hero-e.png?moi"; state.avatarRank = "E"; ui.tab = "profile"; render();`); await wait(80);
+    check("mon chasseur dans la carte du héros", !!w.document.querySelector('.hero-card.mine .hc-me[src*="?moi"]'));
+    w.eval(`delete state.avatar; delete state.avatarRank; ui.tab = "quests"; render();`);
+    // 6. Coach : règles validées au bilan du soir, heures concrètes, profil à envoyer.
+    w.eval(`state.quests.push({ id: "t-junk", title: "Zéro malbouffe", sub: "", stat: "ENE", xp: 20 }, { id: "t-bed", title: "Au lit à heure fixe", sub: "", stat: "ENE", xp: 20 }); state.answers.wake = "07:30"; save(); render();`); await wait(50);
+    const kinds = w.eval(`["Zéro malbouffe", "Boire 2 L d'eau", "Noter 3 choses réussies aujourd'hui", "20 pompes"].map((t) => coachKind({ id: "x", title: t })).join(",")`);
+    check("règles, soir et actions reconnues", kinds === "rule,rule,evening,", kinds);
+    check("coucher calculé depuis le réveil", w.eval(`questsFor(today()).find((q) => q.id === "t-bed").title`) === "Au lit à 23h30", w.eval(`questsFor(today()).find((q) => q.id === "t-bed").title`));
+    check("une règle ne passe jamais dans Maintenant", !/Zéro malbouffe/.test(w.document.querySelector(".hq-now")?.textContent || ""));
+    w.__t().actions.bilanopen(); await wait(30);
+    let guard = 0;
+    while (w.__t().ui.bilan && w.__t().ui.bilan.step === "rule" && guard++ < 20) {
+      const id = w.__t().ui.bilan.ids[w.__t().ui.bilan.i];
+      if (id === "t-junk") { w.__t().actions.bilancrack(); w.__t().actions.bilanwhy({ dataset: { v: "envie" } }); } else w.__t().actions.bilanheld();
+    }
+    w.__t().actions.bilanwake({ dataset: { v: "08:00" } }); await wait(30);
+    check("bilan : réveil de demain et conseil", w.eval("state.answers.wake") === "08:00" && /alternative/.test(w.document.querySelector(".miss-sheet")?.textContent || ""), w.eval("state.answers.wake"));
+    w.__t().actions.bilanclose();
+    check("profil à envoyer", /RÉPONSES[\s\S]*PROGRAMME[\s\S]*AUJOURD'HUI/.test(w.eval("coachExport()")));
+    // 7. Ancien compte : tout reste ouvert, héros masculin.
+    const S = JSON.parse(JSON.stringify(w.__t().state)); S.startMode = "full"; S.unlockMode = "all"; delete S.answers.gender; delete S.plan;
+    localStorage.setItem(STORAGE, JSON.stringify(S));
+    w = await boot(false);
+    w.__t().ui.tab = "quests"; w.eval("render()"); await wait(150);
+    check("ancien compte : onglets ouverts", !!w.__t().state && !w.document.querySelector(".tabbar .disco-tab"));
+    for (const t of ["tools", "guild", "path", "profile", "quests"]) { w.__t().ui.tab = t; w.eval("render()"); await wait(60); }
+    check("tous les onglets s'affichent", true);
+  } catch (e) { errors.push("scénario : " + (e && e.stack || e)); }
+  const ignored = /vibrate|ResizeObserver/;
+  const real = errors.filter((e) => !ignored.test(e));
+  real.forEach((e) => check("erreur JavaScript", false, e));
+  const ok = results.every((r) => r.startsWith("ok"));
+  out.textContent = `${ok ? "SMOKE OK" : "SMOKE FAIL"}\n${results.join("\n")}`;
+})();
+</script>
+</body></html>

@@ -16,7 +16,7 @@ SQL Editor → New query → colle le bloc « Suppression de compte » qui se tr
    cd mobile
    npm install
    npm run sync
-   npm run open
+   npm run open:ios
    ```
    Xcode s'ouvre sur le projet.
 
@@ -29,7 +29,7 @@ SQL Editor → New query → colle le bloc « Suppression de compte » qui se tr
 
 ## D. Sur App Store Connect (https://appstoreconnect.apple.com)
 1. **Mes apps → + → Nouvelle app** : nom « Soul Leveling », langue Français, identifiant
-   `com.rocklee921.levelapp`, SKU `soulleveling1`.
+   `com.molabs.soulleveling`, SKU `soulleveling1`.
 2. Remplis : sous-titre, description, mots-clés, captures d'écran (iPhone 6,7 pouces),
    **URL de confidentialité** : `https://rocklee921.github.io/100JoursDeML/privacy.html`.
 3. **Confidentialité de l'app** : email, nom d'utilisateur, contenu créé (« liés à l'utilisateur »,
@@ -41,3 +41,22 @@ SQL Editor → New query → colle le bloc « Suppression de compte » qui se tr
 ## Mettre à jour l'appli plus tard
 Après chaque modification : `git pull`, `npm run sync`, puis dans Xcode augmente la **Version**
 (onglet General) et refais **Product → Archive**.
+
+## Sans Mac : fabrication automatique dans le cloud (GitHub Actions)
+Le fichier `.github/workflows/soul-leveling-ios.yml` fabrique l'appli sur un Mac de GitHub et l'envoie
+sur TestFlight, à chaque fusion dans `main` ou à la demande (onglet **Actions** > « Soul Leveling — iPhone
+(TestFlight) » > **Run workflow**).
+
+À faire une seule fois :
+1. App Store Connect > **Utilisateurs et accès** > **Intégrations** > **App Store Connect API** > **Clés d'équipe**
+   > **+** : nom « GitHub Soul Leveling », accès **Admin** > **Générer**. Télécharge le fichier `.p8`
+   (une seule fois possible) et note l'**ID de clé** et l'**Issuer ID**.
+2. GitHub > dépôt `100JoursDeML` > **Settings** > **Secrets and variables** > **Actions** >
+   **New repository secret**, quatre fois :
+   - `ASC_KEY_ID` : l'ID de clé
+   - `ASC_ISSUER_ID` : l'Issuer ID
+   - `ASC_KEY_P8` : tout le contenu du fichier `.p8` (ouvre-le avec TextEdit, copie tout).
+   - `APPLE_TEAM_ID` : le Team ID de MO LABS (developer.apple.com → Membership, 10 caractères).
+3. Onglet **Actions** > « Soul Leveling — iPhone (TestFlight) » > **Run workflow**.
+
+Les builds du cloud sont numérotés à partir de 1001, au-dessus des builds faits à la main.
