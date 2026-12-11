@@ -20,5 +20,10 @@ sleep 1
 OUT=$("$CHROME" --headless=new --disable-gpu --user-data-dir="$PROFILE" --virtual-time-budget=30000 --dump-dom "http://127.0.0.1:$PORT/tests/smoke.html" 2>/dev/null | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g')
 echo "$OUT"
 echo "$OUT" | grep -q "SMOKE OK" || { echo "PARCOURS EN ÉCHEC"; exit 1; }
+# Arrêt explicite du serveur : sans ça, sa fin (« Terminated ») faisait sortir le script en erreur.
+trap - EXIT
+kill $SRV 2>/dev/null || true
+wait $SRV 2>/dev/null || true
+rm -rf "$PROFILE" 2>/dev/null || true
 echo "PARCOURS OK"
 exit 0
