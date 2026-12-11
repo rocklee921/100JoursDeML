@@ -28,7 +28,7 @@ actions.avatar = () => {
   if (!state.avatar) return openCreator();
   const box = document.createElement("div");
   box.className = "av-viewer";
-  box.innerHTML = `<img src="${state.avatar}" alt="Mon avatar manga"><div class="av-viewer-btns"><button class="btn ghost" data-v="change">Nouveau chasseur</button><button class="btn primary" data-v="close">Fermer</button></div>`;
+  box.innerHTML = `<img src="${safeImg(state.avatar)}" alt="Mon avatar manga"><div class="av-viewer-btns"><button class="btn ghost" data-v="change">Nouveau chasseur</button><button class="btn primary" data-v="close">Fermer</button></div>`;
   box.addEventListener("click", (e) => {
     const v = e.target.closest("button")?.dataset.v;
     if (v === "change") openCreator();
@@ -112,7 +112,7 @@ function sportFinish(plan) {
     <div class="stat-row su-stats"><span><b>${min}</b>minutes</span><span><b>${R.sets}</b>séries</span><span><b>${week}/${WEEK_GOAL}</b>cette semaine</span></div>
     ${rk1[1] !== rk0[1] ? `<div class="lu-rank">Nouveau rang : <b>${rk1[1]}</b></div>` : ""}
     ${bonus ? `<div class="ru-unlock">${ico("trophy")} Objectif de la semaine atteint : <b>+50 XP</b></div>` : counted ? "" : `<p class="sub small">Séance déjà comptée aujourd'hui pour ce sport.</p>`}
-    <small>Touchez pour continuer</small></div>`;
+    <small>Touche pour continuer</small></div>`;
   el.addEventListener("click", () => { el.remove(); checkLevelUp(); });
   document.body.appendChild(el);
 }
@@ -186,7 +186,7 @@ actions.cooked = () => {
       <img class="du-img" src="assets/art/recipe-${r.art}.jpg" alt="">${stars(s1)}
       <div class="lu-title">${esc(r.name)}</div><div class="lu-rank">${s1 > s0 ? (before ? `Maîtrise ${s1}/3` : "Recette apprise") : "Plat réussi"}</div>
       ${opened ? `<div class="ru-unlock">${ico("lock")} Nouvelle recette révélée : <b>${esc(opened)}</b></div>` : ""}
-      <small>Touchez pour continuer</small></div>`;
+      <small>Touche pour continuer</small></div>`;
     el.addEventListener("click", () => el.remove());
     document.body.appendChild(el);
   }
@@ -437,7 +437,7 @@ awardExtra = function (kind, xp, stat, cap = 3, meta = {}) {
       el.className = "levelup rankup"; el.style.setProperty("--rc", ART_RANK_COLORS[M.letter]);
       el.innerHTML = `<div class="speedlines"></div><div class="lu-inner frame"><div class="sys-tag">[SYSTÈME] MAÎTRISE · ${esc(tool ? tool.name.toUpperCase() : "")}</div>
         <img class="ru-img" src="assets/art/tool-${id}.jpg" alt="" onerror="this.remove()"><div class="ru-letter">${M.letter}</div>
-        <div class="lu-title">${esc(M.title)}</div><div class="lu-rank">Nouveau rang dans <b>${esc(tool ? tool.name : "")}</b></div><small>Touchez pour continuer</small></div>`;
+        <div class="lu-title">${esc(M.title)}</div><div class="lu-rank">Nouveau rang dans <b>${esc(tool ? tool.name : "")}</b></div><small>Touche pour continuer</small></div>`;
       el.addEventListener("click", () => el.remove());
       document.body.appendChild(el);
     }, 900);
@@ -522,7 +522,7 @@ function openLoot(kind) {
     <div class="chest-open">${CHEST}<span class="rays"></span></div>
     <div class="loot-xp">+${xp} XP</div><div class="lu-rank">${sIco(stat)} <b>${STATS[stat].label}</b></div>
     <p class="sub">${best ? "Le meilleur butin possible. Le Système s'incline." : kind === "perfect" ? "Récompense d'une journée sans faute." : "Le butin change à chaque coffre. Reviens demain."}</p>
-    <small>Touchez pour continuer</small></div>`;
+    <small>Touche pour continuer</small></div>`;
   el.addEventListener("click", () => { el.remove(); render(); checkLevelUp(); });
   document.body.appendChild(el);
 }
@@ -778,7 +778,7 @@ function artRankUp(name, rank, unlocked) {
     <img class="ru-img" src="assets/art/${artSlug(name)}.jpg" alt=""><div class="ru-letter">${rank[1]}</div>
     <div class="lu-title">${esc(name)}</div><div class="lu-rank">Nouveau rang : <b>${rank[2]}</b></div>
     ${unlocked ? `<div class="ru-unlock">${ico("lock")} Nouvel art débloqué : <b>${esc(unlocked)}</b></div>` : ""}
-    <small>Touchez pour continuer</small></div>`;
+    <small>Touche pour continuer</small></div>`;
   el.addEventListener("click", () => el.remove());
   document.body.appendChild(el);
 }

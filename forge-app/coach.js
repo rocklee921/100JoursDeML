@@ -55,7 +55,7 @@ function bilanSheet() {
   const B = ui.bilan, head = `<div class="sys-tag">[SYSTÈME] BILAN DU SOIR</div>`;
   let body = "";
   if (B.step === "rule") {
-    const q = questsFor(today()).find((x) => x.id === B.ids[B.i]);
+    const q = questsFor(B.day || today()).find((x) => x.id === B.ids[B.i]);
     body = `<h2>${esc(q.title)}</h2><p class="sub">Tu as tenu aujourd'hui ?</p>
       <div class="ask-row"><button class="btn ghost" data-action="bilancrack">J'ai craqué</button><button class="btn primary" data-action="bilanheld">Tenu</button></div>`;
   } else if (B.step === "why") {
@@ -76,9 +76,10 @@ function bilanSheet() {
   return `<div class="modal" data-action="bilanclose"><div class="sheet miss-sheet" data-action="noop">${head}${body}</div></div>`;
 }
 const bilanNext = () => { const B = ui.bilan; B.i++; B.step = B.i < B.ids.length ? "rule" : "wake"; render(); };
-actions.bilanopen = () => { const ids = bilanRules().map((q) => q.id); ui.bilan = { ids, i: 0, step: ids.length ? "rule" : "wake", cracks: {} }; render(); };
+actions.bilanopen = () => { const ids = bilanRules().map((q) => q.id); ui.bilan = { ids, i: 0, step: ids.length ? "rule" : "wake", cracks: {}, day: today() }; render(); };
 actions.bilanheld = () => {
-  const q = questsFor(today()).find((x) => x.id === ui.bilan.ids[ui.bilan.i]), d = today();
+  // Jour fixé à l'ouverture : un bilan commencé avant minuit compte pour ce jour-là.
+  const d = ui.bilan.day || today(), q = questsFor(d).find((x) => x.id === ui.bilan.ids[ui.bilan.i]);
   state.log[d] = state.log[d] || {};
   state.log[d][q.id] = { xp: q.xp, stat: q.stat };
   save(); vibrate(20); toast(`+${q.xp} XP · ${q.title}`);
@@ -99,7 +100,7 @@ actions.bilanwake = (el) => {
   ui.bilan.step = "done"; render();
 };
 actions.bilanclose = () => {
-  if (ui.bilan && ui.bilan.step === "done") { state.bilan = today(); save(); }
+  if (ui.bilan && ui.bilan.step === "done") { state.bilan = ui.bilan.day || today(); save(); }
   ui.bilan = null; render(); checkLevelUp();
 };
 

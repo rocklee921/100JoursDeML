@@ -9,6 +9,8 @@ const DAY_BONUS = 50;
 const $app = document.getElementById("app");
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Adresse d'image sûre : seules nos images (fichiers, photos locales, stockage en https) passent.
+const safeImg = (u) => (typeof u === "string" && /^(data:image\/|blob:|https:\/\/|assets\/)/.test(u) ? esc(u) : "");
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parseYmd = (s) => {
@@ -63,21 +65,47 @@ async function scheduleReminders() {
   if (list.length) await N.schedule({ notifications: list }).catch(() => {});
 }
 
+// Sauvegarde illisible ou abîmée : on la met de côté (jamais écrasée) et on affiche un écran de secours.
+let saveBroken = false;
 function load() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return null;
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY));
-  } catch {
-    return null;
-  }
+    const s = JSON.parse(raw);
+    if (s && typeof s === "object" && Array.isArray(s.quests) && typeof s.startDate === "string" && s.answers && typeof s.answers === "object") {
+      if (!s.log || typeof s.log !== "object") s.log = {};
+      return s;
+    }
+  } catch {}
+  try { localStorage.setItem(STORAGE_KEY + ".secours", raw); } catch {}
+  saveBroken = true;
+  return null;
 }
+let saveWarned = false;
 function save() {
   if (state && state.log) {
     const limit = addDays(today(), -14);
     for (const day in state.log) if (day < limit) for (const id in state.log[day]) delete state.log[day][id].photo;
   }
+  if (saveBroken) return; // ne jamais écraser la sauvegarde abîmée tant que le joueur n'a pas choisi
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {}
+    saveWarned = false;
+  } catch {
+    // Mémoire du téléphone pleine : on retire les photos de preuve (les plus lourdes) et on réessaie.
+    let freed = false;
+    if (state && state.log) for (const day in state.log) for (const id in state.log[day]) if (state.log[day][id].photo) { delete state.log[day][id].photo; freed = true; }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (freed) toast(`${ico("check")} Photos de preuve retirées pour libérer de la place`);
+    } catch {
+      if (!saveWarned) {
+        saveWarned = true;
+        modal(`<div class="sys-tag">[SYSTÈME] MÉMOIRE PLEINE</div><h2>Ta progression n'est plus enregistrée.</h2>
+          <p class="sub">Le téléphone n'a plus de place pour l'appli. Efface des dessins du journal ou des photos de repas, puis rouvre l'appli.${typeof cloud !== "undefined" && cloud.user ? "" : " Connecte-toi à la Guilde pour garder une copie en ligne."}</p>`);
+      }
+    }
+  }
   if (typeof cloudQueuePush === "function") cloudQueuePush();
 }
 
@@ -718,13 +746,33 @@ function render() {
   if (render.last && render.last !== key && ui.screen !== "quiz") mangaWipe();
   const changed = render.last !== key;
   render.last = key;
-  $app.innerHTML = screens[ui.screen]();
+  if (saveBroken) { $app.innerHTML = viewRescue(); return; }
+  try {
+    $app.innerHTML = screens[ui.screen]();
+  } catch (err) {
+    console.error(err);
+    $app.innerHTML = viewRescue(err);
+    render.last = "rescue";
+    return;
+  }
   if (changed) { const sc = $app.querySelector(".screen"); if (sc) sc.classList.add("enter"); }
   if (changed) { $app.scrollTop = 0; window.scrollTo(0, 0); }
   if (ui.screen === "analyzing") runAnalysis();
   setupInk();
   if (ui.screen === "app" && state && cycleOf() > 1 && (state.systemUnlocked || 1) < cycleOf()) systemUnlock();
   if (ui.screen === "pact") setupPact();
+}
+
+// Écran de secours : jamais d'écran noir, et la sauvegarde reste récupérable.
+function viewRescue(err) {
+  return `<main class="screen rescue"><div class="sys-tag">[SYSTÈME] ANOMALIE DÉTECTÉE</div>
+    <h1 class="page-title">${saveBroken ? "Ta sauvegarde est illisible." : "Cet écran n'a pas pu s'afficher."}</h1>
+    <p class="sub">${saveBroken ? "Elle a été mise de côté, rien n'est effacé. Tu peux la copier pour nous l'envoyer, ou repartir sur une nouvelle partie." : "Ta progression est intacte. Réessaie, ou reviens à l'accueil."}</p>
+    ${err ? `<p class="sub small">${esc(err.message || err)}</p>` : ""}
+    <div class="ask-row">
+      ${saveBroken ? `<button class="btn ghost" data-action="rescue" data-v="copy">Copier la sauvegarde</button><button class="btn primary" data-action="rescue" data-v="new">Nouvelle partie</button>`
+        : `<button class="btn ghost" data-action="rescue" data-v="home">Accueil</button><button class="btn primary" data-action="rescue" data-v="reload">Réessayer</button>`}
+    </div></main>`;
 }
 
 const embers = () =>
@@ -1329,7 +1377,7 @@ const AUTH_ERRORS = [
 const authMsg = (m) => (AUTH_ERRORS.find(([re]) => re.test(m)) || [0, m])[1];
 
 function avatarDot(p, size = 40) {
-  return `<span class="g-av" style="width:${size}px;height:${size}px">${p.avatar ? `<img src="${p.avatar}" alt="">` : esc((p.display_name || p.username || "?")[0].toUpperCase())}</span>`;
+  return `<span class="g-av" style="width:${size}px;height:${size}px">${safeImg(p.avatar) ? `<img src="${safeImg(p.avatar)}" alt="">` : esc((p.display_name || p.username || "?")[0].toUpperCase())}</span>`;
 }
 function boardRow(p, k, valueLabel) {
   const me = cloud.user && p.id === cloud.user.id;
@@ -1754,7 +1802,7 @@ function rankCard(L) {
   if (next) for (let l = L.lvl + 1; l < next.min; l++) xpLeft += xpToNext(l);
   const span = next ? next.min - cur.min : 1, pct = next ? Math.round(((L.lvl - cur.min + L.cur / L.need) / span) * 100) : 100;
   return `<section class="rk" style="--rc:${cur.color}">
-    <div class="rk-hero ${state.avatar ? "me" : ""}"><img src="${state.avatar ? esc(state.avatar) : `assets/art/hero-${cur.letter.toLowerCase()}.png`}" alt=""><span class="rk-letter">${cur.letter}</span></div>
+    <div class="rk-hero ${state.avatar ? "me" : ""}"><img src="${state.avatar ? safeImg(state.avatar) : `assets/art/hero-${cur.letter.toLowerCase()}.png`}" alt=""><span class="rk-letter">${cur.letter}</span></div>
     <div class="rk-now"><small>RANG ACTUEL</small><b>${esc(cur.name)}</b><em>${esc((typeof HERO_LINES !== "undefined" && HERO_LINES[cur.letter]) || "")}</em></div>
     ${next ? `<div class="rk-next"><div class="rk-bar"><i style="width:${pct}%"></i></div>
       <p><span>Rang ${next.letter} · ${esc(next.name)}</span><span>${next.min - L.lvl} niveau${next.min - L.lvl > 1 ? "x" : ""} · ${xpLeft.toLocaleString("fr-FR")} XP</span></p></div>`
@@ -1769,7 +1817,7 @@ function viewProfile() {
   const L = levelInfo(totalXp());
   const r = rankFor(L.lvl);
   return `<div class="profile-head">
-      <button class="avatar ${state.avatar ? "has-img" : ""}" data-action="avatar" style="--rc:${r.color}" aria-label="Changer mon avatar">${state.avatar ? `<img src="${state.avatar}" alt="Mon avatar manga">` : esc(state.name[0].toUpperCase())}<span class="av-emblem">${emblem(r, 54)}</span></button>
+      <button class="avatar ${state.avatar ? "has-img" : ""}" data-action="avatar" style="--rc:${r.color}" aria-label="Changer mon avatar">${state.avatar ? `<img src="${safeImg(state.avatar)}" alt="Mon avatar manga">` : esc(state.name[0].toUpperCase())}<span class="av-emblem">${emblem(r, 54)}</span></button>
       <button class="btn small av-cta" data-action="creator" data-v="1">${ico("rise")} Crée ton chasseur avec l'IA</button>
       <h1>${esc(state.name)}</h1>
       <p>${r.name} · Niveau ${L.lvl}${mbtiOf(state.answers) ? ` · ${mbtiOf(state.answers)}` : ""}</p>
@@ -1865,7 +1913,7 @@ function systemUnlock() {
     <img class="unlock-hero art" src="assets/art/summit.webp" alt="" aria-hidden="true">
     <p class="sub">${c === 2 ? `Tu as tenu ${CHALLENGE_DAYS} jours. Tes quêtes deviennent ton quotidien. Nouveau cycle, nouvelle étoile de prestige.` : "Une étoile de prestige de plus. Le Système continue."}</p>
     <div class="stars big">${"★".repeat(Math.min(5, c - 1))}</div>
-    <small>Touchez pour continuer</small></div>`;
+    <small>Touche pour continuer</small></div>`;
   el.addEventListener("click", () => el.remove());
   document.body.appendChild(el);
 }
@@ -1887,7 +1935,7 @@ function checkLevelUp() {
       <div class="lu-lvl">${L.lvl}</div>
       <div class="lu-emblem">${emblem(r, 120)}</div>
       ${r !== oldRank ? `<div class="lu-rank">Nouveau rang : <b>${r.name}</b></div>` : ""}
-      <small>Touchez pour continuer</small></div>`;
+      <small>Touche pour continuer</small></div>`;
     el.addEventListener("click", () => el.remove());
     document.body.appendChild(el);
   }
@@ -1960,7 +2008,7 @@ function viewCreator() {
     <div class="sys-tag">[SYSTÈME] CRÉATION DU CHASSEUR</div>
     <h2 class="big-title">À quoi ressembles-tu ?</h2>
     <p class="sub">L'IA dessine ton personnage manga à partir de ces choix. Il deviendra ton avatar dans la Guilde.</p>
-    ${ui.heroResult ? `<div class="hero-result frame"><img src="${esc(ui.heroResult)}" alt="Ton personnage manga"><p class="sub small">Ton chasseur est prêt. Il est maintenant ton avatar.</p></div>` : ""}
+    ${ui.heroResult ? `<div class="hero-result frame"><img src="${safeImg(ui.heroResult)}" alt="Ton personnage manga"><p class="sub small">Ton chasseur est prêt. Il est maintenant ton avatar.</p></div>` : ""}
     <div class="creator">${HERO_OPTS.filter(([k]) => !(k === "hairColor" && ["hijab", "bald"].includes(t.hair)) && !(k === "beard" && t.gender === "woman"))
       .map(([k, label, opts]) => `<div class="cr-row"><span>${label}</span><div class="cr-opts ${k === "skin" ? "swatches" : ""}">${opts.map(([v, l]) =>
         k === "skin" ? `<button class="sw ${t[k] === v ? "on" : ""}" style="background:${l}" data-action="htrait" data-k="${k}" data-v="${v}" aria-label="Teint ${v.slice(1)}"></button>`
@@ -2115,6 +2163,16 @@ function nextStep() {
 }
 
 const actions = {
+  rescue(el) {
+    const v = el.dataset.v;
+    if (v === "reload") return location.reload();
+    if (v === "home") { ui.screen = state ? "app" : "welcome"; ui.tab = "quests"; ui.tool = null; return render(); }
+    if (v === "copy") {
+      const raw = localStorage.getItem(STORAGE_KEY + ".secours") || "";
+      return (navigator.clipboard ? navigator.clipboard.writeText(raw) : Promise.reject()).then(() => toast(`${ico("check")} Sauvegarde copiée`), () => toast("Copie impossible sur ce téléphone"));
+    }
+    if (v === "new") ask("Commencer une nouvelle partie ? L'ancienne sauvegarde reste mise de côté.", "Nouvelle partie", () => { saveBroken = false; ui.screen = "welcome"; render(); });
+  },
   start() {
     ui.screen = "quiz";
     ui.quiz.step = 0;
@@ -2560,13 +2618,15 @@ $app.addEventListener("submit", async (e) => {
 });
 
 // Rafraîchit l'écran quand on revient sur l'appli un autre jour.
+// Vérifié aussi chaque minute : l'appli peut rester ouverte au passage de minuit.
 let lastDay = today();
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && today() !== lastDay) {
-    lastDay = today();
-    if (ui.screen === "app") render();
-  }
-});
+function dayRollover() {
+  if (document.hidden || today() === lastDay) return;
+  lastDay = today();
+  if (ui.screen === "app") render();
+}
+document.addEventListener("visibilitychange", dayRollover);
+setInterval(dayRollover, 60000);
 
 scheduleReminders();
 

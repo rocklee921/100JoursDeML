@@ -136,7 +136,7 @@ function seReward(tag, title, lines) {
   const el = document.createElement("div");
   el.className = "levelup sportup";
   el.innerHTML = `<div class="speedlines"></div><div class="lu-inner frame"><div class="sys-tag">[SYSTÈME] ${esc(tag)}</div><div class="lu-title">${esc(title)}</div>
-    ${lines.map((l) => `<p class="sub">${l}</p>`).join("")}<small>Touchez pour continuer</small></div>`;
+    ${lines.map((l) => `<p class="sub">${l}</p>`).join("")}<small>Touche pour continuer</small></div>`;
   el.addEventListener("click", () => { el.remove(); checkLevelUp(); });
   document.body.appendChild(el);
 }

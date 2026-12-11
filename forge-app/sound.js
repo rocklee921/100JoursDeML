@@ -212,7 +212,10 @@ actions.sound = (el) => {
   saveSound(); audioInit(); syncMusic(); render();
 };
 cloudBoot();
-render();
+// Premier affichage une fois TOUS les fichiers chargés : l'accueil épuré, le coach et les
+// autres modules chargés après celui-ci doivent être en place, sinon l'ancien accueil s'affiche.
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => render(), { once: true });
+else setTimeout(() => render());
 
 // Écran verrouillé : sans réglage, iOS affiche la musique d'ambiance comme un lecteur « localhost ».
 // On coupe le moteur audio dès que l'appli passe en arrière-plan, et on lui donne un vrai nom s'il reste affiché.

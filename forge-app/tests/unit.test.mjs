@@ -4,8 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url)); // marche aussi sous Windows
 function load(files, extra = "") {
   const ctx = { console, Date, Math, JSON, RegExp, String, Number, Array, Object, setTimeout: () => 0,
     pad: (n) => String(n).padStart(2, "0"), state: null, today: () => "2026-11-12", actions: {}, missionBoard: () => "", prioOf: () => [],
@@ -41,7 +42,7 @@ test("Ta journée : une heure ou un moment seul s'accroche à la tâche suivante
 });
 
 test("Widget : titres courts pour l'écran verrouillé", () => {
-  const src = fs.readFileSync(root + "extras.js", "utf8").match(/function widgetTitle[\s\S]*?\n}\n/)[0];
+  const src = fs.readFileSync(root + "extras.js", "utf8").match(/function widgetTitle[\s\S]*?\r?\n}\r?\n/)[0];
   const W = vm.runInNewContext(src + "; widgetTitle");
   assert.equal(W("Manger une portion de protéines à chaque repas"), "Manger une portion de protéines");
   assert.equal(W("Zéro boisson sucrée"), "Zéro boisson sucrée");

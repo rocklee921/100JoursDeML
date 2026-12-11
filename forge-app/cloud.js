@@ -105,7 +105,7 @@ function slimState() {
 
 let pushTimer = null;
 function cloudQueuePush() {
-  if (!cloud.enabled || !cloud.user || !cloud.profile || !state) return;
+  if (!cloud.enabled || !cloud.user || !cloud.profile || !state || cloud.hold) return;
   clearTimeout(pushTimer);
   pushTimer = setTimeout(cloudPush, 2500);
 }
@@ -143,7 +143,48 @@ async function cloudAfterLogin(user) {
       ui.screen = "app";
       toast(`${ico("check")} Progression récupérée`);
     }
-  } else cloudPush();
+  } else {
+    // Ce téléphone a déjà une partie : on ne l'envoie pas avant d'avoir vérifié
+    // qu'elle n'écrase pas une progression en ligne plus avancée (autre téléphone).
+    cloud.hold = true;
+    const saved = await cloud.api.loadSave(user.id).catch(() => null);
+    if (saved && saved.startDate && progressOf(saved) > progressOf(state)) offerRestore(saved, p);
+    else { cloud.hold = false; cloudPush(); }
+  }
+}
+
+// XP gagnée dans une sauvegarde (sans les bonus de journée) : sert à comparer deux parties.
+function progressOf(s) {
+  let xp = 0;
+  for (const d in s.log || {}) for (const id in s.log[d]) xp += +s.log[d][id].xp || 0;
+  for (const e of s.extra || []) xp += +e.xp || 0;
+  return xp;
+}
+
+function offerRestore(saved, profile) {
+  const L = levelInfo(progressOf(saved)), here = levelInfo(progressOf(state));
+  const el = document.createElement("div");
+  el.className = "modal";
+  el.innerHTML = `<div class="sheet"><div class="sys-tag">[SYSTÈME] DEUX PROGRESSIONS DÉTECTÉES</div>
+    <h2>Une partie plus avancée t'attend en ligne.</h2>
+    <p class="sub">En ligne : niveau ${L.lvl}, commencée le ${parseYmd(saved.startDate).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}.<br>Sur ce téléphone : niveau ${here.lvl}.</p>
+    <div class="ask-row"><button class="btn ghost" data-keep>Garder ce téléphone</button><button class="btn primary" data-load>Récupérer en ligne</button></div></div>`;
+  el.addEventListener("click", (e) => {
+    if (e.target.closest("[data-load]")) {
+      const avatar = state.avatar;
+      state = saved;
+      if (!state.avatar) state.avatar = (profile && profile.avatar) || avatar || undefined;
+      cloud.hold = false;
+      save(); render();
+      toast(`${ico("check")} Progression récupérée`);
+      el.remove();
+    } else if (e.target.closest("[data-keep]")) {
+      cloud.hold = false;
+      cloudPush();
+      el.remove();
+    }
+  });
+  document.body.appendChild(el);
 }
 
 async function cloudBoot() {
