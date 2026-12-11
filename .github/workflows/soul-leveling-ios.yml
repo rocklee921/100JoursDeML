@@ -111,12 +111,19 @@ jobs:
               ids = [b["id"] for b in r["data"] if b["attributes"]["identifier"] == bid]
               caps = sorted(i["attributes"].get("capabilityType") for i in r.get("included", []) if i["type"] == "bundleIdCapabilities")
               print("Identifiant", bid, "capacités :", caps)
-              for i in r.get("included", []):
-                  if i["type"] == "profiles" and (i["attributes"].get("name") or "").startswith("iOS Team Provisioning Profile: " + bid):
-                      if i["attributes"]["name"] != "iOS Team Provisioning Profile: " + bid:
-                          continue
-                      urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1/profiles/" + i["id"], headers=H, method="DELETE"))
-                      print("Profil Xcode retiré :", i["attributes"]["name"])
+          import base64, re
+          r = json.load(urllib.request.urlopen(urllib.request.Request(
+              "https://api.appstoreconnect.apple.com/v1/profiles?limit=200", headers=H)))
+          for pr in r["data"]:
+              a = pr["attributes"]
+              name = a.get("name") or ""
+              raw = base64.b64decode(a.get("profileContent") or "")
+              m = re.search(rb"application-groups</key>\s*<array>(.*?)</array>", raw, re.S)
+              groups = re.findall(rb"<string>(.*?)</string>", m.group(1)) if m else []
+              print("Profil :", name, "|", a.get("profileType"), "|", a.get("profileState"), "| groupes :", [g.decode() for g in groups])
+              if name in ("iOS Team Provisioning Profile: com.molabs.soulleveling", "iOS Team Provisioning Profile: com.molabs.soulleveling.SoulWidget"):
+                  urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1/profiles/" + pr["id"], headers=H, method="DELETE"))
+                  print("Profil Xcode retiré :", name)
           PY
 
       - name: Numéro de build
