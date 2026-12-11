@@ -98,6 +98,7 @@ jobs:
           req = urllib.request.Request("https://api.appstoreconnect.apple.com/v1/certificates?limit=200", headers=H)
           for c in json.load(urllib.request.urlopen(req))["data"]:
               a = c["attributes"]
+              print("Certificat :", a.get("certificateType"), "|", a.get("name"), "|", a.get("displayName"), "|", a.get("platform"))
               if a.get("certificateType") in ("DEVELOPMENT", "IOS_DEVELOPMENT") and "Created via API" in (a.get("displayName") or "") + (a.get("name") or ""):
                   urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1/certificates/" + c["id"], headers=H, method="DELETE"))
                   print("Certificat de développement temporaire retiré :", a.get("name"), a.get("expirationDate"))
