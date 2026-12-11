@@ -85,13 +85,14 @@ jobs:
           udid = os.environ["DEVICE_UDID"]
           req = urllib.request.Request("https://api.appstoreconnect.apple.com/v1/devices?filter[udid]=" + udid, headers=H)
           if json.load(urllib.request.urlopen(req))["data"]:
-              print("iPhone déjà enregistré."); raise SystemExit(0)
-          body = json.dumps({"data": {"type": "devices", "attributes": {"name": os.environ["DEVICE_NAME"], "platform": "IOS", "udid": udid}}}).encode()
-          try:
-              urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1/devices", data=body, headers=H, method="POST"))
-              print("iPhone enregistré dans l'équipe.")
-          except urllib.error.HTTPError as e:
-              print("::warning::Enregistrement de l'iPhone refusé :", e.code, e.read().decode()[:400])
+              print("iPhone déjà enregistré.")
+          else:
+              body = json.dumps({"data": {"type": "devices", "attributes": {"name": os.environ["DEVICE_NAME"], "platform": "IOS", "udid": udid}}}).encode()
+              try:
+                  urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1/devices", data=body, headers=H, method="POST"))
+                  print("iPhone enregistré dans l'équipe.")
+              except urllib.error.HTTPError as e:
+                  print("::warning::Enregistrement de l'iPhone refusé :", e.code, e.read().decode()[:400])
           # Les Mac de GitHub sont effacés après chaque fabrication : les certificats de développement
           # créés par une fabrication précédente (« Created via API ») n'ont plus leur clé. On les retire
           # pour qu'Xcode en crée un neuf. Les certificats faits à la main et ceux de distribution restent.
