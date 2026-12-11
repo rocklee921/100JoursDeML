@@ -20,3 +20,5 @@ sleep 1
 OUT=$("$CHROME" --headless=new --disable-gpu --user-data-dir="$PROFILE" --virtual-time-budget=30000 --dump-dom "http://127.0.0.1:$PORT/tests/smoke.html" 2>/dev/null | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g')
 echo "$OUT"
 echo "$OUT" | grep -q "SMOKE OK" || { echo "PARCOURS EN ÉCHEC"; exit 1; }
+echo "PARCOURS OK"
+exit 0
