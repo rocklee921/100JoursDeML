@@ -103,6 +103,20 @@ jobs:
               if a.get("certificateType") in ("DEVELOPMENT", "IOS_DEVELOPMENT") and "Created via API" in (a.get("displayName") or "") + (a.get("name") or ""):
                   urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1/certificates/" + c["id"], headers=H, method="DELETE"))
                   print("Certificat de développement temporaire retiré :", a.get("name"), a.get("expirationDate"))
+          # Les profils « iOS Team Provisioning Profile » sont gérés par Xcode et recréés à chaque fabrication.
+          # On retire ceux de Soul Leveling pour qu'ils soient refaits avec les capacités à jour (groupe d'applis).
+          for bid in ("com.molabs.soulleveling", "com.molabs.soulleveling.SoulWidget"):
+              r = json.load(urllib.request.urlopen(urllib.request.Request(
+                  "https://api.appstoreconnect.apple.com/v1/bundleIds?filter[identifier]=" + bid + "&include=bundleIdCapabilities,profiles", headers=H)))
+              ids = [b["id"] for b in r["data"] if b["attributes"]["identifier"] == bid]
+              caps = sorted(i["attributes"].get("capabilityType") for i in r.get("included", []) if i["type"] == "bundleIdCapabilities")
+              print("Identifiant", bid, "capacités :", caps)
+              for i in r.get("included", []):
+                  if i["type"] == "profiles" and (i["attributes"].get("name") or "").startswith("iOS Team Provisioning Profile: " + bid):
+                      if i["attributes"]["name"] != "iOS Team Provisioning Profile: " + bid:
+                          continue
+                      urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1/profiles/" + i["id"], headers=H, method="DELETE"))
+                      print("Profil Xcode retiré :", i["attributes"]["name"])
           PY
 
       - name: Numéro de build
