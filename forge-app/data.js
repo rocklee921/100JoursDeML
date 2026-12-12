@@ -318,6 +318,17 @@ const QUIZ = [
     showIf: (a) => a.faith === "islam" && all(a.faithGoal).includes("salat"),
   },
   {
+    id: "tone",
+    type: "single",
+    q: "Comment veux-tu que le Système te parle ?",
+    sub: "Tu peux changer quand tu veux dans les réglages. Pour la foi, il reste toujours doux.",
+    showIf: (a) => a.life !== "crisis",
+    options: [
+      { v: "soft", label: "Bienveillant", hint: "il t'encourage, pas à pas" },
+      { v: "army", label: "Militaire", hint: "ordres secs, relances, zéro excuse" },
+    ],
+  },
+  {
     id: "dream",
     type: "text",
     q: "Qu'est-ce que tu as toujours voulu faire sans jamais oser ?",

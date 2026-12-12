@@ -80,7 +80,7 @@ function missSheet() {
       <input class="text-in miss-time" id="missTime" type="time" value="${(state.questRemind || {})[q.id] || "18:00"}">
       <button class="btn primary" data-action="missremind">Me la rappeler</button>`;
   } else {
-    body = `<p class="sub">Noté. On ajuste, pas de jugement. Qu'est-ce qui s'est passé ?</p>
+    body = `<p class="sub">${say("Noté. On ajuste, pas de jugement. Qu'est-ce qui s'est passé ?", "Mission manquée. Explique-toi, puis on corrige.")}</p>
       <div class="miss-why">${MISS_WHY.map(([k, n]) => `<button class="btn ghost" data-action="misswhy" data-v="${k}">${n}</button>`).join("")}</div>`;
   }
   return `<div class="modal" data-action="missclose"><div class="sheet miss-sheet" data-action="noop">${head}${body}</div></div>`;
@@ -121,11 +121,11 @@ actions.misswhy = (el) => {
   if (why === "forgot") { ui.miss.step = "forgot"; return render(); }
   ui.miss = null;
   render();
-  if (why === "tired") return toast("Repose-toi. Demain, on repart.");
+  if (why === "tired") return toast(say("Repose-toi. Demain, on repart.", "Récupère cette nuit. Demain, je t'attends à l'heure."));
   if (why === "hard") {
     const t = own && missLighten(q);
     toast(t ? `${ico("check")} Quête allégée : ${t}` : "Noté. Si c'est encore trop dur, le Système l'allégera.");
-  } else toast("Noté. On ajuste, pas de jugement.");
+  } else toast(say("Noté. On ajuste, pas de jugement.", "Noté. Demain, pas d'excuse."));
 };
 actions.missexpress = () => {
   const q = missQuest(ui.miss.id);
@@ -145,15 +145,17 @@ actions.missremind = () => {
   toast(`${ico("check")} Rappel chaque jour à ${wakeLabel(t)}`);
 };
 
-// Rappels des quêtes oubliées (identifiants 300 à 319), en plus du programme du Système.
+// Rappels des quêtes oubliées (identifiants 360 à 379), en plus du programme du Système.
 const _schedMiss = scheduleReminders;
 scheduleReminders = async function () {
   await _schedMiss();
   const N = plugin("LocalNotifications"), R = state && state.questRemind;
   if (!N) return;
-  await N.cancel({ notifications: Array.from({ length: 20 }, (_, k) => ({ id: 300 + k })) }).catch(() => {});
+  await N.cancel({ notifications: Array.from({ length: 20 }, (_, k) => [{ id: 360 + k }, { id: 300 + k }]).flat() }).catch(() => {});
+  // 300 à 319 : anciens numéros, partagés par erreur avec « Ta journée », qui repose donc les siens.
+  if (typeof planRemind === "function") await planRemind();
   const list = Object.entries(R || {}).map(([id, t]) => [missQuest(id), t]).filter(([q]) => q).slice(0, 20)
-    .map(([q, t], k) => { const [hour, minute] = hm(t, "18:00"); return { id: 300 + k, title: "[SYSTÈME] Rappel", body: q.title, sound: "default", schedule: { on: { hour, minute }, allowWhileIdle: true } }; });
+    .map(([q, t], k) => { const [hour, minute] = hm(t, "18:00"); return { id: 360 + k, title: say("[SYSTÈME] Rappel", "[ORDRE] Mission oubliée"), body: q.title, sound: "default", schedule: { on: { hour, minute }, allowWhileIdle: true } }; });
   if (!list.length) return;
   await N.requestPermissions().catch(() => {});
   await N.schedule({ notifications: list }).catch(() => {});

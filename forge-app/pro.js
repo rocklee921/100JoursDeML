@@ -63,7 +63,12 @@ function openPaywall(why) {
     ${live ? "" : `<p class="pw-soon">Aperçu : l'abonnement ouvrira au lancement officiel. Rien n'est facturé aujourd'hui.</p>`}
     <button class="link pw-restore" data-action="pwrestore">Restaurer mes achats</button>
     <p class="pw-legal">${Y.trial ? `L'essai gratuit de ${Y.trial} jours se transforme en abonnement annuel à ${Y.price} s'il n'est pas annulé au moins 24 heures avant sa fin. ` : ""}L'abonnement se renouvelle automatiquement au même prix, sauf résiliation au moins 24 heures avant la fin de la période en cours. Le paiement est débité sur ton compte Apple. Tu gères ou résilies ton abonnement dans les réglages de ton compte Apple. <a href="privacy.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">Conditions d'utilisation</a></p></div>`;
-  el.addEventListener("click", (e) => { if (e.target === el) el.remove(); });
+  // La fenêtre est hors de #app : ses boutons doivent être écoutés ici.
+  el.addEventListener("click", (e) => {
+    if (e.target === el) return el.remove();
+    const b = e.target.closest("[data-action]");
+    if (b && actions[b.dataset.action]) actions[b.dataset.action](b);
+  });
   document.body.appendChild(el);
   play("system");
 }
@@ -79,7 +84,11 @@ async function proRefresh() {
   if (was !== active) render();
 }
 actions.pwclose = () => document.querySelectorAll(".paywall").forEach((e) => e.remove());
-actions.pwplan = (el) => { ui.proPlan = el.dataset.v; openPaywall(); };
+actions.pwplan = (el) => {
+  const top = (document.querySelector(".pw-sheet") || {}).scrollTop || 0;
+  ui.proPlan = el.dataset.v; openPaywall();
+  document.querySelector(".pw-sheet").scrollTop = top;
+};
 actions.pwbuy = async () => {
   if (!PRO_CFG.enabled) return toast("L'abonnement ouvrira au lancement officiel.");
   const r = await proNative("buy", { id: PRO_CFG.products[ui.proPlan || "year"] });

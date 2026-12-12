@@ -75,10 +75,10 @@ function hqNowCard(q) {
     return `<section class="hq-now hq-clear"><small>MAINTENANT</small><b>Tout est fait pour aujourd'hui.</b><p>Repose-toi, le Système te retrouve demain.</p></section>`;
   }
   const p = hqParse(q), when = p.at || HQ_MOMENTS[p.m], photo = q.proof === "photo";
-  return `<section class="hq-now"><small>MAINTENANT</small>
+  return `<section class="hq-now"><small>${q.stat === "FOI" ? "MAINTENANT" : say("MAINTENANT", "ORDRE DU JOUR")}</small>
     <div class="hq-now-meta">${esc(when)} · +${q.xp} XP${photo ? ` · ${ico("camera")} photo` : ""}</div>
     <h2>${esc(p.title)}</h2>${q.sub ? `<p>${esc(q.sub)}</p>` : ""}
-    <button class="btn primary hq-done" data-action="quest" data-id="${esc(q.id)}">${ico(photo ? "camera" : "check")} C'est fait</button>
+    <button class="btn primary hq-done" data-action="quest" data-id="${esc(q.id)}">${ico(photo ? "camera" : "check")} ${q.stat === "FOI" ? "C'est fait" : say("C'est fait", "Mission accomplie")}</button>
     <div class="hq-now-btns"><button class="btn ghost hq-later" data-action="hqlater" data-id="${esc(q.id)}">${ico("timer")} Pas encore</button>
       <button class="btn ghost q-miss" data-action="qmiss" data-id="${esc(q.id)}">Pas réussi</button></div></section>`;
 }
@@ -140,7 +140,7 @@ function hqLaterSheet() {
   const q = questsFor(today()).find((x) => x.id === ui.hqLater);
   if (!q) return "";
   return `<div class="modal" data-action="hqlaterclose"><div class="sheet miss-sheet" data-action="noop"><div class="sys-tag">[SYSTÈME] PAS ENCORE</div><h2>${esc(hqParse(q).title)}</h2>
-    <p class="sub">Pas de souci. À quelle heure tu comptes la faire ? Le Système te la rappelle à ce moment-là.</p>
+    <p class="sub">${q.stat === "FOI" ? "Pas de souci. À quelle heure tu comptes la faire ? Le Système te la rappelle à ce moment-là." : say("Pas de souci. À quelle heure tu comptes la faire ? Le Système te la rappelle à ce moment-là.", "Un report, pas un abandon. Donne une heure et tiens-la.")}</p>
     <div class="miss-why">${hqLaterChoices(q).map(([t, n]) => `<button class="btn ghost" data-action="hqlaterset" data-v="${t}">${n}</button>`).join("")}</div>
     <input class="text-in miss-time" id="laterTime" type="time" value="18:00">
     <button class="btn primary" data-action="hqlaterset">Cette heure-là</button>
@@ -169,7 +169,7 @@ actions.hqlaterset = async (el) => {
   const [hh, mm] = t.split(":").map(Number), at = new Date(); at.setHours(hh, mm, 0, 0);
   if (at <= new Date()) return;
   await N.requestPermissions().catch(() => {});
-  await N.schedule({ notifications: [{ id: 340 + (Object.keys(state.later.items).indexOf(id) % 20), title: "[SYSTÈME] C'est l'heure", body: hqParse(q).title, sound: "default", schedule: { at, allowWhileIdle: true } }] }).catch(() => {});
+  await N.schedule({ notifications: [{ id: 340 + (Object.keys(state.later.items).indexOf(id) % 20), title: q.prayer ? "[SYSTÈME] Un moment pour ta prière" : say("[SYSTÈME] C'est l'heure", "[ORDRE] Exécution"), body: q.prayer ? `${q.title} : prends quelques minutes, au calme.` : hqParse(q).title, sound: "default", schedule: { at, allowWhileIdle: true } }] }).catch(() => {});
 };
 
 // Rangs (carte du Parcours) : toucher une étape dit où elle en est.

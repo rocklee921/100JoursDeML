@@ -36,7 +36,10 @@ const vibrate = (p) => {
 };
 
 // Programme du Système : réveil, séance, défi, coucher et bilan (notifications locales, sans serveur).
-const REMINDER_IDS = [1, 2, 10, 11, 12, 20, 21, 22];
+const REMINDER_IDS = [1, 2, 10, 11, 12, 13, 20, 21, 22, 23, 24];
+// Ton choisi par le joueur : « bienveillant » par défaut, ou « militaire ». Jamais militaire dans un moment très dur.
+const armyTone = () => !!(state && state.answers.tone === "army" && state.answers.life !== "crisis");
+const say = (soft, army) => (armyTone() ? army : soft);
 const hm = (t, fallback) => (t || fallback).split(":").map(Number);
 const shiftTime = (t, min) => { const [h, m] = hm(t, "07:00"), x = (((h * 60 + m + min) % 1440) + 1440) % 1440; return `${pad(Math.floor(x / 60))}:${pad(x % 60)}`; };
 const bedTime = () => shiftTime(state.answers.wake || "07:00", -8 * 60);
@@ -55,14 +58,21 @@ async function scheduleReminders() {
   const off = R.off || {}, wake = state.answers.wake || "07:00", list = [];
   const at = (id, t, title, body) => { const [hour, minute] = hm(t, "07:00"); list.push({ id, title, body, sound: "default", schedule: { on: { hour, minute }, allowWhileIdle: true } }); };
   if (!off.wake && !R.realAlarm) {
-    at(10, wake, "[SYSTÈME] Réveil", "Debout au premier réveil : +20 XP de Discipline. Tes quêtes du jour sont prêtes.");
-    at(11, shiftTime(wake, 3), "[SYSTÈME] Toujours au lit ?", "Pose les pieds par terre. La quête du lever expire bientôt.");
-    at(12, shiftTime(wake, 7), "[SYSTÈME] Dernier appel", "Lève-toi maintenant, chasseur. Chaque minute compte.");
+    at(10, wake, say("[SYSTÈME] Réveil", "[ORDRE] Debout !"), say("Debout au premier réveil : +20 XP de Discipline. Tes quêtes du jour sont prêtes.", "Pieds au sol. Maintenant. La journée n'attend personne."));
+    at(11, shiftTime(wake, 3), say("[SYSTÈME] Toujours au lit ?", "[ORDRE] Encore couché ?"), say("Pose les pieds par terre. La quête du lever expire bientôt.", "Trois minutes de retard. Le lit, c'est fini. Debout."));
+    at(12, shiftTime(wake, 7), say("[SYSTÈME] Dernier appel", "[ORDRE] Dernière sommation"), say("Lève-toi maintenant, chasseur. Chaque minute compte.", "Tu as donné ta parole. Tiens-la. Debout, exécution."));
+    if (armyTone()) at(13, shiftTime(wake, 12), "[ORDRE] Au rapport", "Si tu lis ça au lit, tu sais ce qu'il te reste à faire.");
   }
-  if (!off.art) at(21, R.art || "12:30", "[SYSTÈME] Défi de ta Voie", "Ton défi du jour t'attend. Deux minutes pour le lire, la journée pour le réussir.");
-  if (!off.sport) at(20, R.sport || "18:00", "[SYSTÈME] Séance", "C'est l'heure de ta séance. Ouvre ton programme et lance le chrono.");
-  if (!off.evening) at(2, R.evening || "20:30", "[SYSTÈME] Bilan du soir", "Valide tes quêtes avant minuit pour garder ta série.");
-  if (!off.bed) at(22, shiftTime(bedTime(), -30), "[SYSTÈME] Coucher dans 30 minutes", `Écrans éteints. Au lit à ${bedTime().replace(":", "h")} pour tenir ton réveil. Lance le Souffle si le sommeil tarde.`);
+  if (!off.art) at(21, R.art || "12:30", say("[SYSTÈME] Défi de ta Voie", "[ORDRE] Défi du jour"), say("Ton défi du jour t'attend. Deux minutes pour le lire, la journée pour le réussir.", "Ton défi est affiché. Lis-le, puis fais-le. Pas demain."));
+  if (!off.sport) {
+    at(20, R.sport || "18:00", say("[SYSTÈME] Séance", "[ORDRE] Séance"), say("C'est l'heure de ta séance. Ouvre ton programme et lance le chrono.", "En tenue. Chrono lancé dans deux minutes. Pas de négociation."));
+    if (armyTone()) at(23, shiftTime(R.sport || "18:00", 15), "[ORDRE] Séance : contrôle", "Séance commencée ? Bien, continue. Sinon, lève-toi et vas-y.");
+  }
+  if (!off.evening) {
+    at(2, R.evening || "20:30", say("[SYSTÈME] Bilan du soir", "[ORDRE] Au rapport"), say("Valide tes quêtes avant minuit pour garder ta série.", "Ce qui est fait est fait. Ce qui reste, tu le finis avant minuit."));
+    if (armyTone()) at(24, shiftTime(R.evening || "20:30", 45), "[ORDRE] Dernier contrôle", "Une mission en attente ? Termine-la. Tout est fait ? Repos, tu l'as mérité.");
+  }
+  if (!off.bed) at(22, shiftTime(bedTime(), -30), say("[SYSTÈME] Coucher dans 30 minutes", "[ORDRE] Extinction des feux dans 30 minutes"), `Écrans éteints. Au lit à ${bedTime().replace(":", "h")} pour tenir ton réveil. Lance le Souffle si le sommeil tarde.`);
   if (list.length) await N.schedule({ notifications: list }).catch(() => {});
 }
 

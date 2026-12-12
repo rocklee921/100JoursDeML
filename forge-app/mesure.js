@@ -62,10 +62,10 @@ actions.launch = (el) => { launchMes(el); if (state) track("onboarding_done"); }
 const tabMes = actions.tab;
 actions.tab = (el) => { tabMes(el); if (el && el.dataset.v) track("tab", { v: el.dataset.v }); };
 const toolMes = actions.tool;
-actions.tool = (el) => { toolMes(el); if (el && el.dataset.v) track("tool", { v: el.dataset.v }); };
+actions.tool = (el) => { toolMes(el); if (el && el.dataset.v && el.dataset.v !== "faith") track("tool", { v: el.dataset.v }); };
 const planMes = actions.planadd;
 if (planMes) actions.planadd = () => { const n = (planOf() || { items: [] }).items.length; planMes(); const P = planOf(); if (P) track("plan_add", { items: P.items.length - n, rest: !!P.rest }); };
-if (typeof askAnswer === "function") { const askMes = askAnswer; askAnswer = function (s, v) { const r = askMes.apply(this, arguments); track("ask_answer", { q: s && s.id }); return r; }; }
+if (typeof askAnswer === "function") { const askMes = askAnswer; askAnswer = function (s, v) { const r = askMes.apply(this, arguments); if (!(s && /^(faith|prayer)/.test(s.id))) track("ask_answer", { q: s && s.id }); return r; }; }
 if (typeof openPaywall === "function") { const payMes = openPaywall; openPaywall = function () { track("paywall_view"); return payMes.apply(this, arguments); }; }
 const unlockMes = actions.unlockall;
 if (unlockMes) actions.unlockall = () => { unlockMes(); track("unlock_all"); };

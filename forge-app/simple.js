@@ -5,7 +5,7 @@ const CORE_STEPS = ["name", "gender", "age", "life", "focus", "time"];
 // Jamais posées en question du jour : l'interface se change dans les réglages, la voie se choisit en ouvrant le Parcours.
 const ASK_SKIP = ["theme", "path", "mindIssue", "duration", "coping", "mbtiKnow", "mbti", "mt0", "mt1", "mt2", "mt3"];
 // Posées en premier : elles changent tout de suite les heures et les quêtes du jour.
-const ASK_FIRST = ["wake", "faith", "faithOther", "faithGoal", "faithGoalOther", "prayerCity", "sports", "quit", "status"];
+const ASK_FIRST = ["wake", "faith", "faithOther", "faithGoal", "faithGoalOther", "prayerCity", "tone", "sports", "quit", "status"];
 const ASK_PER_DAY = 3;
 QUIZ.splice(1, 0, {
   id: "gender", type: "single", q: "Tu es…", sub: "Pour dessiner ton héros et accorder les textes.",

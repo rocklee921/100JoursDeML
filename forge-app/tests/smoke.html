@@ -33,7 +33,10 @@ const check = (name, ok, info = "") => results.push(`${ok ? "ok  " : "FAIL"} ${n
     w.eval('openPaywall()'); await wait(100);
     check("écran Soul Pro", !!w.document.querySelector(".paywall .pw-cta"));
     check("essai gratuit affiché", !!w.document.querySelector(".paywall .pw-trial"));
-    w.__t().actions.pwclose();
+    w.document.querySelector('.paywall [data-action="pwplan"][data-v="month"]').click(); await wait(50);
+    check("le choix de formule répond", !!w.document.querySelector('.paywall .pw-plan.on[data-v="month"]'));
+    w.document.querySelector(".paywall .pw-close").click(); await wait(50);
+    check("la croix ferme Soul Pro", !w.document.querySelector(".paywall"));
     // Le bon moment : jamais au jour 1, même si l'offre était ouverte.
     w.__t().ui.proMomentTest = true; w.eval("proMoment()");
     check("pas d'offre au jour 1", !w.document.querySelector(".paywall"));
