@@ -6,7 +6,7 @@ Compte environ 15 minutes. Tout est gratuit.
 
 1. Va sur https://supabase.com et clique sur **Start your project**. Connecte-toi avec GitHub.
 2. **New project** : nom `soul-leveling`, choisis un mot de passe (garde-le), région **West EU (Paris)**. Clique **Create**. Attends 2 minutes.
-3. Menu de gauche **SQL Editor** → **New query**. Copie tout le contenu de `forge-app/supabase/schema.sql`, colle-le, clique **Run**. Tu dois voir « Success ».
+3. Menu de gauche **SQL Editor** → **New query**. Copie tout le contenu de `forge-app/supabase/schema.sql`, colle-le, clique **Run**. Tu dois voir « Success ». Fais pareil avec `storage.sql`, puis `conformite.sql` (signaler, bloquer, pseudos, effacement des images).
 4. Menu **Authentication** → **Sign In / Providers** → **Email** : pour commencer simplement, désactive **Confirm email** puis **Save**.
 5. Menu **Project Settings** → **API** (ou **Data API**) : copie
    - **Project URL** (`https://xxxx.supabase.co`)

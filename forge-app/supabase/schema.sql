@@ -1,5 +1,6 @@
 -- SOUL LEVELING — schéma Supabase.
 -- À coller dans Supabase > SQL Editor > New query, puis « Run ». Peut être relancé sans risque.
+-- Lancer ensuite storage.sql, puis conformite.sql (aussi après chaque relance de ce fichier : il complète les règles des amis).
 
 -- ---------- Profils publics (pseudo, niveau, série) ----------
 create table if not exists public.profiles (

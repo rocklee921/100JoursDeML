@@ -3,7 +3,7 @@
 // Pro débloque les contenus avancés et ce qui coûte à chaque usage (IA). Jamais d'XP à vendre.
 const PRO_CFG = {
   enabled: false,      // true : les verrous et l'achat s'activent (après l'ouverture de l'abonnement chez Apple)
-  preview: true,       // true : l'écran d'offre est visible dans les réglages, pour le relire avant le lancement
+  preview: false,      // true : l'écran d'offre est visible dans les réglages, pour le relire (jamais dans une version envoyée à Apple)
   products: { year: "com.molabs.soulleveling.pro.year", month: "com.molabs.soulleveling.pro.month" },
   prices: { year: "39,99 €", month: "5,99 €", yearPerMonth: "3,33 €", saving: "44 %" },
   free: { ego: 30, chessBoss: 3, lienChapters: 1, plateScans: 3, recipes: 8 },
@@ -22,7 +22,7 @@ const proPlanInfo = (plan) => {
   return { price: p.price || PRO_CFG.prices[plan], trial };
 };
 // Éteint : tout est ouvert, sauf si l'on simule la version gratuite depuis l'aperçu.
-const isPro = () => !state || (PRO_CFG.enabled ? !!(state.pro && state.pro.active) : state.proPreview !== "free");
+const isPro = () => !state || (PRO_CFG.enabled ? !!(state.pro && state.pro.active) : !PRO_CFG.preview || state.proPreview !== "free");
 const PRO_PERKS = [
   ["mind", "Les 70 scénarios avancés de Comportement", "Les 30 premiers restent gratuits"],
   ["swords", "Les boss d'échecs B, A et S", "Et toutes les leçons du Système"],

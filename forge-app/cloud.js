@@ -56,7 +56,17 @@ function supabaseApi(sb) {
       }
       return r.data;
     },
-    async deleteAccount() { fail(await sb.rpc("delete_my_account")); await sb.auth.signOut(); },
+    async deleteAccount(id) {
+      // Les images de chasseur sont stockées à part : on les efface avant le compte (sinon plus personne n'y a droit).
+      const box = sb.storage.from("heroes"), files = fail(await box.list(id, { limit: 1000 })) || [];
+      if (files.length) fail(await box.remove(files.map((f) => `${id}/${f.name}`)));
+      fail(await sb.rpc("delete_my_account"));
+      await sb.auth.signOut();
+    },
+    async blocked(id) { return fail(await sb.from("blocks").select("blocked").eq("blocker", id)).map((r) => r.blocked); },
+    async block(id, other) { fail(await sb.from("blocks").upsert({ blocker: id, blocked: other }, { onConflict: "blocker,blocked", ignoreDuplicates: true })); },
+    async unblock(id, other) { fail(await sb.from("blocks").delete().eq("blocker", id).eq("blocked", other)); },
+    async report(r) { fail(await sb.from("reports").insert(r)); },
     async getProfile(id) { return fail(await sb.from("profiles").select(COLS).eq("id", id).maybeSingle()); },
     async createProfile(p) { return fail(await sb.from("profiles").insert(p).select(COLS).single()); },
     async updateProfile(id, p) { fail(await sb.from("profiles").update(p).eq("id", id)); },
@@ -136,9 +146,13 @@ async function cloudAfterLogin(user) {
   cloud.profile = p;
   // Pas de progression sur ce téléphone : on récupère la sauvegarde en ligne.
   if (!state) {
+    // Tant que la sauvegarde n'est pas lue, rien ne part : une nouvelle partie ne doit pas l'écraser.
+    cloud.hold = true;
     const saved = await cloud.api.loadSave(user.id);
+    cloud.hold = false;
     if (saved && saved.startDate) {
       state = saved;
+      if (!state.avatar && p.avatar) state.avatar = p.avatar;
       save();
       ui.screen = "app";
       toast(`${ico("check")} Progression récupérée`);
@@ -232,7 +246,8 @@ async function cloudRefresh(board) {
   cloud.status = "loading";
   try {
     const id = cloud.user.id;
-    const links = await cloud.api.links(id);
+    const gone = cloud.api.blocked ? await cloud.api.blocked(id).catch(() => []) : [];
+    const links = (await cloud.api.links(id)).filter((l) => !gone.includes(l.requester) && !gone.includes(l.addressee));
     const others = links.map((l) => (l.requester === id ? l.addressee : l.requester));
     const people = Object.fromEntries((await cloud.api.profiles([...new Set([...others, id])])).map((p) => [p.id, p]));
     cloud.data.friends = links.filter((l) => l.status === "accepted").map((l) => ({ link: l.id, ...people[l.requester === id ? l.addressee : l.requester] })).filter((p) => p.id);

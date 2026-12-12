@@ -39,10 +39,9 @@ SANS CULPABILITÉ
 Un jour raté n'efface rien. Le Système t'aide à repartir, il ne te juge pas.
 
 GRATUIT, SANS PUBLICITÉ
-Le défi des 100 jours, les quêtes, l'XP, les rangs, les boss, les rituels et les outils de base sont gratuits. Soul Pro ajoute les contenus avancés : le coach, le rapport complet, Le Lien en entier, les boss d'échecs B, A et S, tout le grimoire de recettes. 7 jours d'essai gratuit sur l'abonnement annuel.
+Toute la version 1.0 est gratuite : le défi des 100 jours, les quêtes, l'XP, les rangs, les boss, les jeux et les outils.
 
-Abonnement Soul Pro : 39,99 € par an ou 5,99 € par mois, renouvelé automatiquement sauf résiliation au moins 24 heures avant la fin de la période. Gestion et résiliation dans les réglages de ton compte Apple.
-Conditions d'utilisation : https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Le coach et les autres fonctions d'IA demandent un compte et ton accord.
 Confidentialité : (adresse de la page privacy.html une fois en ligne)
 
 **Mots-clés** (100 max, virgules sans espaces, ne pas répéter les mots du nom)
@@ -69,7 +68,7 @@ Pour les refaire après un changement d'interface : `sh forge-app/tests/shots.sh
 
 - Violence de dessin animé ou fantastique : rare (boss manga, combats d'échecs)
 - Informations médicales ou de bien-être : rare (sommeil, sport, nutrition)
-- Contenu créé par les joueurs : pseudos visibles dans la Guilde (prévoir le signalement si un chat arrive)
+- Contenu créé par les joueurs : oui (pseudo, prénom et avatar visibles dans la Guilde, avec signalement, blocage et filtre de pseudos)
 - Tout le reste : aucun
 - Âge visé : 16 ans et plus (l'inscription s'arrête sous 16 ans, comme dit la page de confidentialité)
 
@@ -79,24 +78,28 @@ Pour les refaire après un changement d'interface : `sh forge-app/tests/shots.sh
 | --- | --- | --- | --- |
 | Interactions avec l'appli (mesure anonyme) | oui | non | Analyse |
 | Identifiant d'appareil tiré au hasard | oui | non | Analyse |
-| E-mail, pseudo (seulement avec un compte Guilde) | oui | oui | Fonctionnement de l'appli |
+| E-mail, prénom, identifiant (seulement avec un compte Guilde) | oui | oui | Fonctionnement de l'appli |
 | Contenu créé (sauvegarde en ligne, avec un compte) | oui | oui | Fonctionnement de l'appli |
-| Photos (selfie pour le héros IA, si le joueur le choisit) | oui | oui | Fonctionnement de l'appli |
+| Photos (selfie et assiettes pour l'IA, avec accord) | oui | oui | Fonctionnement de l'appli |
+| Infos sensibles (religion, seulement avec accord) | oui | oui | Fonctionnement de l'appli |
+| Santé et forme (humeur, sommeil, séances, repas, dans la sauvegarde en ligne) | oui | oui | Fonctionnement de l'appli |
 | Suivi publicitaire | non | | |
 
 ## Notes pour l'équipe de vérification d'Apple
 
 L'appli fonctionne sans compte : l'inscription pose 6 questions, puis le défi commence.
 Pour tout voir sans attendre de monter de niveau : Profil, Réglages, « Tout débloquer maintenant ».
-Soul Pro : produits `com.molabs.soulleveling.pro.year` (essai de 7 jours) et `com.molabs.soulleveling.pro.month`. Aucun XP ni avantage de progression n'est vendu.
+Aucun achat dans cette version.
+IA : le coach, l'Écoute, le scanner d'assiette et le dessin du chasseur utilisent OpenAI. L'appli demande un accord avant le premier envoi (Réglages, « Utiliser l'IA » pour le retirer).
+Guilde : bouton « ⋯ » à côté d'un joueur pour le signaler ou le bloquer. Joueurs bloqués : Réglages. Suppression du compte : Réglages, « Supprimer mon compte ».
+Fournir un compte de test déjà ami avec un autre compte, sinon la Guilde est vide.
 
 ## Avant d'appuyer sur « Envoyer pour vérification »
 
-- [ ] Société Mo Labs créée, contrat « Applications payantes » signé dans App Store Connect (banque et impôts)
 - [ ] Avis du juriste sur le nom
-- [ ] Les deux abonnements créés dans un groupe « Soul Pro », avec l'offre de lancement « Essai gratuit 7 jours » sur l'annuel
-- [ ] `PRO_CFG.enabled = true` dans `forge-app/pro.js`, puis un build
-- [ ] Page de confidentialité en ligne, avec un vrai e-mail de contact à la place de CONTACT_EMAIL
+- [ ] Lancer `forge-app/supabase/conformite.sql` dans Supabase (signaler, bloquer, pseudos, effacement des images)
+- [ ] Page de confidentialité en ligne, contact : molabscontact@gmail.com (à republier en ligne)
+- [ ] Table `reports` de Supabase regardée chaque jour (Apple attend une réponse sous 24 h)
 - [ ] Capture de la bannière d'écran verrouillé ajoutée
 
 ## Noms de secours
@@ -106,3 +109,16 @@ Soul Pro : produits `com.molabs.soulleveling.pro.year` (essai de 7 jours) et `co
 1. **Rang S : 100 jours** : parle tout de suite du rang à atteindre
 2. **Éveil : l'épreuve des 100 jours** : reprend le premier chapitre de l'aventure
 3. **Le Système : 100 jours** : la voix qui parle au joueur, cœur de l'appli
+
+## Pour l'ouverture de Soul Pro (version suivante)
+
+Texte à remettre dans la description :
+
+Le défi des 100 jours, les quêtes, l'XP, les rangs, les boss, les rituels et les outils de base sont gratuits. Soul Pro ajoute les contenus avancés : le coach, le rapport complet, Le Lien en entier, les boss d'échecs B, A et S, tout le grimoire de recettes. 7 jours d'essai gratuit sur l'abonnement annuel.
+
+Abonnement Soul Pro : 39,99 € par an ou 5,99 € par mois, renouvelé automatiquement sauf résiliation au moins 24 heures avant la fin de la période. Gestion et résiliation dans les réglages de ton compte Apple.
+Conditions d'utilisation : https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+
+- [ ] Société Mo Labs créée, contrat « Applications payantes » signé (banque et impôts)
+- [ ] Les deux abonnements créés dans un groupe « Soul Pro », avec l'essai gratuit de 7 jours sur l'annuel
+- [ ] `PRO_CFG.enabled = true` dans `forge-app/pro.js`, puis un build

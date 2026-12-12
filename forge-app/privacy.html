@@ -22,12 +22,12 @@
 <body>
 <main>
   <h1>Politique de confidentialité</h1>
-  <p class="muted">Soul Leveling · dernière mise à jour : 12 novembre 2026</p>
+  <p class="muted">Soul Leveling · dernière mise à jour : 12 décembre 2026</p>
 
   <p>Soul Leveling est une application de développement personnel. Elle est conçue pour collecter le moins de données possible. Elle ne contient ni publicité ni traceur publicitaire, et aucune donnée n'est vendue.</p>
 
   <h2>Sans compte</h2>
-  <p>Tu peux utiliser l'application sans créer de compte. Dans ce cas, toutes tes données (réponses au questionnaire, quêtes, journal, dessins, photos de preuve, avatar) restent <b>uniquement sur ton téléphone</b>. Elles ne sont envoyées nulle part.</p>
+  <p>Tu peux utiliser l'application sans créer de compte. Dans ce cas, toutes tes données (réponses au questionnaire, quêtes, journal, dessins, photos de preuve, avatar) restent <b>sur ton téléphone</b>. Seules exceptions : la mesure anonyme et les services extérieurs décrits plus bas.</p>
 
   <h2>Avec un compte (Guilde)</h2>
   <p>Si tu crées un compte pour ajouter des amis et apparaître dans les classements, ces données sont envoyées sur notre serveur :</p>
@@ -38,34 +38,53 @@
     <tr><td>Niveau, XP, rang, série, jour du cycle</td><td>Classements</td><td>Les autres joueurs</td></tr>
     <tr><td>Progression aux épreuves de saison</td><td>Classement de saison</td><td>Les autres joueurs</td></tr>
     <tr><td>Liste de tes amis et demandes</td><td>Fonction amis</td><td>Toi et l'ami concerné</td></tr>
-    <tr><td>Sauvegarde de ta progression (réponses, quêtes, journal écrit, signature)</td><td>La retrouver sur un autre téléphone</td><td>Toi seul</td></tr>
+    <tr><td>Joueurs que tu bloques</td><td>Ne plus vous voir dans la Guilde</td><td>Toi seul</td></tr>
+    <tr><td>Signalements (joueur signalé, motif, pseudo, prénom et image affichés)</td><td>Vérifier et retirer les contenus interdits</td><td>L'équipe de Soul Leveling</td></tr>
+    <tr><td>Sauvegarde de ta progression (réponses, quêtes, journal écrit, repas notés, signature). Ta foi n'y est ajoutée qu'avec ton accord.</td><td>La retrouver sur un autre téléphone</td><td>Toi seul</td></tr>
   </table>
   <p class="muted">Les photos de preuve et les pages de journal dessinées ne sont jamais envoyées : elles restent sur ton téléphone.</p>
 
   <h2>Mesure anonyme des usages</h2>
-  <p>Pour savoir si l'application aide vraiment, elle compte quelques usages : ouverture de l'appli dans la journée, fin de l'inscription, nombre de quêtes faites la veille, niveau atteint, onglets et outils ouverts, affichage de l'offre Soul Pro. Chaque téléphone reçoit un identifiant tiré au hasard, sans lien avec ton nom, ton e-mail ou ton compte. Rien de ce que tu écris (journal, Ta journée, réponses au questionnaire) n'est envoyé. Ces données sont hébergées par Supabase dans l'Union européenne et gardées au plus 13 mois. Tu peux couper cette mesure à tout moment dans Réglages, « Mesure anonyme » : plus rien n'est alors enregistré ni envoyé.</p>
+  <p>Pour savoir si l'application aide vraiment, elle compte quelques usages : ouverture de l'appli dans la journée, fin de l'inscription, nombre de quêtes faites la veille, niveau atteint, onglets et outils ouverts, affichage de l'offre Soul Pro. Les questions et les outils liés à la foi en sont exclus. Chaque téléphone reçoit un identifiant tiré au hasard, sans lien avec ton nom, ton e-mail ou ton compte. Rien de ce que tu écris (journal, Ta journée, réponses au questionnaire) n'est envoyé. Ces données sont hébergées par Supabase dans l'Union européenne et gardées au plus 13 mois. Tu peux couper cette mesure à tout moment dans Réglages, « Mesure anonyme » : plus rien n'est alors enregistré ni envoyé.</p>
 
-  <h2>Création du personnage par IA</h2>
-  <p>Si tu utilises « Crée ton chasseur », tes choix de physique (teint, cheveux, tenue…) et, si tu en ajoutes un avec ton accord, ton selfie sont envoyés à <a href="https://openai.com/policies/privacy-policy" target="_blank" rel="noopener">OpenAI</a> pour dessiner l'image. Soul Leveling ne conserve pas le selfie ; seule l'image générée est enregistrée comme avatar, visible par les autres joueurs. Tu peux la remplacer à tout moment.</p>
+  <h2>Religion et pratique spirituelle</h2>
+  <p>Dire ta religion est facultatif. Si tu le fais, tes réponses, tes quêtes de foi, tes prières cochées et ta ville restent sur ton téléphone. C'est une donnée sensible : elle n'est ajoutée à ta sauvegarde en ligne que si tu acceptes, quand l'application te le demande. Tu peux retirer cet accord dans Réglages, « Sauvegarder ma foi en ligne » : elle est alors retirée de ta sauvegarde à la synchronisation suivante. Ce que tu écris toi-même (journal, Ta journée) est sauvegardé tel quel si tu as un compte.</p>
+  <p>Pour calculer tes horaires de prière, le nom de ta ville est envoyé à <a href="https://aladhan.com" target="_blank" rel="noopener">AlAdhan</a> et, si elle n'est pas trouvée, à <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>. Ni ton nom ni ton compte ne sont transmis. L'application n'utilise pas ta position GPS.</p>
+
+  <h2>Fonctions d'intelligence artificielle</h2>
+  <p>Quatre fonctions utilisent <a href="https://openai.com/policies/privacy-policy" target="_blank" rel="noopener">OpenAI</a>, une société américaine. Tes données peuvent donc être traitées aux États-Unis. Rien ne lui est envoyé sans ton accord, demandé avant la première utilisation et modifiable dans Réglages, « Utiliser l'IA ».</p>
+  <table>
+    <tr><th>Fonction</th><th>Ce qui est envoyé</th></tr>
+    <tr><td>Coach</td><td>Tes messages, ton prénom, ton âge, ta situation, tes objectifs, tes quêtes et tes statistiques. Tes réponses sur la religion et tes quêtes de foi ne sont pas ajoutées.</td></tr>
+    <tr><td>Écoute</td><td>Tes messages seulement</td></tr>
+    <tr><td>Scanner d'assiette</td><td>La photo du plat</td></tr>
+    <tr><td>Crée ton chasseur</td><td>Tes choix de physique et, si tu en ajoutes un avec ton accord, ton selfie</td></tr>
+  </table>
+  <p>Soul Leveling ne conserve ni tes conversations ni ton selfie sur son serveur. Seule l'image de ton chasseur est enregistrée comme avatar, visible par les autres joueurs. Pour limiter l'usage, le serveur compte le nombre de demandes faites par ton compte. Ces fonctions donnent des conseils généraux et ne remplacent pas un professionnel de santé.</p>
+
+  <h2>Autres services extérieurs</h2>
+  <p>Les polices viennent de Google Fonts et certaines couvertures de livres et de films viennent de Wikimedia ou d'autres sites d'images. Comme pour toute page web, ces services reçoivent l'adresse IP de ton téléphone quand ils les envoient. Aucune autre donnée ne leur est transmise.</p>
 
   <h2>Hébergement</h2>
   <p>Les données des comptes sont hébergées par <a href="https://supabase.com" target="_blank" rel="noopener">Supabase</a>, dans l'Union européenne (Irlande). L'accès est protégé : chaque joueur ne peut modifier que ses propres données.</p>
 
   <h2>Notifications et appareil photo</h2>
-  <p>Les rappels quotidiens sont programmés sur ton téléphone ; aucun serveur n'est utilisé. L'appareil photo sert uniquement aux photos de preuve et à ton avatar, que tu choisis de prendre.</p>
+  <p>Les rappels quotidiens sont programmés sur ton téléphone ; aucun serveur n'est utilisé. L'appareil photo sert uniquement aux photos que tu choisis de prendre : preuves de quêtes, assiettes et selfie.</p>
 
   <h2>Tes droits</h2>
   <ul>
-    <li><b>Supprimer ton compte</b> : Profil &gt; Réglages &gt; « Supprimer mon compte ». Toutes tes données en ligne sont effacées immédiatement.</li>
+    <li><b>Supprimer ton compte</b> : Profil &gt; Réglages &gt; « Supprimer mon compte ». Ton profil, ta sauvegarde, tes amis et tes images de chasseur sont effacés du serveur.</li>
     <li><b>Effacer tes données locales</b> : Profil &gt; « Recommencer l'épreuve », ou supprime l'application.</li>
-    <li>Tu peux aussi demander l'accès, la correction ou la suppression de tes données par email.</li>
+    <li><b>Retirer un accord</b> : Réglages, « Utiliser l'IA », « Sauvegarder ma foi en ligne » ou « Mesure anonyme ».</li>
+    <li><b>Signaler ou bloquer un joueur</b> : Guilde, bouton « ⋯ » à côté de son nom.</li>
+    <li>Tu peux aussi demander l'accès, la correction ou la suppression de tes données par email, ou adresser une réclamation à la <a href="https://www.cnil.fr" target="_blank" rel="noopener">CNIL</a>.</li>
   </ul>
 
   <h2>Âge</h2>
   <p>L'application est destinée aux personnes de 16 ans et plus.</p>
 
   <h2>Contact</h2>
-  <p>Pour toute question : <a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></p>
+  <p>Pour toute question : <a href="mailto:molabscontact@gmail.com" target="_blank" rel="noopener">molabscontact@gmail.com</a></p>
 </main>
 </body>
 </html>

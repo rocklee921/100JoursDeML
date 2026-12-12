@@ -606,12 +606,13 @@ function reportData() {
   return { days, rate, overall: mean(past.map(rate)), validated: past.filter(dayValidated).length, past: past.length, weak, avoided, xpBy, lazy: AXES.reduce((w, k) => (xpBy[k] < xpBy[w] ? k : w), AXES[0]), perDay, atEnd: levelInfo(xp + perDay * left).lvl, next, toRank };
 }
 function playerSnapshot() {
-  const r = reportData(), sc = profileScores(state.answers), d = today();
-  const all = questsFor(d), done = doneOn(d);
+  // La foi est une donnée sensible : ni l'attribut, ni les quêtes de foi ne partent vers l'IA.
+  const r = reportData(), sc = profileScores(state.answers), d = today(), faith = (q) => q.stat === "FOI" || isFaithId(q.id);
+  const all = questsFor(d).filter((q) => !faith(q)), done = doneOn(d), axes = AXES.filter((k) => k !== "FOI"), weak = weakestAxis(sc);
   return [`jour ${dayNumber()}/${CHALLENGE_DAYS}`, `série ${globalStreak()} jours`, `niveau ${levelInfo(totalXp()).lvl}`,
-    `attributs ${AXES.map((k) => `${k} ${sc[k]}`).join(" ")}`, `point faible ${STATS[weakestAxis(sc)].label}`,
+    `attributs ${axes.map((k) => `${k} ${sc[k]}`).join(" ")}`, weak !== "FOI" && `point faible ${STATS[weak].label}`,
     r.past && `quêtes tenues sur 14 jours ${Math.round(r.overall * 100)} %`, r.weak && `jour le plus faible ${WEEKDAYS_FR[r.weak[0]]}`,
-    r.avoided && `quête la plus évitée « ${r.avoided.q.title} » (${r.avoided.done}/${r.avoided.due})`, `attribut le moins travaillé ${STATS[r.lazy].label}`,
+    r.avoided && !faith(r.avoided.q) && `quête la plus évitée « ${r.avoided.q.title} » (${r.avoided.done}/${r.avoided.due})`, r.lazy !== "FOI" && `attribut le moins travaillé ${STATS[r.lazy].label}`,
     `reste à faire aujourd'hui : ${all.filter((q) => !done.includes(q.id)).map((q) => q.title).slice(0, 6).join(" ; ") || "rien"}`,
     state.answers.sleep && `sommeil ${state.answers.sleep} h`, state.projects && state.projects[0] && `projet « ${state.projects[0].name} »`];
 }

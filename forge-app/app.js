@@ -759,7 +759,7 @@ function render() {
   const screens = {
     welcome: viewWelcome, quiz: viewQuiz, analyzing: viewAnalyzing, baseline: viewBaseline,
     summary: viewSummary, archetype: viewArchetype, radar: viewRadar, science: viewScience,
-    howto: viewHowto, reveal: viewReveal, pact: viewPact, app: viewApp,
+    howto: viewHowto, reveal: viewReveal, pact: viewPact, app: viewApp, login: viewLogin,
   };
   const key = ui.screen === "app" ? "app:" + ui.tab + ":" + (ui.tool || "") : ui.screen;
   if (render.last && render.last !== key && ui.screen !== "quiz") mangaWipe();
@@ -821,7 +821,8 @@ function viewWelcome() {
       <h1>Monte de niveau.<br>Élève ton <em>âme.</em></h1>
       <p class="lead">Des quêtes, de l'XP, des rangs et un système pour devenir une meilleure version de <u>toi-même</u>.</p>
       <button class="btn primary w-cta" data-action="start">Commencer l'épreuve <span aria-hidden="true">→</span></button>
-      <button class="link" data-action="how">Pourquoi ${CHALLENGE_DAYS} jours ?</button>
+      <div class="w-links">${cloud.enabled && !cloud.user ? `<button class="link" data-action="loginopen">J'ai déjà un compte</button>` : ""}
+      <button class="link" data-action="how">Pourquoi ${CHALLENGE_DAYS} jours ?</button></div>
     </div>
   </section>`;
 }
@@ -1389,6 +1390,7 @@ const AUTH_ERRORS = [
   [/already registered|already exists/i, "Un compte existe déjà avec cet email. Connecte-toi."],
   [/at least 6/i, "Le mot de passe doit faire au moins 6 caractères."],
   [/not confirmed/i, "Confirme d'abord ton email (regarde dans tes mails)."],
+  [/pseudo interdit/i, "Ce pseudo n'est pas autorisé. Choisis-en un autre."],
   [/duplicate key|unique/i, "Ce pseudo est déjà pris."],
   [/rate limit|too many/i, "Trop d'essais. Réessaie dans quelques minutes."],
   [/fetch|network/i, "Pas de connexion au serveur. Vérifie ton réseau."],
@@ -1406,7 +1408,8 @@ function boardRow(p, k, valueLabel) {
     ${avatarDot(p)}
     <div class="g-who"><b>${esc(p.display_name || p.username)}${me ? " (toi)" : ""}</b><small>@${esc(p.username)} · ${ico("bolt")} ${p.streak || 0} j</small></div>
     <span class="g-rank">${emblem(r, 30)}</span>
-    <em class="g-val">${valueLabel(p)}</em></div>`;
+    <em class="g-val">${valueLabel(p)}</em>
+    ${me || p.bot ? "" : `<button class="g-more" data-action="playermenu" data-v="${esc(p.id)}" aria-label="Signaler ou bloquer @${esc(p.username)}">⋯</button>`}</div>`;
 }
 
 function viewGuild() {
@@ -1427,6 +1430,7 @@ function viewGuild() {
         ${ui.authError ? `<p class="auth-err">${esc(ui.authError)}</p>` : ""}
         ${ui.authInfo ? `<p class="auth-ok">${esc(ui.authInfo)}</p>` : ""}
         <button class="btn primary" type="submit" ${ui.authBusy ? "disabled" : ""}>${ui.authBusy ? "Un instant…" : up ? "Créer mon compte" : "Me connecter"}</button>
+        ${up ? `<p class="sub small">En créant un compte, tu acceptes les règles de la Guilde : aucun pseudo, prénom ou image insultant, haineux ou sexuel, aucun harcèlement. Un profil signalé peut être supprimé. <a href="privacy.html">Confidentialité</a></p>` : ""}
       </form>`;
   }
   if (!cloud.profile) {
@@ -1448,7 +1452,7 @@ function viewGuild() {
     <form class="g-add" id="friend-form"><label class="text-wrap">${ico("people")}<input class="text-in" id="friend-in" name="u" placeholder="Pseudo d'un ami" autocomplete="off" maxlength="20"></label>
       <button class="btn small" type="submit">Ajouter</button></form>
     ${d.incoming.length ? `<section class="card"><h3>Demandes reçues</h3>${d.incoming.map((p) => `<div class="g-req">${avatarDot(p, 34)}<b>@${esc(p.username)}</b>
-      <button class="btn small" data-action="faccept" data-v="${p.link}">Accepter</button><button class="icon-btn danger" data-action="fremove" data-v="${p.link}" aria-label="Refuser">✕</button></div>`).join("")}</section>` : ""}
+      <button class="btn small" data-action="faccept" data-v="${p.link}">Accepter</button><button class="icon-btn danger" data-action="fremove" data-v="${p.link}" aria-label="Refuser">✕</button><button class="g-more" data-action="playermenu" data-v="${esc(p.id)}" aria-label="Signaler ou bloquer @${esc(p.username)}">⋯</button></div>`).join("")}</section>` : ""}
     <div class="seg wide">${[["friends", "Amis"], ["season", "Saison"], ["world", "Monde"]].map(([k, n]) => `<button class="${b === k ? "on" : ""}" data-action="board" data-v="${k}">${n}</button>`).join("")}</div>
     ${b === "season" ? `<p class="sub small">${ev.active ? `Épreuve en cours : <b>${ev.name}</b>` : `Dernière épreuve : <b>${ev.name}</b>`} · classement par journées complètes.</p>` : ""}
     ${b !== "friends" ? `<p class="sub small">Toi et tes amis face aux chasseurs du Système.</p>` : ""}
@@ -2403,7 +2407,8 @@ const actions = {
   delaccount() {
     ask("Supprimer définitivement ton compte ? Ton profil, tes amis et tes scores en ligne seront effacés. Cette action est irréversible.", "Supprimer", async () => {
       try {
-        await cloud.api.deleteAccount();
+        await cloud.api.deleteAccount(cloud.user.id);
+        if (state && /\/heroes\//.test(state.avatar || "")) { delete state.avatar; delete state.avatarRank; }
         cloud.user = cloud.profile = null;
         ask("Compte supprimé. Effacer aussi ta progression sur ce téléphone ?", "Tout effacer", () => {
           try { localStorage.removeItem(STORAGE_KEY); } catch {}
@@ -2552,6 +2557,7 @@ $app.addEventListener("submit", async (e) => {
     const username = up ? f0.username.value.trim().toLowerCase() : "";
     ui.authError = ui.authInfo = "";
     if (up && !/^[a-z0-9_]{3,20}$/.test(username)) { ui.authError = "Pseudo : 3 à 20 caractères, minuscules, chiffres ou _."; return render(); }
+    if (up && badName(username)) { ui.authError = "Ce pseudo n'est pas autorisé. Choisis-en un autre."; return render(); }
     ui.authBusy = true; render();
     try {
       if (up) {
@@ -2561,14 +2567,16 @@ $app.addEventListener("submit", async (e) => {
         if (r.needsConfirm) ui.authInfo = "Compte créé ! Clique sur le lien reçu par email, puis connecte-toi.";
         else await cloudAfterLogin(r.user);
       } else await cloudAfterLogin(await cloud.api.signIn(email, pass));
+      if (ui.screen === "login" && cloud.user) { ui.screen = "welcome"; toast("Connecté. Aucune partie sauvegardée sur ce compte : commence l'épreuve."); }
     } catch (err) { ui.authError = authMsg(err.message); }
     ui.authBusy = false;
     render();
-    if (cloud.profile) guildLoad();
+    if (cloud.profile && state) guildLoad();
     return;
   }
   if (f0.id === "pseudo-form") {
     const u = f0.username.value.trim().toLowerCase();
+    if (badName(u)) { ui.authError = "Ce pseudo n'est pas autorisé. Choisis-en un autre."; return render(); }
     try { cloud.profile = await cloud.api.createProfile({ id: cloud.user.id, username: u, ...myStats() }); ui.authError = ""; }
     catch (err) { ui.authError = authMsg(err.message); }
     render(); guildLoad();
@@ -2607,7 +2615,7 @@ $app.addEventListener("submit", async (e) => {
     ui.chat[mode].push({ role: "user", content: text });
     ui.coachBusy = true; ui.coachError = ""; render();
     try {
-      const r = await cloud.api.coach({ mode, profile: coachProfile(), messages: ui.chat[mode] });
+      const r = await cloud.api.coach({ mode, profile: mode === "ecoute" ? "" : coachProfile(), messages: ui.chat[mode] });
       if (mode === "ecoute" && r.mode !== "ecoute") throw new Error("L'espace d'écoute n'est pas encore activé sur le serveur.");
       ui.chat[mode].push({ role: "assistant", content: r.reply });
     } catch (err) { ui.coachError = err.message; ui.chat[mode].pop(); }
@@ -2624,7 +2632,7 @@ $app.addEventListener("submit", async (e) => {
       if (p.id === cloud.user.id) throw new Error("C'est ton propre pseudo !");
       await cloud.api.request(cloud.user.id, p.id);
       toast(`Demande envoyée à @${u}`);
-    } catch (err) { toast(/duplicate|unique/i.test(err.message) ? "Vous êtes déjà liés ou une demande existe." : authMsg(err.message)); }
+    } catch (err) { toast(/duplicate|unique/i.test(err.message) ? "Vous êtes déjà liés ou une demande existe." : /row-level security/i.test(err.message) ? "Impossible d'ajouter ce joueur." : authMsg(err.message)); }
     guildLoad();
     return;
   }

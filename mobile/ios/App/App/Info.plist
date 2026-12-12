@@ -29,9 +29,9 @@
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Soul Leveling programme ton réveil pour que tu te lèves à l'heure de ta quête.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>L'appareil photo sert à prendre les photos de preuve de tes quêtes et ton selfie pour l'avatar manga.</string>
+	<string>L'appareil photo sert à prendre les photos de preuve de tes quêtes, tes assiettes à analyser et ton selfie pour l'avatar manga.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choisis une photo pour prouver une quête ou créer ton avatar manga.</string>
+	<string>Choisis une photo pour prouver une quête, analyser une assiette ou créer ton avatar manga.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

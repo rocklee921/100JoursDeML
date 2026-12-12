@@ -49,3 +49,15 @@ test("Widget : titres courts pour l'écran verrouillé", () => {
   assert.equal(W("Lire 10 pages avant de dormir (sans écran)"), "Lire 10 pages");
   for (const t of ["Faire mon marketing d’igor journalier : post tiktok", "Une très longue quête qui ne s'arrête jamais vraiment de parler"]) assert.ok(W(t).length <= 32, t);
 });
+
+test("Pseudos interdits : même liste dans l'appli et dans la base", () => {
+  const js = fs.readFileSync(root + "conformite.js", "utf8"), sql = fs.readFileSync(root + "supabase/conformite.sql", "utf8");
+  const parts = js.match(/BAD_PARTS = \/(.*)\//)[1], words = [...js.match(/BAD_WORDS = \[(.*)\]/)[1].matchAll(/"(.*?)"/g)].map((m) => m[1]);
+  assert.ok(sql.includes(`'${parts}'`));
+  assert.ok(sql.includes(`array[${words.map((w) => `'${w}'`).join(",")}]`));
+});
+
+test("Accents et chiffres : les deux listes de remplacement SQL ont la même longueur", () => {
+  const [, a, b] = fs.readFileSync(root + "supabase/conformite.sql", "utf8").match(/translate\(lower\(coalesce\(n, ''\)\), '(.*?)', '(.*?)'\)/);
+  assert.equal([...a].length, [...b].length);
+});

@@ -2439,3 +2439,22 @@ input[type=time].time-set { -webkit-appearance: none; appearance: none; box-sizi
 
 /* Bouton « vrai réveil » dans la carte de nuit */
 .hq-now .hq-alarm { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; width: auto; }
+
+/* Conformité : accords, menu d'un joueur, page de confidentialité, connexion depuis l'accueil */
+.conf-sheet { max-height: 88vh; overflow-y: auto; }
+.conf-list { margin: 12px 0; padding-left: 18px; display: grid; gap: 8px; font-size: 14px; line-height: 1.45; }
+.conf-sheet a, .conf-list a, .auth a, .tool-view .sub a { color: var(--gold); text-decoration: underline; }
+.conf-who { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.conf-who b { display: block; }
+.conf-who small { color: var(--muted); }
+.g-more { flex: none; width: 36px; height: 44px; margin-right: -6px; color: var(--muted); font-size: 20px; }
+.w-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; }
+.doc-view { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; background: #050914; padding-top: var(--safe-t); }
+.doc-view header { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 6px 18px; color: #e8f0ff; border-bottom: 1px solid #1e2f52; }
+.doc-view header button { width: 44px; height: 44px; font-size: 18px; color: inherit; }
+.doc-view iframe { flex: 1; width: 100%; border: 0; }
+/* Demande d'ami : le pseudo prend la première ligne, les boutons passent dessous s'il est long. */
+.g-req { flex-wrap: wrap; }
+.g-req b { flex: 1 1 calc(100% - 60px); min-width: 0; overflow-wrap: anywhere; }
+.g-req .btn { flex: 1; min-height: 44px; }
+.g-req .icon-btn.danger { width: 44px; height: 44px; }
