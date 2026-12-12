@@ -1,7 +1,8 @@
 // SOUL LEVELING — illustrations de l'appli, générées une seule fois chacune avec l'API d'OpenAI.
 // Seules les illustrations de la liste ci-dessous peuvent être créées. Si l'image existe déjà,
 // la fonction la renvoie sans rien regénérer : le coût total est donc plafonné.
-// (Facultatif) avec l'en-tête x-admin-token = secret ART_ADMIN_TOKEN, on peut forcer une nouvelle version.
+// Créer une illustration manquante, forcer une nouvelle version ou fabriquer une voix demande
+// l'en-tête x-admin-token = secret ART_ADMIN_TOKEN (16 caractères minimum). Sans lui, seules les images déjà faites sont renvoyées.
 
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 
@@ -191,18 +192,22 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Requête invalide" }, 400); }
   const name = String(body.name || "");
-  if (VOICE[name]) return speak(name, key);
-  if (!ART[name]) return json({ error: "Illustration inconnue.", available: Object.keys(ART) }, 400);
+  // Outil réservé au créateur de l'appli : les voix sont déjà incluses dans l'appli (assets/voice),
+  // et une illustration manquante ne se crée qu'avec le jeton x-admin-token = secret ART_ADMIN_TOKEN.
+  const admin = Deno.env.get("ART_ADMIN_TOKEN");
+  const isAdmin = !!admin && admin.length >= 16 && req.headers.get("x-admin-token") === admin;
+  if (VOICE[name]) return isAdmin ? speak(name, key) : json({ error: "Réservé au créateur de l'appli." }, 403);
+  if (!ART[name]) return json({ error: "Illustration inconnue." }, 400);
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   // Les images refaites en style manga ont leur propre dossier, pour ne pas renvoyer les anciennes.
   const dir = /^(ex|sport|look)-/.test(name) ? "art/manga" : "art";
   const path = `${dir}/${name}.png`;
   const url = sb.storage.from("heroes").getPublicUrl(path).data.publicUrl;
-  const admin = Deno.env.get("ART_ADMIN_TOKEN");
-  const force = !!admin && admin.length >= 16 && req.headers.get("x-admin-token") === admin && body.force === true;
+  const force = isAdmin && body.force === true;
   const { data: existing } = await sb.storage.from("heroes").list(dir, { search: `${name}.png` });
   if (existing?.some((f) => f.name === `${name}.png`) && !force) return json({ url, cached: true });
+  if (!isAdmin) return json({ error: "Réservé au créateur de l'appli." }, 403);
 
   const [size, style, scene, quality] = ART[name];
   const res = await fetch("https://api.openai.com/v1/images/generations", {

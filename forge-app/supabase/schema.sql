@@ -136,3 +136,49 @@ create table if not exists public.coach_usage (
 );
 create index if not exists coach_usage_user on public.coach_usage (user_id, created_at);
 alter table public.coach_usage enable row level security;
+
+-- ---------- IA : réservation atomique d'une place avant l'appel à OpenAI ----------
+-- Compte et réserve en une seule fois, sous verrou : dix demandes simultanées ne passent plus toutes.
+-- Appelée uniquement par les fonctions serveur (clé service). En cas d'échec, la fonction serveur
+-- supprime la ligne réservée pour rendre la place au joueur.
+create or replace function public.claim_ai_slot(p_user uuid, p_kind text, p_mode text, p_limit int, p_window interval)
+returns table (slot_id bigint, used int)
+language plpgsql security definer set search_path = '' as $$
+declare n int; v_id bigint;
+begin
+  perform pg_advisory_xact_lock(hashtextextended(p_user::text || ':' || p_kind, 0));
+  if p_kind = 'hero' then
+    select count(*) into n from public.hero_generations where user_id = p_user and created_at >= now() - p_window;
+    if n >= p_limit then return query select null::bigint, n; return; end if;
+    insert into public.hero_generations (user_id, path) values (p_user, 'en-cours') returning id into v_id;
+  else
+    select count(*) into n from public.coach_usage where user_id = p_user and created_at >= now() - p_window;
+    if n >= p_limit then return query select null::bigint, n; return; end if;
+    insert into public.coach_usage (user_id, mode) values (p_user, coalesce(p_mode, 'projet')) returning id into v_id;
+  end if;
+  return query select v_id, n + 1;
+end $$;
+revoke all on function public.claim_ai_slot(uuid, text, text, int, interval) from public, anon, authenticated;
+grant execute on function public.claim_ai_slot(uuid, text, text, int, interval) to service_role;
+
+-- ---------- Classement : pas de bond irréaliste de niveau, de rang ou de série ----------
+create or replace function public.guard_profile() returns trigger language plpgsql as $$
+declare days_since int;  -- jours de calendrier (UTC) depuis la dernière mise à jour
+begin
+  if tg_op = 'UPDATE' then
+    days_since := greatest(0, now()::date - old.updated_at::date);
+    -- au plus 5 000 XP gagnés par mise à jour, et jamais de retour en arrière du pseudo
+    if new.xp > old.xp + 5000 then new.xp := old.xp + 5000; end if;
+    -- au plus 3 niveaux et un rang de plus par mise à jour
+    if new.level > old.level + 3 then new.level := old.level + 3; end if;
+    if position(new.rank in 'EDCBAS') > position(old.rank in 'EDCBAS') + 1 then
+      new.rank := substr('EDCBAS', position(old.rank in 'EDCBAS') + 1, 1);
+    end if;
+    -- la série ne peut pas grandir plus vite que les jours qui passent (+1 de marge pour le jour en cours)
+    if new.streak > old.streak + days_since + 1 then new.streak := old.streak + days_since + 1; end if;
+    if new.best_streak > greatest(old.best_streak, new.streak) then new.best_streak := greatest(old.best_streak, new.streak); end if;
+    new.username := old.username;
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;

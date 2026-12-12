@@ -72,13 +72,16 @@ Deno.serve(async (req) => {
   const user = who?.user;
   if (!user) return json({ error: "Connecte-toi pour créer ton personnage." }, 401);
 
-  // Limite mensuelle par joueur (maîtrise de la facture OpenAI)
-  const since = new Date(Date.now() - 30 * 86400000).toISOString();
-  const { count } = await admin.from("hero_generations").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since);
-  if ((count ?? 0) >= LIMIT) return json({ error: `Limite atteinte : ${LIMIT} personnages par mois. Réessaie plus tard.` }, 429);
-
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Requête invalide" }, 400); }
+
+  // Limite mensuelle par joueur (maîtrise de la facture OpenAI) : la place est réservée AVANT l'appel,
+  // sous verrou, puis rendue si la génération échoue.
+  const { data: claimed, error: claimErr } = await admin.rpc("claim_ai_slot", { p_user: user.id, p_kind: "hero", p_mode: null, p_limit: LIMIT, p_window: "30 days" });
+  if (claimErr) { console.error("claim_ai_slot", claimErr.message); return json({ error: "La génération a échoué. Réessaie dans un instant." }, 503); }
+  const slot = Array.isArray(claimed) ? claimed[0] : claimed;
+  if (!slot?.slot_id) return json({ error: `Limite atteinte : ${LIMIT} personnages par mois. Réessaie plus tard.` }, 429);
+  const release = () => admin.from("hero_generations").delete().eq("id", slot.slot_id);
   const traits = (body.traits || {}) as Record<string, unknown>;
   const selfie = typeof body.selfie === "string" && body.selfie.startsWith("data:image/") && body.selfie.length < 4_000_000 ? body.selfie : null;
   const prompt = buildPrompt(traits, !!selfie);
@@ -107,6 +110,7 @@ Deno.serve(async (req) => {
   if (!res.ok || !out?.data?.[0]?.b64_json) {
     console.error("OpenAI", res.status, JSON.stringify(out).slice(0, 500));
     const msg = out?.error?.code === "moderation_blocked" ? "Image refusée par le filtre de sécurité. Essaie une autre photo." : "La génération a échoué. Réessaie dans un instant.";
+    await release();
     return json({ error: msg }, 502);
   }
 
@@ -114,9 +118,9 @@ Deno.serve(async (req) => {
   const png = Uint8Array.from(atob(out.data[0].b64_json), (c) => c.charCodeAt(0));
   const path = `${user.id}/${Date.now()}.png`;
   const up = await admin.storage.from("heroes").upload(path, png, { contentType: "image/png", upsert: false });
-  if (up.error) return json({ error: "Stockage impossible : " + up.error.message }, 500);
+  if (up.error) { await release(); return json({ error: "Stockage impossible : " + up.error.message }, 500); }
   const url = admin.storage.from("heroes").getPublicUrl(path).data.publicUrl;
-  await admin.from("hero_generations").insert({ user_id: user.id, path });
+  await admin.from("hero_generations").update({ path }).eq("id", slot.slot_id);
   await admin.from("profiles").update({ avatar: url }).eq("id", user.id);
-  return json({ url, remaining: LIMIT - (count ?? 0) - 1 });
+  return json({ url, remaining: LIMIT - Number(slot.used) });
 });

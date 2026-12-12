@@ -57,15 +57,27 @@ Deno.serve(async (req) => {
   const user = who?.user;
   if (!user) return json({ error: "Connecte-toi pour parler au coach." }, 401);
 
-  const since = new Date(Date.now() - 86400000).toISOString();
-  const { count } = await admin.from("coach_usage").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since);
-  if ((count ?? 0) >= LIMIT) return json({ error: `Tu as atteint ${LIMIT} messages aujourd'hui. Reviens demain !` }, 429);
-
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Requête invalide" }, 400); }
+
+  // Réserve une place AVANT d'appeler OpenAI (compte et réservation en une seule fois, sous verrou).
+  // Si l'appel échoue, la place est rendue.
+  const claim = async (mode: string) => {
+    const { data, error } = await admin.rpc("claim_ai_slot", { p_user: user.id, p_kind: "coach", p_mode: mode, p_limit: LIMIT, p_window: "24 hours" });
+    if (error) { console.error("claim_ai_slot", error.message); return { id: null, used: LIMIT, failed: true }; }
+    const row = Array.isArray(data) ? data[0] : data;
+    return { id: row?.slot_id ?? null, used: Number(row?.used ?? LIMIT), failed: false };
+  };
+  const release = (id: number) => admin.from("coach_usage").delete().eq("id", id);
+  const full = (failed: boolean) => failed
+    ? json({ error: "Le coach ne répond pas pour le moment. Réessaie dans un instant." }, 503)
+    : json({ error: `Tu as atteint ${LIMIT} messages aujourd'hui. Reviens demain !` }, 429);
+
   if (String(body.mode) === "assiette") {
     const image = String(body.image || "");
     if (!image.startsWith("data:image/") || image.length > 900000) return json({ error: "Photo invalide ou trop lourde." }, 400);
+    const slot = await claim("assiette");
+    if (!slot.id) return full(slot.failed);
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -79,10 +91,10 @@ Deno.serve(async (req) => {
     try { plate = JSON.parse(out?.choices?.[0]?.message?.content || ""); } catch { /* réponse illisible */ }
     if (!res.ok || !plate) {
       console.error("OpenAI assiette", res.status, JSON.stringify(out).slice(0, 500));
+      await release(slot.id);
       return json({ error: "L'analyse n'a pas abouti. Réessaie avec une photo plus nette." }, 502);
     }
-    await admin.from("coach_usage").insert({ user_id: user.id, mode: "assiette" });
-    return json({ plate, remaining: LIMIT - (count ?? 0) - 1 });
+    return json({ plate, remaining: LIMIT - slot.used });
   }
   const mode = String(body.mode) === "ecoute" || MODES[String(body.mode)] ? String(body.mode) : "projet";
   const profile = String(body.profile || "").slice(0, 1800);
@@ -90,6 +102,8 @@ Deno.serve(async (req) => {
     .filter((m: any) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
     .map((m: any) => ({ role: m.role, content: m.content.slice(0, 1500) }));
   if (!history.length || history[history.length - 1].role !== "user") return json({ error: "Message vide" }, 400);
+  const slot = await claim(mode);
+  if (!slot.id) return full(slot.failed);
 
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -103,8 +117,8 @@ Deno.serve(async (req) => {
   const text = out?.choices?.[0]?.message?.content;
   if (!res.ok || !text) {
     console.error("OpenAI", res.status, JSON.stringify(out).slice(0, 500));
+    await release(slot.id);
     return json({ error: "Le coach ne répond pas pour le moment. Réessaie dans un instant." }, 502);
   }
-  await admin.from("coach_usage").insert({ user_id: user.id, mode });
-  return json({ reply: clean(text), mode, remaining: LIMIT - (count ?? 0) - 1 });
+  return json({ reply: clean(text), mode, remaining: LIMIT - slot.used });
 });
