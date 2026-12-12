@@ -46,6 +46,7 @@ function missDaily() {
 function setWake(t) {
   const a = state.answers;
   a.wake = t;
+  state.asked = state.asked || {}; state.asked.wakeSet = 1;
   if (a.wakeGoal && toMin(t) <= toMin(a.wakeGoal)) delete a.wakeGoal;
   const q = state.quests.find((x) => x.id === "wake");
   if (q) {

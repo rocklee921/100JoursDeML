@@ -312,9 +312,11 @@ function planRows() {
   const R = state.reminders, off = R.off || {};
   const rows = [["wake", "Réveil", state.answers.wake || "07:00", "wake"], ["art", "Défi de ta Voie", R.art || "12:30", "art"], ["sport", "Séance", R.sport || "18:00", "sport"],
     ["evening", "Bilan du soir", R.evening || "20:30", "evening"], ["bed", "Coucher", shiftTime(bedTime(), -30), ""]];
+  if (typeof prayerQuests === "function" && prayerQuests().length) rows.push(["prayer", "Prières", "à l'heure", ""]);
   return `<div class="plan-rows">${rows.map(([k, name, t, edit]) => `<div class="plan-row ${off[k] ? "off" : ""}"><button class="plan-tgl" data-action="plantoggle" data-v="${k}">${toggle(!off[k])}</button><b>${name}</b>
     ${edit ? `<input type="time" class="time-set" data-k="${edit}" value="${t}">` : `<span class="plan-auto">${t.replace(":", "h")}</span>`}</div>`).join("")}
-    <p class="sub small">Le coucher est calculé pour te laisser 8 heures de sommeil avant ton réveil. ${R.realAlarm ? "Ton réveil est une vraie alarme : il sonne même en silencieux." : "Le réveil sonne 3 fois en 7 minutes. Pour une vraie alarme qui sonne en silencieux, autorise les alarmes dans Réglages, Soul Leveling (iOS 26 ou plus)."}</p></div>`;
+    <p class="sub small">Le coucher est calculé pour te laisser 8 heures de sommeil avant ton réveil. ${R.realAlarm ? "Ton réveil est une vraie alarme : il sonne même en silencieux." : "Le réveil sonne 3 fois en 7 minutes. Pour une vraie alarme qui sonne en silencieux, autorise les alarmes dans Réglages, Soul Leveling (iOS 26 ou plus)."}</p>
+    ${NATIVE && !R.realAlarm ? `<button class="btn ghost small" data-action="wakealarm">${ico("timer")} Mettre mon réveil sur l'iPhone</button>` : ""}</div>`;
 }
 actions.plantoggle = async (el) => {
   const R = state.reminders; R.off = R.off || {};

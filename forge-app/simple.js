@@ -5,7 +5,7 @@ const CORE_STEPS = ["name", "gender", "age", "life", "focus", "time"];
 // Jamais posées en question du jour : l'interface se change dans les réglages, la voie se choisit en ouvrant le Parcours.
 const ASK_SKIP = ["theme", "path", "mindIssue", "duration", "coping", "mbtiKnow", "mbti", "mt0", "mt1", "mt2", "mt3"];
 // Posées en premier : elles changent tout de suite les heures et les quêtes du jour.
-const ASK_FIRST = ["wake", "sports", "quit", "status"];
+const ASK_FIRST = ["wake", "faith", "faithOther", "faithGoal", "faithGoalOther", "prayerCity", "sports", "quit", "status"];
 const ASK_PER_DAY = 3;
 QUIZ.splice(1, 0, {
   id: "gender", type: "single", q: "Tu es…", sub: "Pour dessiner ton héros et accorder les textes.",
@@ -43,7 +43,8 @@ actions.launch = (el) => {
 // ---------- Questions du Système ----------
 function nextAsk() {
   const a = state.answers, asked = state.asked || {};
-  const ok = (s) => !CORE_STEPS.includes(s.id) && !ASK_SKIP.includes(s.id) && !asked[s.id] && (!s.showIf || s.showIf(a));
+  // L'heure du réveil se règle déjà par « Pas réussi » (palier de 15 min) : on ne la redemande pas.
+  const ok = (s) => !(s.id === "wake" && (a.wakeGoal || asked.wakeSet)) && !CORE_STEPS.includes(s.id) && !ASK_SKIP.includes(s.id) && !asked[s.id] && (!s.showIf || s.showIf(a));
   return ASK_FIRST.map((id) => QUIZ.find((s) => s.id === id)).find((s) => s && ok(s)) || QUIZ.find(ok);
 }
 const askedToday = () => ((state.askLog || {})[today()] || 0);
@@ -85,6 +86,7 @@ function askRefresh(id) {
 }
 function askAnswer(s, v) {
   state.answers[s.id] = v;
+  if (s.id === "wake") { delete state.answers.wakeGoal; if (typeof setWake === "function") setWake(v); }
   state.asked = state.asked || {}; state.asked[s.id] = 1;
   state.askLog = state.askLog || {}; state.askLog[today()] = askedToday() + 1;
   ui.askTmp = null;

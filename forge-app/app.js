@@ -44,7 +44,8 @@ async function scheduleReminders() {
   const N = plugin("LocalNotifications");
   if (!N || !state) return;
   await N.cancel({ notifications: REMINDER_IDS.map((id) => ({ id })) }).catch(() => {});
-  const R = state.reminders, wakeOn = R && R.on && !(R.off || {}).wake;
+  // Le vrai réveil marche aussi sans les autres rappels, dès que le joueur l'a demandé (R.alarm).
+  const R = state.reminders, wakeOn = R && (R.on || R.alarm) && !(R.off || {}).wake;
   // Vrai réveil (sonne en silencieux) quand l'iPhone le permet ; sinon les 3 notifications prennent le relais.
   const alarm = (m, o = {}) => (window.Capacitor && window.Capacitor.nativePromise ? window.Capacitor.nativePromise("SystemAlarm", m, o).catch(() => ({ ok: false })) : Promise.resolve({ ok: false }));
   const [wh, wm] = hm(state.answers.wake, "07:00");
@@ -135,7 +136,7 @@ const fieldOf = (a) => (a.field || "").trim().slice(0, 30);
 function buildProgram(a) {
   const i = Number(a.intensity) || ({ 15: 1, 30: 2, 60: 3, 120: 4 }[a.time] || 2);
   const target = [4, 5, 7, 8][i - 1];
-  const quests = [];
+  const quests = [], faithChosen = [];
   const add = (q) => {
     if (!quests.some((x) => x.id === q.id)) quests.push(q);
   };
@@ -153,10 +154,17 @@ function buildProgram(a) {
   if (PATHS[a.path]) PATHS[a.path].quests.slice(0, i >= 3 ? 2 : 1).forEach(([title, sub, stat, xp], k) => add({ id: `p-${a.path}-${k}`, title, sub, stat, xp }));
   all(a.enemy).forEach(fromSpecial);
   all(a.mindIssue).forEach(fromSpecial);
-  if ((a.focus || []).includes("faith")) {
-    const list = SPECIAL[a.faith === "more" ? a.faithOther || "other" : a.faith || "other"];
-    list.slice(0, i >= 3 ? list.length : 2).forEach((s) => add({ ...s }));
-    if (i >= 2) fromSpecial("kindness");
+  if (a.faith !== "skip" && ((a.focus || []).includes("faith") || (a.faith && a.faith !== "none"))) {
+    const rel = a.faith === "more" ? a.faithOther || "other" : a.faith || "other";
+    const list = SPECIAL[rel] || SPECIAL.other, goals = all(rel === "islam" ? a.faithGoal : a.faithGoalOther);
+    if (goals.length) {
+      // Objectifs choisis : « prier » et « lire » prennent la forme propre à la religion du joueur.
+      // Ajoutés après le plafond du programme : ce sont des engagements choisis, pas des quêtes proposées.
+      goals.forEach((g) => all(g === "pray" ? list[0] : g === "read" ? list[1] : SPECIAL.goals[g]).forEach((s) => faithChosen.push({ ...s })));
+    } else {
+      list.slice(0, i >= 3 ? list.length : 2).forEach((s) => add({ ...s }));
+      if (i >= 2) fromSpecial("kindness");
+    }
   }
   // Sports choisis
   if ((a.focus || []).includes("body")) {
@@ -213,6 +221,7 @@ function buildProgram(a) {
   }
   // Programme tenable : on garde les quêtes les plus importantes.
   if (quests.length > target + 2) quests.splice(target + 2);
+  faithChosen.forEach(add);
   // Adaptation à partir de 50 ans : volumes plus doux
   if (senior) quests.forEach((q) => {
     if (q.id === "pushups") q.title = q.title.replace(/^\d+/, (m) => Math.max(5, Math.round(m / 2))) + " (au mur si besoin)";

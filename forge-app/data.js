@@ -16,7 +16,7 @@ const STATS = {
 
 // Ordre des axes du radar (hexagone).
 const BASE_AXES = ["FOR", "MEN", "ENE", "SOC", "SAV", "COU", "DIS"];
-const axesFor = (a) => ((a.focus || []).includes("faith") ? [...BASE_AXES.slice(0, 5), "FOI", ...BASE_AXES.slice(5)] : BASE_AXES);
+const axesFor = (a) => ((a.focus || []).includes("faith") || (a.faith && !["none", "skip"].includes(a.faith)) ? [...BASE_AXES.slice(0, 5), "FOI", ...BASE_AXES.slice(5)] : BASE_AXES);
 
 // Ce qu'on dit quand un axe est le plus faible.
 const AXIS_INSIGHT = {
@@ -253,15 +253,15 @@ const QUIZ = [
   {
     id: "faith",
     type: "single",
-    q: "Qu'est-ce qui te guide ?",
-    sub: "Pour te proposer des quêtes qui ont du sens pour toi.",
-    showIf: (a) => (a.focus || []).includes("faith"),
+    q: "Quelle est ta religion ?",
+    sub: "Pour bâtir des quêtes qui ont du sens pour toi : prières à l'heure, lecture, jeûne…",
     options: [
       { v: "islam", label: "Islam" },
       { v: "christian", label: "Christianisme" },
       { v: "jewish", label: "Judaïsme" },
       { v: "none", label: "Athée ou sans religion", hint: "sens et valeurs" },
       { v: "more", label: "Autre" },
+      { v: "skip", label: "Je préfère ne pas répondre" },
     ],
   },
   {
@@ -275,6 +275,47 @@ const QUIZ = [
       { v: "sikh", label: "Sikhisme" },
       { v: "other", label: "Spiritualité personnelle" },
     ],
+  },
+  {
+    id: "faithGoal",
+    type: "multi",
+    max: 4,
+    q: "Qu'est-ce que tu veux renforcer dans ta pratique ?",
+    sub: "Chaque choix devient une quête. Jusqu'à 4.",
+    showIf: (a) => a.faith === "islam",
+    options: [
+      { v: "salat", label: "Les 5 prières à l'heure" },
+      { v: "quran", label: "Lire le Coran chaque jour" },
+      { v: "hifz", label: "Apprendre des sourates par cœur" },
+      { v: "dhikr", label: "Le dhikr du matin et du soir" },
+      { v: "fast", label: "Jeûner le lundi et le jeudi" },
+      { v: "qiyam", label: "La prière de la nuit" },
+      { v: "sadaqa", label: "Donner plus (sadaqa)" },
+    ],
+  },
+  {
+    id: "faithGoalOther",
+    type: "multi",
+    max: 3,
+    q: "Qu'est-ce que tu veux renforcer dans ta vie spirituelle ?",
+    sub: "Chaque choix devient une quête. Jusqu'à 3.",
+    showIf: (a) => !!a.faith && !["islam", "none", "skip"].includes(a.faith),
+    options: [
+      { v: "pray", label: "Prier ou me recueillir chaque jour" },
+      { v: "read", label: "Lire un texte sacré" },
+      { v: "cult", label: "Aller au lieu de culte chaque semaine" },
+      { v: "charity", label: "Aider et donner" },
+      { v: "meditate", label: "Méditer en silence" },
+    ],
+  },
+  {
+    id: "prayerCity",
+    type: "text",
+    q: "Dans quelle ville vis-tu ?",
+    sub: "Pour calculer tes horaires de prière au jour près, et te prévenir à chacune.",
+    placeholder: "Ta ville…",
+    suggestions: ["Paris", "Lyon", "Marseille", "Lille"],
+    showIf: (a) => a.faith === "islam" && all(a.faithGoal).includes("salat"),
   },
   {
     id: "dream",
@@ -570,6 +611,25 @@ const SPECIAL = {
     { id: "f-philo", stat: "FOI", xp: 20, title: "10 min de philosophie", sub: "Stoïciens, Camus, Spinoza… une idée à garder" },
     { id: "f-values", stat: "FOI", xp: 20, title: "Agir selon une de tes valeurs", sub: "Écris-la le matin, applique-la dans la journée" },
   ],
+  // Objectifs de foi choisis par le joueur (« faithGoal », « faithGoalOther »).
+  goals: {
+    salat: [
+      { id: "pr-fajr", prayer: "Fajr", stat: "FOI", xp: 15, title: "Fajr", sub: "La prière de l'aube" },
+      { id: "pr-dhuhr", prayer: "Dhuhr", stat: "FOI", xp: 10, title: "Dhuhr", sub: "La prière du midi" },
+      { id: "pr-asr", prayer: "Asr", stat: "FOI", xp: 10, title: "Asr", sub: "La prière de l'après-midi" },
+      { id: "pr-maghrib", prayer: "Maghrib", stat: "FOI", xp: 10, title: "Maghrib", sub: "La prière du coucher du soleil" },
+      { id: "pr-isha", prayer: "Isha", stat: "FOI", xp: 10, title: "Isha", sub: "La prière de la nuit" },
+    ],
+    quran: { id: "f-quran", stat: "FOI", xp: 25, title: "Lire une page du Coran", sub: "Avec la traduction pour méditer le sens" },
+    hifz: { id: "f-hifz", stat: "FOI", xp: 25, title: "Apprendre 3 versets par cœur", sub: "Puis les réciter dans ta prière" },
+    dhikr: { id: "f-dhikr", stat: "FOI", xp: 15, title: "Dhikr du matin et du soir", sub: "Après Fajr et après Asr" },
+    fast: { id: "f-fast", days: [1, 4], stat: "FOI", xp: 40, title: "Jeûne du jour", sub: "Lundi et jeudi, de l'aube au coucher du soleil" },
+    qiyam: { id: "f-qiyam", stat: "FOI", xp: 25, title: "Prière de la nuit", sub: "2 rakats avant de dormir ou avant Fajr" },
+    sadaqa: { id: "f-sadaqa", stat: "FOI", xp: 20, title: "Une sadaqa", sub: "Un don, un service, un sourire sincère" },
+    charity: { id: "f-kind", stat: "FOI", xp: 20, title: "Un acte de bonté ou de charité", sub: "Discret, sans rien attendre" },
+    meditate: { id: "f-recueil", stat: "FOI", xp: 20, title: "10 min de recueillement", sub: "En silence, sans téléphone" },
+    cult: { id: "f-cult", stat: "FOI", xp: 30, title: "Aller au lieu de culte", sub: "Une fois cette semaine" },
+  },
   kindness: { id: "f-kind", stat: "FOI", xp: 20, title: "Un acte de bonté ou de charité", sub: "Discret, sans rien attendre" },
 
   junk: { id: "q-junk", stat: "ENE", xp: 25, title: "Zéro malbouffe", sub: "Ni sucre ajouté, ni fast-food" },

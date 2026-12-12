@@ -57,7 +57,16 @@ function hqBoss() {
     ${B.dead && !lootDone("win") ? `<button class="btn primary hq-loot" data-action="loot" data-v="win">${CHEST} Ouvrir</button>` : ""}</section>`;
 }
 
+// La nuit, avant l'heure du réveil, la quête « Se lever » n'est pas encore jouable : le Système dit d'aller dormir.
+const hqNight = () => {
+  const wake = (state.answers && state.answers.wake) || "07:00", n = new Date();
+  return n.getHours() * 60 + n.getMinutes() < toMin(wake) - 30 && !doneOn(today()).includes("wake") && !(typeof prayerNowActive === "function" && prayerNowActive());
+};
+// Bouton « vrai réveil » : seulement dans l'appli iPhone, tant que l'alarme n'est pas réglée.
+const hqAlarmBtn = () => (NATIVE && !(state.reminders && state.reminders.realAlarm)
+  ? `<button class="btn ghost small hq-alarm" data-action="wakealarm">${ico("timer")} Mettre mon réveil à ${wakeLabel(state.answers.wake || "07:00")} sur l'iPhone</button>` : "");
 function hqNowCard(q) {
+  if (hqNight()) return `<section class="hq-now hq-wait"><small>CETTE NUIT</small><b>Le Système veille.</b><p>Ta journée commence à ${wakeLabel(state.answers.wake || "07:00")}. Dormir aussi fait monter de niveau : pose le téléphone.</p>${hqAlarmBtn()}</section>`;
   if (!q) {
     const wait = questsFor(today()).filter((x) => hqLaterOf(x.id) && !doneOn(today()).includes(x.id)).sort((a, b) => hqLaterOf(a.id).localeCompare(hqLaterOf(b.id)))[0];
     if (wait) return `<section class="hq-now hq-wait"><small>PROCHAINE MISSION</small><b>${esc(hqParse(wait).title)}</b><p>À ${hqLaterOf(wait.id).replace(":", "h")}. Le Système te prévient, profite en attendant.</p></section>`;

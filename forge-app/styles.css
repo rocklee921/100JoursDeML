@@ -2321,7 +2321,10 @@ body.calm *, body.calm *::before, body.calm *::after { animation-duration: .001m
 .tag.miss { color: var(--text); border-style: dashed; }
 .miss-why { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
 .miss-why .btn { margin: 0; font-size: 13px; padding: 15px 10px; }
-.miss-time { width: 100%; margin-top: 16px; font-size: 22px; text-align: center; }
+.miss-time { display: block; width: 100%; max-width: 100%; min-width: 0; margin-top: 16px; padding: 19px 18px; font-size: 22px; text-align: center;
+  -webkit-appearance: none; appearance: none; }
+.miss-time::-webkit-date-and-time-value { text-align: center; }
+.sheet { overflow-x: hidden; }
 
 /* ---------- Accueil épuré : boss, Maintenant, journée en liste ---------- */
 .hq-head { padding: 6px 2px 14px; }
@@ -2427,3 +2430,6 @@ body.calm *, body.calm *::before, body.calm *::after { animation-duration: .001m
 .bilan-tips .ico { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--gold); }
 .coach-txt { width: 100%; height: 260px; margin-top: 14px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 10px; font: 12px/1.5 var(--mono); resize: none; }
 .miss-sheet .hq-side { display: block; width: 100%; margin-top: 16px; text-align: center; font-size: 14px; }
+
+/* Bouton « vrai réveil » dans la carte de nuit */
+.hq-now .hq-alarm { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; width: auto; }
