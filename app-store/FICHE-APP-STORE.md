@@ -98,8 +98,8 @@ Fournir un compte de test déjà ami avec un autre compte, sinon la Guilde est v
 
 - [ ] Avis du juriste sur le nom
 - [x] Lancer `forge-app/supabase/conformite.sql` dans Supabase (signaler, bloquer, pseudos, effacement des images)
-- [ ] Lancer `forge-app/supabase/cercle.sql` dans Supabase (souhaits, goûts, guildes, défis)
-- [ ] Republier la page de confidentialité (Cercle et Guildes ajoutés le 14 décembre)
+- [x] Lancer `forge-app/supabase/cercle.sql` dans Supabase (souhaits, goûts, guildes, défis)
+- [x] Republier la page de confidentialité (Cercle et Guildes ajoutés le 14 décembre)
 - [x] Page de confidentialité en ligne, contact : molabscontact@gmail.com
 - [ ] Table `reports` de Supabase regardée chaque jour (Apple attend une réponse sous 24 h)
 - [ ] Capture de la bannière d'écran verrouillé ajoutée
