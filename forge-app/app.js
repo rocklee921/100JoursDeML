@@ -1430,7 +1430,7 @@ function viewGuild() {
         ${ui.authError ? `<p class="auth-err">${esc(ui.authError)}</p>` : ""}
         ${ui.authInfo ? `<p class="auth-ok">${esc(ui.authInfo)}</p>` : ""}
         <button class="btn primary" type="submit" ${ui.authBusy ? "disabled" : ""}>${ui.authBusy ? "Un instant…" : up ? "Créer mon compte" : "Me connecter"}</button>
-        ${up ? `<p class="sub small">En créant un compte, tu acceptes les règles de la Guilde : aucun pseudo, prénom ou image insultant, haineux ou sexuel, aucun harcèlement. Un profil signalé peut être supprimé. <a href="privacy.html">Confidentialité</a></p>` : ""}
+        ${up ? `<p class="sub small">En créant un compte, tu acceptes les règles de la Guilde : aucun pseudo, prénom, image, souhait ou nom de guilde insultant, haineux ou sexuel, aucun harcèlement. Un profil signalé peut être supprimé. <a href="privacy.html">Confidentialité</a></p>` : ""}
       </form>`;
   }
   if (!cloud.profile) {
@@ -1439,31 +1439,35 @@ function viewGuild() {
       ${ui.authError ? `<p class="auth-err">${esc(ui.authError)}</p>` : ""}
       <button class="btn primary" type="submit">Valider</button></form>`;
   }
-  const me = cloud.profile;
-  const b = ui.board || "friends";
-  const d = cloud.data;
-  const ev = eventAt();
-  const val = b === "season" ? (p) => `${p.days}/${EVENT_GOAL}` : (p) => `${(p.xp || 0).toLocaleString("fr-FR")} XP`;
   return `${hud()}
     <h1 class="page-title">Guilde</h1>
-    <div class="g-me frame">${avatarDot({ ...me, avatar: state.avatar || me.avatar }, 56)}
+    ${guildPeople()}${guildBoard()}${guildFoot()}`;
+}
+// Les morceaux de la Guilde, repris par cercle.js dans ses onglets.
+function guildPeople() {
+  const me = cloud.profile, d = cloud.data;
+  return `<div class="g-me frame">${avatarDot({ ...me, avatar: state.avatar || me.avatar }, 56)}
       <div><b>${esc(state.name)}</b><small>@${esc(me.username)}</small></div>
       <button class="icon-btn" data-action="copyuser" aria-label="Copier mon pseudo">${ico("copy")}</button></div>
     <form class="g-add" id="friend-form"><label class="text-wrap">${ico("people")}<input class="text-in" id="friend-in" name="u" placeholder="Pseudo d'un ami" autocomplete="off" maxlength="20"></label>
       <button class="btn small" type="submit">Ajouter</button></form>
     ${d.incoming.length ? `<section class="card"><h3>Demandes reçues</h3>${d.incoming.map((p) => `<div class="g-req">${avatarDot(p, 34)}<b>@${esc(p.username)}</b>
       <button class="btn small" data-action="faccept" data-v="${p.link}">Accepter</button><button class="icon-btn danger" data-action="fremove" data-v="${p.link}" aria-label="Refuser">✕</button><button class="g-more" data-action="playermenu" data-v="${esc(p.id)}" aria-label="Signaler ou bloquer @${esc(p.username)}">⋯</button></div>`).join("")}</section>` : ""}
-    <div class="seg wide">${[["friends", "Amis"], ["season", "Saison"], ["world", "Monde"]].map(([k, n]) => `<button class="${b === k ? "on" : ""}" data-action="board" data-v="${k}">${n}</button>`).join("")}</div>
+    ${d.outgoing.length ? `<p class="sub small">En attente : ${d.outgoing.map((p) => "@" + esc(p.username)).join(", ")}</p>` : ""}`;
+}
+function guildBoard() {
+  const b = ui.board || "friends", d = cloud.data, ev = eventAt();
+  const val = b === "season" ? (p) => `${p.days}/${EVENT_GOAL}` : (p) => `${(p.xp || 0).toLocaleString("fr-FR")} XP`;
+  return `<div class="seg wide">${[["friends", "Amis"], ["season", "Saison"], ["world", "Monde"]].map(([k, n]) => `<button class="${b === k ? "on" : ""}" data-action="board" data-v="${k}">${n}</button>`).join("")}</div>
     ${b === "season" ? `<p class="sub small">${ev.active ? `Épreuve en cours : <b>${ev.name}</b>` : `Dernière épreuve : <b>${ev.name}</b>`} · classement par journées complètes.</p>` : ""}
     ${b !== "friends" ? `<p class="sub small">Toi et tes amis face aux chasseurs du Système.</p>` : ""}
     <section class="g-board">${cloud.status === "loading" && !d.board.length ? `<p class="sub">Chargement…</p>`
       : cloud.status === "error" ? `<p class="auth-err">${esc(authMsg(cloud.error))}</p>`
       : d.board.length ? d.board.map((p, k) => boardRow(p, k, val)).join("")
-      : `<p class="sub">${b === "friends" ? "Ajoute un ami avec son pseudo pour commencer un classement." : "Personne pour l'instant. Sois le premier !"}</p>`}</section>
-    ${d.outgoing.length ? `<p class="sub small">En attente : ${d.outgoing.map((p) => "@" + esc(p.username)).join(", ")}</p>` : ""}
-    <button class="row-btn" data-action="logout">Se déconnecter</button>
-    <button class="row-btn danger" data-action="delaccount">Supprimer mon compte</button>`;
+      : `<p class="sub">${b === "friends" ? "Ajoute un ami avec son pseudo pour commencer un classement." : "Personne pour l'instant. Sois le premier !"}</p>`}</section>`;
 }
+const guildFoot = () => `<button class="row-btn" data-action="logout">Se déconnecter</button>
+    <button class="row-btn danger" data-action="delaccount">Supprimer mon compte</button>`;
 
 async function guildLoad() {
   await cloudRefresh(ui.board || "friends");

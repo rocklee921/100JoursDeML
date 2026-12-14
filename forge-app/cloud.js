@@ -56,6 +56,7 @@ function supabaseApi(sb) {
       }
       return r.data;
     },
+    async rpc(fn, args) { return fail(await sb.rpc(fn, args)); }, // Cercle et Guildes (supabase/cercle.sql)
     async deleteAccount(id) {
       // Les images de chasseur sont stockées à part : on les efface avant le compte (sinon plus personne n'y a droit).
       const box = sb.storage.from("heroes"), files = fail(await box.list(id, { limit: 1000 })) || [];

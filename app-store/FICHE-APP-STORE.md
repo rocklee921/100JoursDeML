@@ -42,7 +42,7 @@ GRATUIT, SANS PUBLICITÉ
 Toute la version 1.0 est gratuite : le défi des 100 jours, les quêtes, l'XP, les rangs, les boss, les jeux et les outils.
 
 Le coach et les autres fonctions d'IA demandent un compte et ton accord.
-Confidentialité : (adresse de la page privacy.html une fois en ligne)
+Confidentialité : https://rocklee921.github.io/100JoursDeML/privacy.html
 
 **Mots-clés** (100 max, virgules sans espaces, ne pas répéter les mots du nom)
 habitudes,routine,motivation,discipline,quêtes,rpg,manga,anime,objectifs,défi,sport,niveau,progrès
@@ -68,7 +68,7 @@ Pour les refaire après un changement d'interface : `sh forge-app/tests/shots.sh
 
 - Violence de dessin animé ou fantastique : rare (boss manga, combats d'échecs)
 - Informations médicales ou de bien-être : rare (sommeil, sport, nutrition)
-- Contenu créé par les joueurs : oui (pseudo, prénom et avatar visibles dans la Guilde, avec signalement, blocage et filtre de pseudos)
+- Contenu créé par les joueurs : oui (pseudo, prénom et avatar ; souhaits de 140 caractères entre amis acceptés ; nom, devise et défis des guildes). Filtre d'insultes, signalement et blocage partout. Pas de messagerie libre.
 - Tout le reste : aucun
 - Âge visé : 16 ans et plus (l'inscription s'arrête sous 16 ans, comme dit la page de confidentialité)
 
@@ -79,7 +79,7 @@ Pour les refaire après un changement d'interface : `sh forge-app/tests/shots.sh
 | Interactions avec l'appli (mesure anonyme) | oui | non | Analyse |
 | Identifiant d'appareil tiré au hasard | oui | non | Analyse |
 | E-mail, prénom, identifiant (seulement avec un compte Guilde) | oui | oui | Fonctionnement de l'appli |
-| Contenu créé (sauvegarde en ligne, avec un compte) | oui | oui | Fonctionnement de l'appli |
+| Contenu créé (sauvegarde en ligne, souhaits, goûts et guildes, avec un compte) | oui | oui | Fonctionnement de l'appli |
 | Photos (selfie et assiettes pour l'IA, avec accord) | oui | oui | Fonctionnement de l'appli |
 | Infos sensibles (religion, seulement avec accord) | oui | oui | Fonctionnement de l'appli |
 | Santé et forme (humeur, sommeil, séances, repas, dans la sauvegarde en ligne) | oui | oui | Fonctionnement de l'appli |
@@ -91,14 +91,16 @@ L'appli fonctionne sans compte : l'inscription pose 6 questions, puis le défi c
 Pour tout voir sans attendre de monter de niveau : Profil, Réglages, « Tout débloquer maintenant ».
 Aucun achat dans cette version.
 IA : le coach, l'Écoute, le scanner d'assiette et le dessin du chasseur utilisent OpenAI. L'appli demande un accord avant le premier envoi (Réglages, « Utiliser l'IA » pour le retirer).
-Guilde : bouton « ⋯ » à côté d'un joueur pour le signaler ou le bloquer. Joueurs bloqués : Réglages. Suppression du compte : Réglages, « Supprimer mon compte ».
+Guilde : bouton « ⋯ » à côté d'un joueur pour le signaler ou le bloquer. Un souhait se signale depuis sa fenêtre, une guilde depuis sa page ou la recherche. Joueurs bloqués : Réglages. Suppression du compte : Réglages, « Supprimer mon compte ».
 Fournir un compte de test déjà ami avec un autre compte, sinon la Guilde est vide.
 
 ## Avant d'appuyer sur « Envoyer pour vérification »
 
 - [ ] Avis du juriste sur le nom
-- [ ] Lancer `forge-app/supabase/conformite.sql` dans Supabase (signaler, bloquer, pseudos, effacement des images)
-- [ ] Page de confidentialité en ligne, contact : molabscontact@gmail.com (à republier en ligne)
+- [x] Lancer `forge-app/supabase/conformite.sql` dans Supabase (signaler, bloquer, pseudos, effacement des images)
+- [ ] Lancer `forge-app/supabase/cercle.sql` dans Supabase (souhaits, goûts, guildes, défis)
+- [ ] Republier la page de confidentialité (Cercle et Guildes ajoutés le 14 décembre)
+- [x] Page de confidentialité en ligne, contact : molabscontact@gmail.com
 - [ ] Table `reports` de Supabase regardée chaque jour (Apple attend une réponse sous 24 h)
 - [ ] Capture de la bannière d'écran verrouillé ajoutée
 

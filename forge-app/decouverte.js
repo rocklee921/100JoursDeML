@@ -4,7 +4,7 @@
 const FOCUS_TOOLS = { body: ["sport"], food: ["nutrition"], sleep: ["sleep"], mind: ["breath", "journal"], discipline: ["focus"], procrast: ["focus"], work: ["focus", "project"],
   learn: ["revision", "library"], culture: ["library", "games"], social: ["ego"], dare: ["project"], faith: ["faith"], money: ["project"] };
 // Onglets du bas : [niveau, nom affiché dans l'annonce]
-const TAB_LVL = { path: [2, "Parcours"], tools: [3, "Outils"], guild: [6, "Guilde"] };
+const TAB_LVL = { path: [2, "Parcours"], tools: [3, "Outils"], guild: [3, "Guilde"] };
 // Niveau d'ouverture de chaque outil quand il ne sert pas un objectif d'inscription (ceux-là s'ouvrent avec l'onglet Outils).
 const TOOL_LVL = { focus: 4, breath: 4, journal: 4, sport: 5, nutrition: 5, sleep: 5, arena: 6, games: 6, path: 6, ego: 7, library: 7, revision: 7, project: 7, faith: 7, look: 8, report: 8, coach: 8, listen: 8, share: 8 };
 // Fonctions de l'aventure : [niveau, titre, explication]
@@ -27,7 +27,7 @@ function toolLevel(id) {
 }
 const toolOpen = (id) => discoLevel() >= toolLevel(id);
 const featureOpen = (k) => !progressive() || discoLevel() >= FEATURES[k][0];
-const tabOpen = (t) => !progressive() || !TAB_LVL[t] || discoLevel() >= TAB_LVL[t][0];
+const tabOpen = (t) => !progressive() || !TAB_LVL[t] || (t === "guild" && cloud.user) || discoLevel() >= TAB_LVL[t][0];
 
 // Joueurs déjà installés avant cette mise à jour : tout reste ouvert. Les nouveaux passent en découverte progressive.
 if (state && !state.unlockMode) { state.unlockMode = "all"; save(); }

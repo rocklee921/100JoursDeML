@@ -111,7 +111,17 @@ const check = (name, ok, info = "") => results.push(`${ok ? "ok  " : "FAIL"} ${n
       window.__links = [{ id: 7, status: "accepted", requester: "u1", addressee: "u2" }];
       const fake = { blocked: async () => window.__bl || [], links: async () => window.__links, profiles: async (ids) => [me, ...amis].filter((p) => ids.includes(p.id)), coach: async (b) => { window.__calls.push(["coach", b]); return { reply: "ok", mode: b.mode }; },
         report: async (r) => { window.__calls.push(["report", r]); }, block: async (a, b) => { window.__calls.push(["block", b]); window.__bl = [b]; }, remove: async () => {}, deleteAccount: async (id) => { window.__calls.push(["delete", id]); } };
-      cloud.api = new Proxy(fake, { get: (t, k) => t[k] || (async () => null) }); cloud.user = { id: "u1" }; cloud.profile = me;`);
+      cloud.api = new Proxy(fake, { get: (t, k) => t[k] || (async () => null) }); cloud.user = { id: "u1" }; cloud.profile = me;
+      // Cercle et Guildes : réponses simulées des fonctions sl_*.
+      window.__wish = { id: 3, theme: "ecran", note: "un repas sans téléphone", status: "pending", share: false, steps: 0, last_day: null, from: "u2", name: "Sam", username: "sam_test" };
+      fake.rpc = async (fn, a) => { window.__calls.push([fn, a]);
+        if (fn === "sl_social") return { prefs: null, kinds: { u2: "couple" }, received: [window.__wish], sent: [{ id: 4, theme: "temps", to: "u2", name: "Sam", status: "active", steps: 2 }], guilds: [{ id: "g1", name: "Les Veilleurs", emblem: "flame", open: false, status: "active", role: "chief", members: 2, asks: 0, live: 1 }] };
+        if (fn === "sl_wish_answer") { window.__wish.status = a.p_do === "accept" ? "active" : "declined"; return null; }
+        if (fn === "sl_wish_step") return window.__wish.steps + 1;
+        if (fn === "sl_tastes") return { hobbies: ["manga"], love: "<b>un livre</b>", bday: "20-12" };
+        if (fn === "sl_guild") return { id: "g1", name: "Les Veilleurs", motto: "", emblem: "flame", open: false, code: "ABCD2345", role: "chief", share: true, asks: [], members: [{ ...me, role: "chief", share: true, level: 4, rank: "E", streak: 3, xp: 50 }, { ...amis[0], role: "member", share: false, xp: undefined, rank: undefined }],
+          feats: [{ id: 9, member: "u2", kind: "streak", value: "7", kudos: 0, mine: false }], challenges: [{ id: 5, kind: "together", theme: "sport", title: "Bouger 20 minutes", goal: 10, starts_at: new Date().toISOString(), ends_at: new Date(Date.now() + 5 * 864e5).toISOString(), author: "u1", total: 4, steps: [{ member: "u2", n: 4, last_day: "2020-01-01" }] }] };
+        return fn === "sl_challenge_step" ? 1 : null; };`);
     w.__t().state.unlockMode = "all"; w.__t().ui.tab = "tools"; w.__t().ui.tool = "coach"; w.eval("render()");
     check("coach : accord demandé d'abord", !!w.document.querySelector('[data-action="aiaccept"]') && !w.document.querySelector("#coach-form"));
     w.document.querySelector('[data-action="aiaccept"]').click(); await wait(50);
@@ -125,7 +135,21 @@ const check = (name, ok, info = "") => results.push(`${ok ? "ok  " : "FAIL"} ${n
     check("question sur la foi posée", /Sauvegarder aussi ta foi/.test(w.document.querySelector(".conf-modal")?.textContent || ""));
     w.document.querySelector('.conf-modal [data-k="yes"]').click();
     check("foi sauvegardée après accord", /pr-fajr/.test(w.eval("JSON.stringify(slimState())")));
-    w.__t().ui.tab = "guild"; await w.eval("cloudRefresh('friends')"); w.eval("render()");
+    // 6 ter. Cercle et Guildes.
+    const clean = () => w.document.querySelectorAll(".modal, .se-reward, .levelup").forEach((e) => e.remove()), tap = async (s) => { w.document.querySelector(s).click(); await wait(80); }, called = (fn) => w.eval(`__calls.some((c) => c[0] === "${fn}")`);
+    await w.eval("guildLoad()"); clean(); w.__t().ui.tab = "quests"; w.eval("render()");
+    check("souhait annoncé sur l'accueil", /Sam t'a confié un souhait/.test(w.document.querySelector(".ce-home")?.textContent || ""));
+    await tap("[data-action=ceopen]"); check("souhait lisible, refus possible", /repas sans téléphone/.test(w.document.querySelector(".ce-note")?.textContent || "") && !!w.document.querySelector(".conf-modal [data-k=no]"));
+    const beforeNeed = w.eval("needed()"); await tap(".conf-modal [data-k=yes]"); clean(); w.__t().ui.tab = "quests"; w.eval("render()");
+    check("quête bonus ajoutée sans alourdir la journée", !!w.document.querySelector("[data-action=cestep]") && w.eval("needed()") === beforeNeed);
+    const xp0 = w.eval("totalXp()"); await tap("[data-action=cestep]"); check("quête bonus validée, +15 XP", called("sl_wish_step") && w.eval("totalXp()") === xp0 + 15, String(w.eval("totalXp()") - xp0));
+    clean(); w.__t().ui.tab = "guild"; w.__t().ui.gtab = "circle"; w.eval("render()");
+    await tap("[data-action=cegift]"); check("goûts affichés sans injection", /Manga/.test(w.document.querySelector(".ce-tags")?.textContent || "") && /<b>un livre/.test(w.document.querySelector(".ce-taste")?.textContent || "") && w.document.querySelectorAll("#ceIdeas li").length > 3); clean();
+    w.__t().ui.gtab = "guilds"; w.eval("render()"); await tap("[data-action=gopen]");
+    check("guilde : défi, membre masqué et exploit", /4\/10/.test(w.document.querySelector(".ch-card")?.textContent || "") && /avancée privée/.test(w.document.querySelector(".g-board")?.textContent || "") && /série de 7 jours/.test(w.document.querySelector("#app").textContent));
+    await tap("[data-action=chstep]"); check("pas du défi envoyé", called("sl_challenge_step")); w.__t().ui.guildOpen = null; clean();
+    check("thème deviné", w.eval(`guessWish("tu es toujours en retard") === "ponctuel" && guessWish("plus de compliments") === "mots"`));
+    w.__t().ui.tab = "guild"; w.__t().ui.gtab = "circle"; await w.eval("cloudRefresh('friends')"); w.eval("render()");
     w.document.querySelector('.g-more[data-v="u2"]').click(); w.document.querySelector('.conf-modal [data-k="report"]').click();
     w.document.querySelector('.conf-modal [data-k="why"][data-v="pseudo"]').click(); await wait(50);
     check("signalement envoyé", w.eval(`__calls.some((c) => c[0] === "report" && c[1].reported === "u2" && c[1].reason === "pseudo")`));
