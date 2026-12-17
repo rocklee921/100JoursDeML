@@ -135,6 +135,87 @@ const check = (name, ok, info = "") => results.push(`${ok ? "ok  " : "FAIL"} ${n
     check("question sur la foi posée", /Sauvegarder aussi ta foi/.test(w.document.querySelector(".conf-modal")?.textContent || ""));
     w.document.querySelector('.conf-modal [data-k="yes"]').click();
     check("foi sauvegardée après accord", /pr-fajr/.test(w.eval("JSON.stringify(slimState())")));
+    // 6 bis B. Ton du Système : trois choix, « un peu des deux » reste doux puis devient ferme sur les relances.
+    check("trois tons proposés", w.eval(`QUIZ.find((q) => q.id === "tone").options.map((o) => o.v).join()`) === "soft,mix,army");
+    const tones = []; w.eval(`state.answers.life = "ok"; state.answers.tone = "soft"`);
+    for (let k = 0; k < 3; k++) { w.__t().actions.tone(); tones.push(w.eval(`state.answers.tone + ":" + say("doux", "ferme") + "/" + say("doux", "ferme", true) + "/" + firmTone()`)); }
+    check("réglage : les trois tons tournent", tones.join(" ") === "mix:doux/ferme/true army:ferme/ferme/true soft:doux/doux/false", tones.join(" "));
+    w.eval(`window.__sched = 0; const base = scheduleReminders; scheduleReminders = (...a) => { window.__sched++; return base(...a); }; askAnswer(QUIZ.find((q) => q.id === "tone"), "mix")`);
+    check("répondre à la question refait les rappels", w.eval("window.__sched") >= 1 && w.eval("state.answers.tone") === "mix");
+    w.eval(`state.answers.tone = "mix"; state.answers.life = "crisis"`); check("moment très dur : toujours doux", w.eval(`say("doux", "ferme", true)`) === "doux"); w.eval(`state.answers.life = "ok"; state.answers.tone = "soft"; save()`);
+    // 6 bis C. Ton organisation : aujourd'hui, semaine, mois, année, par de vraies touches.
+    w.document.querySelectorAll(".modal, .paywall, .levelup, .se-reward").forEach((e) => e.remove());
+    w.eval(`delete state.plan; delete state.orga; delete state.prio; window.__wk = state.answers.wake; window.__lg = state.log[today()]; window.__pf = state.prioFrom; state.log[today()] = {}; state.prioFrom = today(); state.answers.wake = "00:30"; ui.tab = "quests"; ui.tool = null; ui.tf = null; ui.se = null; render()`);
+    const oq = (s) => w.document.querySelector(".org-modal " + s), ot = () => oq("h2").textContent, next = () => oq("[data-o=next]").click(), fill = (v) => { oq("#orgIn").value = v; next(); };
+    check("organisation : carte et quatre horizons", w.document.querySelectorAll(".org-tiles button").length === 4 && /aujourd'hui/.test(w.document.querySelector(".org-ask b").textContent));
+    w.document.querySelector(".org-ask").click(); check("première question : aujourd'hui", /dois faire aujourd'hui/.test(ot()));
+    w.eval("render()"); fill("réviser les maths, appeler maman à 23h, lire le Coran");
+    check("jour : question de la priorité", /qu'une seule/.test(ot()), ot());
+    [...w.document.querySelectorAll(".org-opts button")].find((b) => /maths/i.test(b.textContent)).click();
+    if (/moments/.test(ot())) { const f = w.document.querySelectorAll(".org-opts button"); f[f.length - 1].click(); next(); }
+    check("jour : question de l'énergie", /énergie/.test(ot()), ot()); oq("[data-v=low]").click();
+    check("jour : rangé, 2 missions quand on est à plat", /prête/.test(ot()) && w.eval(`prioOf(today()).length === 2 && prioOf(today())[0] === "pl-" + planOf().top`), w.eval(`JSON.stringify(state.prio[today()])`));
+    check("jour : heure reconnue", w.eval(`planOf().items.some((x) => x.time === "23:00")`), w.eval("JSON.stringify(planOf().items)"));
+    w.eval(`{ const id = state.prio[today()].ids[1]; state.log[today()][id] = { xp: 1, stat: "DIS" }; planPrio(today()); window.__kept = prioOf(today()).includes(id) && prioOf(today()).length === 2; delete state.log[today()][id]; planPrio(today()); }`); check("mission déjà faite gardée", w.eval("__kept"));
+    oq("[data-o=go]").click(); check("ensuite : la semaine", /semaine/.test(ot())); fill("dentiste mardi à 15h, rendre le dossier avant vendredi, voir Sam samedi, ranger ma chambre");
+    check("semaine : quatre tâches, bons jours", w.eval(`orgTasks().length === 4 && orgTasks().slice(0, 3).map((t) => isoDay(t.day)).join() === "2,5,6" && orgTasks()[0].time === "15:00"`), w.eval("JSON.stringify(orgTasks())"));
+    w.document.querySelectorAll(".org-opts button")[2].click(); next();
+    check("semaine : jour choisi par le Système", w.document.querySelectorAll(".org-task").length === 4 && w.eval("orgTasks().every((t) => t.day >= today())")); next();
+    oq("[data-o=go]").click(); next(); check("mois : réponse vide refusée", !!oq("#orgIn")); fill("Courir 5 km sans m'arrêter"); fill("courir 10 minutes samedi");
+    check("mois : première étape ajoutée à la semaine", w.eval("orgTasks().length") === 5 && /5 km/.test(oq(".org-recap").textContent));
+    oq("[data-o=go]").click(); fill("Avoir mon diplôme"); fill("Pour ma famille"); oq("[data-v=phone]").click();
+    check("année : conseil selon ce qui bloque", /téléphone/.test(oq(".org-sheet").textContent) && !oq("[data-o=go]")); oq("[data-o=close]").click();
+    check("caps affichés sur l'accueil", /5 km/.test(w.document.querySelector(".org-card")?.textContent || "") && /diplôme/.test(w.document.querySelector(".org-card").textContent));
+    check("coach : objectifs transmis, pas la foi", /diplôme/.test(w.eval("coachProfile()")) && !/coran/i.test(w.eval("coachProfile()")));
+    w.eval(`state.faithCloud = false; state.orga.month.goal = "Apprendre le Coran"`); const so = w.eval("JSON.stringify(slimState())");
+    check("organisation sauvée en ligne sans la foi", /diplôme/.test(so) && !/coran/i.test(so)); w.eval(`state.faithCloud = true; state.orga.month.goal = "Courir 5 km"`);
+    w.eval(`{ const t = orgTasks()[3]; t.day = addDays(today(), -1); t.seen = ""; planOf().items = planOf().items.filter((x) => x.id !== "w" + t.id); window.__tid = t.id; render(); }`);
+    check("tâche en retard : dans les quêtes du jour", w.eval(`questsFor(today()).some((q) => q.id === "pl-w" + __tid)`));
+    w.eval(`actions.plandel({ dataset: { v: "w" + __tid } }); render()`); check("tâche retirée : ne revient pas", w.eval(`!questsFor(today()).some((q) => q.id === "pl-w" + __tid)`));
+    const cap1 = w.eval(`orgParseWeek("ranger demain, sport après-demain").map((t) => diffDays(today(), t.day)).join()`); check("demain et après-demain compris", cap1 === "1,2", cap1);
+    w.eval("state.answers.wake = window.__wk; state.log[today()] = window.__lg; state.prioFrom = window.__pf; ui.planEdit = false; delete state.plan; delete state.orga; delete state.prio; state.faithCloud = true; save(); render()");
+    // 6 bis D. Refonte RPG : validation fiable, photo facultative, ordre réel, Parcours et Profil en parties.
+    w.eval(`window.__lg = state.log[today()]; window.__qs = state.quests; window.__pf = state.prioFrom; window.__pr = state.prio; window.__wk = state.answers.wake; window.__pl = state.plan;
+      state.quests = [{ id: "a1", title: "Ranger", sub: "", stat: "DIS", xp: 20, proof: "photo" }, { id: "a2", title: "Lire", sub: "", stat: "SAV", xp: 20 }, { id: "a3", title: "Marcher", sub: "", stat: "FOR", xp: 20 }, { id: "a4", title: "Dessiner", sub: "", stat: "COU", xp: 20 }];
+      state.answers.wake = "00:30"; state.plan = {}; state.log[today()] = {}; state.prio = {}; state.prioFrom = today(); ui.hqFocus = null; ui.tapId = null; ui.tab = "quests"; render()`);
+    const off = () => w.document.querySelectorAll(".levelup, .modal, .se-reward, .undo-bar").forEach((e) => e.remove()), hit = (id) => w.document.querySelector(`.hq-row[data-id="${id}"] .hq-check`).click();
+    check("accueil : héros, boss, trois priorités", !!w.document.querySelector(".hq-hero img") && /3\/3 PV/.test(w.document.querySelector(".hq-boss").textContent) && w.document.querySelector(".hq-list").children.length === 3);
+    const prA = w.eval("prioOf(today())[0]"), x0 = w.eval("totalXp()"); hit(prA); hit(prA); await wait(500);
+    check("double touche : une seule validation, une seule récompense", w.eval(`doneOn(today()).includes("${prA}")`) && w.eval("totalXp()") === x0 + 20, String(w.eval("totalXp()") - x0));
+    check("un seul PV retiré", w.eval("bossState().hits") === 1);
+    w.document.querySelector('.undo-bar [data-k="undo"]').click(); await wait(50); check("annuler rend l'XP et le PV", w.eval("totalXp()") === x0 && w.eval("bossState().hits") === 0);
+    w.eval("ui.tapId = null"); off(); w.eval(`completeQuest(null, questsFor(today()).find((q) => q.id === "a1"))`); await wait(500); check("photo facultative : quête déjà validée", w.eval(`doneOn(today()).includes("a1")`) && !!w.document.querySelector('.undo-bar [data-k="photo"]')); off();
+    const sec = w.eval(`["a1","a2","a3","a4"].find((id) => !prioOf(today()).includes(id))`), h0 = w.eval("bossState().hits"); w.document.querySelectorAll(".boss-pop").forEach((e) => e.remove()); if (!w.eval(`doneOn(today()).includes("${sec}")`)) w.eval(`completeQuest(null, questsFor(today()).find((q) => q.id === "${sec}"))`);
+    check("quête secondaire : aucun faux coup annoncé", w.eval("bossState().hits") === h0 && !w.document.querySelector(".boss-pop")); await wait(500); off();
+    w.eval(`prioOf(today()).filter((id) => !doneOn(today()).includes(id)).forEach((id, k, L) => { if (k < L.length - 1) state.log[today()][id] = { xp: 20, stat: "DIS" }; }); completeQuest(null, questsFor(today()).find((q) => prioOf(today()).includes(q.id) && !doneOn(today()).includes(q.id)))`); await wait(600);
+    check("victoire : boss vaincu et XP", /BOSS VAINCU/.test(w.document.querySelector(".bossdown")?.textContent || "") && /\+50 XP/.test(w.document.querySelector(".bossdown").textContent)); off();
+    check("ordre réel de la journée", w.eval(`state.later = null; hqSort([{ id: "x1", title: "Ce soir · C", stat: "DIS" }, { id: "x2", title: "16h30 · B", stat: "DIS" }, { id: "x3", title: "9h05 · A", stat: "DIS" }]).map((q) => q.id).join()`) === "x3,x2,x1");
+    w.eval(`ui.tab = "path"; ui.pathSeg = null; render()`); const cells = () => [...w.document.querySelectorAll(".c100-grid button")];
+    check("BLOQUANT : 100 cases visibles dès l'ouverture du Parcours", cells().length === 100 && w.getComputedStyle(w.document.querySelector(".c100-grid")).gridTemplateColumns.split(" ").length === 10 && cells().every((c) => c.offsetHeight >= 36 && c.offsetWidth >= 28) && w.document.querySelector(".seg-bar .on").textContent === "100 jours", `${cells().length} · ${cells()[0].offsetWidth}x${cells()[0].offsetHeight}`);
+    w.eval(`window.__sd = state.startDate; window.__log = state.log; state.startDate = addDays(today(), -4); { const ids = ["a1","a2","a3","a4"], full = () => Object.fromEntries(ids.map((x) => [x, { xp: 20, stat: "DIS" }])); state.log = { ...state.log, [addDays(today(), -4)]: full(), [addDays(today(), -3)]: {}, [addDays(today(), -2)]: { a1: { xp: 20, stat: "DIS" } }, [addDays(today(), -1)]: full() }; } render()`);
+    check("calendrier : validé, manqué, partiel, aujourd'hui, à venir", cells().slice(0, 6).map((c) => c.className.trim()).join("|") === "ok|none|part|ok|ok now|future", cells().slice(0, 6).map((c) => c.className).join("|"));
+    check("calendrier : un signe en plus de la couleur", ["✓", "×", "–"].every((s, k) => cells()[k].textContent.endsWith(s)) && /manqué/.test(cells()[1].getAttribute("aria-label")));
+    check("jours écoulés et jours validés séparés", /Jour 5 · 3 jours validés/.test(w.document.querySelector(".c100-head p").textContent) && /3 validés sur 5 jours écoulés/.test(w.document.querySelector(".c100-reg").textContent), w.document.querySelector(".c100-reg").textContent);
+    cells()[4].click(); check("journée détaillée au toucher", /validé/.test(w.document.querySelector(".day-sheet h2")?.textContent || "") && w.document.querySelectorAll(".day-sheet li").length >= 3 && /−1 PV/.test(w.document.querySelector(".day-sheet").textContent));
+    w.document.querySelector(".day-nav button").click(); check("jour précédent par les flèches", /Jour 4/.test(w.document.querySelector(".day-sheet h2").textContent)); w.eval("actions.dayclose()");
+    check("chapitres : repères repliés, sans navigation", !w.document.querySelector(".chaps").open && !w.document.querySelector(".chaps button") && w.document.querySelectorAll(".chaps > div").length === 5);
+    w.eval("state.startDate = __sd; state.log = __log; render()");
+    for (const [k, want] of [["day", "#boss"], ["progs", ".programs"], ["stats", ".rk"]]) { w.document.querySelector(`.seg-bar [data-v="${k}"]`).click(); check("parcours : " + k, !!w.document.querySelector(want)); }
+    w.eval(`ui.pathSeg = "day"; render()`); check("combat : chaque coup relié à sa mission", w.document.querySelectorAll(".hits li.on").length === w.eval("bossState().hits"));
+    w.eval(`ui.pathSeg = null; ui.tab = "profile"; ui.profSeg = "hero"; render()`); check("profil : le héros d'abord", !!w.document.querySelector(".hero-card") && !w.document.querySelector(".set-row, .titles"));
+    for (const [k, want] of [["titles", ".bd-row"], ["journal", "#mbti-set"], ["set", ".my-quests"]]) { w.document.querySelector(`.seg-bar [data-v="${k}"]`).click(); check("profil : " + k, !!w.document.querySelector(want)); } w.eval(`ui.profSeg = "titles"; render()`);
+    check("collection : condition et progression partout", w.eval("TITLES.every(([id]) => { const [n, m] = TITLE_GOAL[id](); return m > 0 && n >= 0; })") && [...w.document.querySelectorAll(".tt:not(.got), .bd-row:not(.got)")].every((e) => e.querySelector(".pg-bar") && / \/ /.test(e.textContent) || e.querySelector("p")));
+    w.eval(`ui.profSeg = "hero"`);
+    // Écran verrouillé : rien d'intime par défaut.
+    check("widgets : quêtes intimes masquées par défaut", w.eval(`[{ id: "f-salat", stat: "FOI", title: "Les 5 prières" }, { id: "q-porn", stat: "DIS", title: "Journée sans porno" }, { id: "pl-1", stat: "DIS", title: "Aller à la mosquée" }, { id: "pl-2", stat: "DIS", title: "Voir ma psy" }].every(isPrivateQ) && ![{ id: "pushups", stat: "FOR", title: "20 pompes" }, { id: "q-games", stat: "DIS", title: "Max 1 h de jeux vidéo" }, { id: "pl-3", stat: "DIS", title: "Réviser la psychologie" }].some(isPrivateQ)`));
+    // Minuit et voyage : l'horloge de l'appli est déplacée, les données restent.
+    w.eval(`window.__D = Date; window.__shift = (h) => { const R = __D; window.Date = class extends R { constructor(...a) { a.length ? super(...a) : super(R.now() + h * 36e5); } static now() { return R.now() + h * 36e5; } }; }`);
+    { const keep = w.eval("JSON.stringify(state.log)"), xp = w.eval("totalXp()"), d1 = w.eval("dayNumber()");
+      w.eval(`ui.tab = "quests"; render(); __shift(24); dayRollover()`); await wait(60);
+      check("passage de minuit : nouveau jour, rien de perdu", w.eval("dayNumber()") === d1 + 1 && w.eval("doneOn(today()).length") === 0 && w.eval("JSON.stringify(state.log)") === keep && w.eval("totalXp()") === xp && /0\/\d/.test(w.document.querySelector(".hq-sec").textContent), w.document.querySelector(".hq-sec")?.textContent);
+      w.eval(`__shift(-24 * __t().state.startDate.length - 24 * 400); for (const t of ["quests", "path", "profile"]) { ui.tab = t; render(); }`);
+      check("horloge avant le départ : jour 1, aucun écran cassé", w.eval("dayNumber()") === 1 && w.eval("chapterIndex()") === 0 && !w.document.querySelector(".rescue")); w.eval(`window.Date = __D; ui.tab = "quests"; render()`); off(); }
+    w.eval(`state.log[today()] = __lg; state.quests = __qs; state.prioFrom = __pf; state.prio = __pr; state.answers.wake = __wk; state.plan = __pl; ui.tab = "quests"; save(); render()`); off();
     // 6 ter. Cercle et Guildes.
     const clean = () => w.document.querySelectorAll(".modal, .se-reward, .levelup").forEach((e) => e.remove()), tap = async (s) => { w.document.querySelector(s).click(); await wait(80); }, called = (fn) => w.eval(`__calls.some((c) => c[0] === "${fn}")`);
     await w.eval("guildLoad()"); clean(); w.__t().ui.tab = "quests"; w.eval("render()");

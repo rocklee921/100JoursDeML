@@ -311,11 +311,11 @@ const chevron = `<i class="chev">›</i>`;
 function planRows() {
   const R = state.reminders, off = R.off || {};
   const rows = [["wake", "Réveil", state.answers.wake || "07:00", "wake"], ["art", "Défi de ta Voie", R.art || "12:30", "art"], ["sport", "Séance", R.sport || "18:00", "sport"],
-    ["evening", "Bilan du soir", R.evening || "20:30", "evening"], ["bed", "Coucher", shiftTime(bedTime(), -30), ""]];
+    ["evening", "Bilan du soir", R.evening || "20:30", "evening"], ["bed", `Coucher à ${bedTime().replace(":", "h")}`, shiftTime(bedTime(), -30), ""]];
   if (typeof prayerQuests === "function" && prayerQuests().length) rows.push(["prayer", "Prières", "à l'heure", ""]);
   return `<div class="plan-rows">${rows.map(([k, name, t, edit]) => `<div class="plan-row ${off[k] ? "off" : ""}"><button class="plan-tgl" data-action="plantoggle" data-v="${k}">${toggle(!off[k])}</button><b>${name}</b>
     ${edit ? `<input type="time" class="time-set" data-k="${edit}" value="${t}">` : `<span class="plan-auto">${t.replace(":", "h")}</span>`}</div>`).join("")}
-    <p class="sub small">Le coucher est calculé pour te laisser 8 heures de sommeil avant ton réveil. ${R.realAlarm ? "Ton réveil est une vraie alarme : il sonne même en silencieux." : "Le réveil sonne 3 fois en 7 minutes. Pour une vraie alarme qui sonne en silencieux, autorise les alarmes dans Réglages, Soul Leveling (iOS 26 ou plus)."}</p>
+    <p class="sub small">Ton coucher, ${bedTime().replace(":", "h")}, te laisse 8 heures de sommeil. Le rappel arrive 30 minutes avant, le temps de couper les écrans. ${R.realAlarm ? "Ton réveil est une vraie alarme : il sonne même en silencieux." : "Le réveil sonne 3 fois en 7 minutes. Pour une vraie alarme qui sonne en silencieux, autorise les alarmes dans Réglages, Soul Leveling (iOS 26 ou plus)."}</p>
     ${NATIVE && !R.realAlarm ? `<button class="btn ghost small" data-action="wakealarm">${ico("timer")} Mettre mon réveil sur l'iPhone</button>` : ""}</div>`;
 }
 actions.plantoggle = async (el) => {
@@ -354,6 +354,7 @@ function viewSettings() {
     <div class="set-group">
       ${NATIVE ? setRow(ico("chart"), "Widgets de l'écran d'accueil", "Comment les ajouter, en 4 gestes", chevron, 'data-action="widgethelp"') : ""}
       ${NATIVE ? setRow(ico("lock"), "Quête du jour sur l'écran verrouillé", "Une grande bannière avec tes quêtes principales et secondaires, à cocher sans ouvrir l'appli", toggle(state.dayLive !== false), 'data-action="daylive"') : ""}
+      ${NATIVE ? setRow(ico("eye"), "Montrer mes quêtes privées", "Foi, addictions, santé : sinon, les widgets et l'écran verrouillé affichent « Quête privée »", toggle(state.lockPrivate), 'data-action="lockprivate"') : ""}
       ${NATIVE ? setRow(ico("bolt"), "Programme du Système", "Réveil, séance, défi, coucher : le Système te prévient à l'heure", toggle(rem), 'data-action="reminders"') : ""}
       ${NATIVE && rem ? planRows() : ""}
       ${sound ? setRow(ico("wind"), "Musique d'ambiance", "Fond sonore selon ton interface", toggle(snd.prefs.music), 'data-action="sound" data-v="music"') + setRow(ico("bolt"), "Bruitages du Système", "Notifications, quêtes, montées de niveau", toggle(snd.prefs.sfx), 'data-action="sound" data-v="sfx"') : ""}
@@ -487,7 +488,10 @@ function dayProgress() {
 }
 actions.bestiary = (el) => { const k = Number(el.dataset.v), n = bossKills(k), day = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"][k]; toast(n ? `${esc(BOSSES[k][0])} · vaincu ${n} fois · revient chaque ${day}` : `Inconnu · apparaît le ${day}. Valide cette journée pour le vaincre.`); };
 // Bandeau de coup porté, visible même si l'arène est hors de l'écran.
-function bossHit(xp) {
+function bossHit(q) {
+  // Une quête secondaire ne retire pas de point de vie : on n'annonce pas un coup qui n'a pas eu lieu.
+  const P = typeof prioOf === "function" && prioOf(today());
+  if (P && q && !P.includes(q.id)) return;
   const i = bossIndex(), B = bossState(), el = document.createElement("div");
   el.className = "boss-pop";
   el.innerHTML = `<img src="assets/art/boss-${i}.jpg" alt=""><div><b>${B.dead ? "COUP FATAL" : "TOUCHÉ"} · ${esc(BOSSES[i][0])}</b>${bossHp(B)}</div><em>-1 PV</em>`;
@@ -501,12 +505,18 @@ function bossDown() {
   vibrate([40, 60, 40, 60, 160]); play("levelup");
   const el = document.createElement("div");
   el.className = "levelup bossdown";
-  el.innerHTML = `<div class="speedlines"></div><div class="lu-inner frame"><div class="sys-tag">[SYSTÈME] COMBAT TERMINÉ</div>
+  el.innerHTML = `<div class="speedlines"></div><div class="lu-inner frame"><div class="sys-tag">[SYSTÈME] RÉCOMPENSE</div>
+    <div class="bd-xp">+${DAY_BONUS} XP</div><div class="lu-title">BOSS VAINCU</div>
     <div class="bd-art"><img src="assets/art/boss-${i}.jpg" alt=""><span>VAINCU</span></div>
-    <div class="lu-title">${esc(name)}</div><p class="sub">« ${esc(beaten)} »</p>
-    <div class="lu-rank">Journée validée · <b>+${DAY_BONUS} XP</b></div>
-    <button class="btn primary loot-btn">${CHEST} Ouvrir le coffre</button></div>`;
-  el.addEventListener("click", (e) => { const open = e.target.closest(".loot-btn"); el.remove(); if (open) openLoot("win"); });
+    <b class="bd-name">${esc(name)}</b><p class="sub">« ${esc(beaten)} »</p>${typeof nextTitleLine === "function" ? nextTitleLine() : ""}
+    ${lootDone("win") ? `<button class="btn primary" data-k="end">Continuer</button>` : `<button class="btn primary loot-btn">${CHEST} Ouvrir le coffre</button>`}
+    <div class="bd-more">${!toolOpen("share") ? "" : `<button class="link" data-k="share">Partager</button>`}<button class="link" data-k="end">Retour aux quêtes</button></div></div>`;
+  el.addEventListener("click", (e) => {
+    const open = e.target.closest(".loot-btn"), share = e.target.closest("[data-k=share]");
+    el.remove();
+    if (open) openLoot("win");
+    if (share) { ui.tab = "tools"; ui.tool = "share"; render(); }
+  });
   document.body.appendChild(el);
 }
 function openLoot(kind) {
@@ -547,6 +557,10 @@ function missionBoard(todo) {
 // Le pont natif n'expose pas registerPlugin (réservé au paquet @capacitor/core) : on passe par nativePromise.
 const widgetBridge = NATIVE && window.Capacitor.nativePromise ? { update: (o) => window.Capacitor.nativePromise("WidgetBridge", "update", o) } : null;
 let lastWidget = "";
+// Foi, addictions, santé : jamais en clair sur l'écran verrouillé ou un widget, sauf si le joueur le demande.
+const PRIVATE_TXT = /porno|alcool|tabac|fumer|cigarette|drogue|cannabis|th[ée]rap|\bpsy\b|m[ée]dicament|h[ôo]pital|m[ée]decin/i;
+const isPrivateQ = (q) => q.stat === "FOI" || /^(f-|pr-|q-(?!games|junk))/.test(q.id) || PRIVATE_TXT.test(q.title) || (typeof FAITH_TXT !== "undefined" && FAITH_TXT.test(q.title));
+actions.lockprivate = () => { state.lockPrivate = !state.lockPrivate; save(); lastWidget = ""; syncWidget(); render(); };
 // Titre court pour l'écran verrouillé : on garde le cœur de la quête (« Manger une portion de protéines à chaque repas » devient « Manger une portion de protéines »).
 function widgetTitle(t) {
   let s = String(t).replace(/\s*\(.*?\)/g, "").split(/\s*[:;]\s|\s(?:à chaque|chaque|pendant|avant de|avant|après|sans|pour|dès|dès que)\s/i)[0].trim();
@@ -558,7 +572,7 @@ function syncWidget() {
   const d = today(), all = questsFor(d), done = doneOn(d), L = levelInfo(totalXp());
   // Avec les missions prioritaires : elles passent en tête du widget, la première devient la mission principale.
   const P = typeof prioOf === "function" && prioOf(d), order = P ? [...P.map((id) => all.find((q) => q.id === id)).filter(Boolean), ...all.filter((q) => !P.includes(q.id))] : all, main = P ? order[0] : mainMissionOf(all);
-  const mission = (q) => ({ id: q.id, title: widgetTitle(q.title), xp: q.xp, done: done.includes(q.id), prio: !!(P && P.includes(q.id)) });
+  const mission = (q) => ({ id: q.id, title: !state.lockPrivate && isPrivateQ(q) ? "Quête privée" : widgetTitle(q.title), xp: q.xp, done: done.includes(q.id), prio: !!(P && P.includes(q.id)) });
   const n = all.filter((q) => done.includes(q.id)).length, m = dailySecret(), found = secretDone();
   const json = JSON.stringify({
     ymd: d, day: Math.min(dayNumber(), CHALLENGE_DAYS), total: CHALLENGE_DAYS, pct: all.length ? Math.round((n / all.length) * 100) : 0,
@@ -1250,6 +1264,7 @@ shareInput.addEventListener("change", () => {
   img.src = URL.createObjectURL(f);
 });
 actions.sharemode = (el) => { ui.shareMode = el.dataset.v; if (el.dataset.v === "photo" && !shareImage) { shareInput.value = ""; shareInput.click(); return; } render(); };
+actions.sharefmt = (el) => { ui.shareFmt = el.dataset.v; render(); };
 actions.sharepick = () => { shareInput.value = ""; shareInput.click(); };
 function xpToday() {
   const d = today();
@@ -1261,7 +1276,7 @@ async function drawShare() {
   const prev = document.getElementById("share-img");
   if (!prev) return;
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
-  const W = 1080, H = 1920, c = document.createElement("canvas");
+  const sq = ui.shareFmt === "sq", W = 1080, H = sq ? 1080 : 1920, c = document.createElement("canvas");
   c.width = W; c.height = H;
   const x = c.getContext("2d"), mode = ui.shareMode || "dark";
   const gold = getComputedStyle(document.documentElement).getPropertyValue("--gold").trim() || "#5ee1ff";
@@ -1279,18 +1294,18 @@ async function drawShare() {
   const L = levelInfo(totalXp()), r = rankFor(L.lvl), mono = '"JetBrains Mono", ui-monospace, monospace', disp = '"Unbounded", system-ui, sans-serif';
   x.textAlign = "center"; x.textBaseline = "alphabetic"; x.shadowColor = "#000a"; x.shadowBlur = 18;
   [["XP AUJOURD'HUI", "+" + xpToday()], ["NIVEAU", String(L.lvl)], ["RANG", `${r.letter} · ${r.name}`], ["JOUR", `${Math.min(dayNumber(), CHALLENGE_DAYS)} / ${CHALLENGE_DAYS}`]].forEach(([k, v], i) => {
-    const y = 470 + i * 270;
-    x.fillStyle = gold; x.font = `600 38px ${mono}`; x.fillText(k.split("").join(" "), W / 2, y);
-    x.fillStyle = "#fff"; x.font = `800 ${v.length > 12 ? 74 : 112}px ${disp}`; x.fillText(v, W / 2, y + 125);
+    const y = sq ? 290 + (i >> 1) * 290 : 470 + i * 270, px = sq ? W * (i % 2 ? 0.74 : 0.26) : W / 2, big = (v.length > 12 ? 74 : 112) * (sq ? 0.62 : 1);
+    x.fillStyle = gold; x.font = `600 ${sq ? 25 : 38}px ${mono}`; x.fillText(k.split("").join(" "), px, y);
+    x.fillStyle = "#fff"; x.font = `800 ${big}px ${disp}`; x.fillText(v, px, y + (sq ? 90 : 125), sq ? 480 : 1000);
   });
   x.save();
-  x.translate(W / 2, 1640); x.strokeStyle = gold; x.lineWidth = 8; x.lineJoin = "round"; x.lineCap = "round";
+  x.translate(W / 2, sq ? 850 : 1640); x.strokeStyle = gold; x.lineWidth = 8; x.lineJoin = "round"; x.lineCap = "round";
   x.beginPath();
   for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i - Math.PI / 2; x[i ? "lineTo" : "moveTo"](Math.cos(a) * 62, Math.sin(a) * 62); }
   x.closePath(); x.stroke();
   [-8, 18].forEach((y) => { x.beginPath(); x.moveTo(-32, y + 14); x.lineTo(0, y - 12); x.lineTo(32, y + 14); x.stroke(); });
   x.restore();
-  x.fillStyle = "#fff"; x.font = `800 44px ${disp}`; x.fillText("SOUL LEVELING", W / 2, 1775);
+  x.fillStyle = "#fff"; x.font = `800 44px ${disp}`; x.fillText("SOUL LEVELING", W / 2, sq ? 985 : 1775);
   drawShare.canvas = c;
   prev.src = c.toDataURL("image/png");
 }
@@ -1309,10 +1324,11 @@ function viewShare() {
   const mode = ui.shareMode || "dark";
   return `<div class="tool-view left"><div class="sys-tag">[SYSTÈME] PARTAGER</div><h2 class="big-title">Montre ta progression.</h2>
     <div class="seg wide">${[["dark", "Fond"], ["photo", "Ma photo"], ["clear", "Transparent"]].map(([k, n]) => `<button class="${mode === k ? "on" : ""}" data-action="sharemode" data-v="${k}">${n}</button>`).join("")}</div>
-    <div class="share-frame ${mode === "clear" ? "clear" : ""}"><img id="share-img" alt="Carte de progression à partager"></div>
+    <div class="seg wide">${[["story", "Story 9:16"], ["sq", "Carré 1:1"]].map(([k, n]) => `<button class="${(ui.shareFmt || "story") === k ? "on" : ""}" data-action="sharefmt" data-v="${k}">${n}</button>`).join("")}</div>
+    <div class="share-frame ${mode === "clear" ? "clear" : ""} ${ui.shareFmt === "sq" ? "sq" : ""}"><img id="share-img" alt="Carte de progression à partager"></div>
     ${mode === "photo" ? `<button class="btn ghost" data-action="sharepick">Changer de photo</button>` : ""}
     <button class="btn primary" data-action="shareexport">Partager ou enregistrer</button>
-    <p class="sub small">« Transparent » crée un calque à poser sur ta propre photo dans ta story.</p></div>`;
+    <p class="sub small">« Transparent » crée un calque à poser sur ta propre photo dans ta story. La carte ne montre ni tes quêtes ni ton nom.</p></div>`;
 }
 
 // Arrête les sons quand on quitte l'outil et dessine la carte quand elle est affichée.

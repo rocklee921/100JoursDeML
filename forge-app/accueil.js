@@ -36,15 +36,24 @@ function hqNow(lists, done) {
   const now = hqNowMoment(), due = (q) => hqParse(q).m < 4 && (hqParse(q).m < 3 || now === 3);
   const byMoment = (L) => [...L].filter((q) => open(q) && due(q)).sort((a, b) => hqParse(a).m - hqParse(b).m);
   const main = byMoment(lists.main);
+  // La priorité choisie dans le point du jour passe devant, dès que son moment est arrivé.
+  const top = typeof planOf === "function" && (planOf() || {}).top, first = top && main.find((q) => q.id === "pl-" + top && !hqParse(q).at && hqParse(q).m <= Math.max(1, now));
+  if (first) return first;
   return main.find((q) => hqParse(q).m <= now) || main[0] || byMoment(lists.bonus)[0] || null;
 }
 
 function hqHead() {
-  const L = levelInfo(totalXp()), R = rankFor(L.lvl), s = globalStreak();
-  return `<header class="hq-head">
-    <div class="hq-top"><h1>Jour ${dayInCycle(dayNumber())}<small>/${CHALLENGE_DAYS}</small></h1>
-      <span class="hq-lvl">${s ? `<b>${ico("flame")} ${s}</b>` : ""}Niv. ${L.lvl} · rang ${R.letter}</span></div>
-    <div class="hq-xp"><i style="width:${Math.round((L.cur / L.need) * 100)}%"></i></div></header>`;
+  const s = globalStreak(), n = dayNumber(), ch = CHAPTERS[chapterIndex()], cyc = cycleOf(n);
+  return `<header class="hq-head"><div class="hq-top"><h1>Jour ${dayInCycle(n)}<small>/${CHALLENGE_DAYS}</small></h1>${s ? `<span class="hq-streak" aria-label="Série de ${s} jour${s > 1 ? "s" : ""}">${ico("flame")} ${s} j</span>` : ""}</div>
+    <small class="hq-ch">${cyc > 1 ? `CYCLE ${ROMAN[cyc] || cyc} · ` : ""}CHAPITRE ${ch[2]} · ${esc(ch[3]).toUpperCase()}</small></header>${hqHero()}`;
+}
+// Le héros du joueur, dès l'accueil : sa forme, son rang, et l'XP qu'il lui manque, clairement nommée.
+function hqHero() {
+  const L = levelInfo(totalXp()), R = rankFor(L.lvl), next = RANKS[RANKS.indexOf(R) + 1], mine = state.avatar, ttl = state.title && titleOf(state.title);
+  return `<button class="hq-hero" data-action="tab" data-v="profile" style="--rc:${state.aura || R.color}" aria-label="Voir mon héros">
+    <span class="hq-hero-pic ${mine ? "me" : ""}"><img src="${mine ? safeImg(mine) : `assets/art/hero-${R.letter.toLowerCase()}.png`}" alt=""></span>
+    <span class="hq-hero-txt"><b>${mine ? esc(state.name) : esc(HERO_FORMS[R.letter])}</b><em>NIV. ${L.lvl} · RANG ${R.letter}${ttl ? ` · ${esc(ttl[1])}` : ""}</em>
+      <span class="hq-xp"><i style="width:${Math.round((L.cur / L.need) * 100)}%"></i></span><small>${L.cur} / ${L.need} XP vers le niveau ${L.lvl + 1}</small>${next ? `<small class="hq-nextform">Prochaine forme : ${esc(HERO_FORMS[next.letter])}, niveau ${next.min}</small>` : ""}</span></button>`;
 }
 
 function hqBoss() {
@@ -52,8 +61,8 @@ function hqBoss() {
   const d = today(), i = bossIndex(d), B = bossState(d), left = B.max - B.hits;
   const line = B.dead ? (lootDone("win") ? "Vaincu. Journée validée." : "Vaincu. Ton coffre t'attend.") : `Encore ${left} coup${left > 1 ? "s" : ""} pour l'abattre`;
   return `<section class="hq-boss ${B.dead ? "dead" : ""}" id="boss">
-    <button class="hq-boss-in" data-action="tab" data-v="path" aria-label="Voir le combat"><img src="assets/art/boss-${i}.jpg" alt="">
-      <span class="hq-boss-txt"><b>${esc(BOSSES[i][0])}</b>${bossHp(B)}<small>${line}</small></span></button>
+    <button class="hq-boss-in" data-action="pathopen" data-v="day" aria-label="Voir le combat"><img src="assets/art/boss-${i}.jpg" alt="">
+      <span class="hq-boss-txt"><i class="hq-boss-k">BOSS DU JOUR · ${left}/${B.max} PV</i><b>${esc(BOSSES[i][0])}</b>${bossHp(B)}<small>${line}</small></span></button>
     ${B.dead && !lootDone("win") ? `<button class="btn primary hq-loot" data-action="loot" data-v="win">${CHEST} Ouvrir</button>` : ""}</section>`;
 }
 
@@ -74,32 +83,41 @@ function hqNowCard(q) {
     if (eve) return `<section class="hq-now hq-wait"><small>PROCHAINE MISSION</small><b>${esc(hqParse(eve).title)}</b><p>Ce soir, à partir de 19h. D'ici là, tiens tes règles du jour.</p></section>`;
     return `<section class="hq-now hq-clear"><small>MAINTENANT</small><b>Tout est fait pour aujourd'hui.</b><p>Repose-toi, le Système te retrouve demain.</p></section>`;
   }
-  const p = hqParse(q), when = p.at || HQ_MOMENTS[p.m], photo = q.proof === "photo";
+  const p = hqParse(q), when = p.at || HQ_MOMENTS[p.m];
   return `<section class="hq-now"><small>${q.stat === "FOI" ? "MAINTENANT" : say("MAINTENANT", "ORDRE DU JOUR")}</small>
-    <div class="hq-now-meta">${esc(when)} · +${q.xp} XP${photo ? ` · ${ico("camera")} photo` : ""}</div>
+    <div class="hq-now-meta">${esc(when)} · +${q.xp} XP ${esc(STATS[q.stat].label)}${(typeof prioOf === "function" && prioOf(today()) || []).includes(q.id) ? ` · <b class="hq-dmg">−1 PV au boss</b>` : ""}</div>
     <h2>${esc(p.title)}</h2>${q.sub ? `<p>${esc(q.sub)}</p>` : ""}
-    <button class="btn primary hq-done" data-action="quest" data-id="${esc(q.id)}">${ico(photo ? "camera" : "check")} ${q.stat === "FOI" ? "C'est fait" : say("C'est fait", "Mission accomplie")}</button>
+    <button class="btn primary hq-done" data-action="quest" data-id="${esc(q.id)}">${ico("check")} ${q.stat === "FOI" ? "C'est fait" : say("C'est fait", "Mission accomplie")}</button>
     <div class="hq-now-btns"><button class="btn ghost hq-later" data-action="hqlater" data-id="${esc(q.id)}">${ico("timer")} Pas encore</button>
       <button class="btn ghost q-miss" data-action="qmiss" data-id="${esc(q.id)}">Pas réussi</button></div></section>`;
 }
 
+// Ordre réel de la journée, en minutes : l'heure choisie, sinon celle de « Pas encore », sinon le moment.
+function hqMin(q) {
+  const p = hqParse(q), t = p.at ? p.at.replace("h", ":") : hqLaterOf(q.id);
+  const wake = toMin(state.answers.wake || "07:00");
+  if (q.id === "wake") return wake;
+  return t ? toMin(t) : [wake + 10, 13 * 60, 15 * 60, 20 * 60, 23 * 60 + 59][p.m];
+}
+const hqSort = (L) => L.map((q, k) => [q, hqMin(q), k]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]);
 function hqRow(q, done, P, nowId) {
-  const p = hqParse(q), ok = done.includes(q.id), missed = typeof missOf === "function" && missOf()[q.id];
+  const p = hqParse(q), ok = done.includes(q.id), missed = typeof missOf === "function" && missOf()[q.id], later = !ok && hqLaterOf(q.id);
   return `<div class="hq-row ${ok ? "done" : ""} ${q.id === nowId ? "cur" : ""}" data-id="${esc(q.id)}">
     <button class="hq-check" data-action="quest" data-id="${esc(q.id)}" aria-label="${ok ? "Annuler" : "Valider"} ${esc(p.title)}">${ok ? ico("check") : ""}</button>
-    <button class="hq-title" data-action="hqfocus" data-id="${esc(q.id)}">${p.at ? `<em>${p.at}</em>` : !ok && hqLaterOf(q.id) ? `<em>${hqLaterOf(q.id).replace(":", "h")}</em>` : ""}${esc(p.title)}${missed && !ok ? `<small>pas réussi, noté</small>` : ""}</button>
-    ${P && P.includes(q.id) ? `<i class="hq-prio" aria-label="Mission qui valide la journée">◆</i>` : ""}</div>`;
+    <button class="hq-title" data-action="hqfocus" data-id="${esc(q.id)}">${p.at ? `<em>${p.at}</em>` : later ? `<em>${later.replace(":", "h")}</em>` : ""}${esc(p.title)}${missed && !ok ? `<small>pas réussi, noté</small>` : ""}<span class="hq-meta">${esc(STATS[q.stat].label)}${p.m === 4 && !p.at ? " · à valider ce soir" : ""}</span></button>
+    <span class="hq-gain">+${q.xp} XP</span></div>`;
 }
 
 function hqDay(lists, done, nowQ) {
-  const nowId = nowQ && nowQ.id, n = lists.main.filter((q) => done.includes(q.id)).length;
-  const groups = HQ_MOMENTS.map((name, m) => [name, lists.main.filter((q) => hqParse(q).m === m)]).filter(([, L]) => L.length);
-  const bonusLeft = lists.bonus.filter((q) => !done.includes(q.id)).length;
-  return `<div class="hq-sec"><span>TA JOURNÉE · ${n} SUR ${lists.main.length}</span><button class="link" data-action="planedit">${ico("plus")} Ajouter</button></div>
-    ${groups.map(([name, L]) => `<div class="hq-moment">${name}</div>${L.map((q) => hqRow(q, done, lists.P, nowId)).join("")}`).join("")}
-    ${lists.bonus.length ? `<button class="hq-bonus" data-action="hqbonus">${bonusLeft ? `${bonusLeft} quête${bonusLeft > 1 ? "s" : ""} secondaire${bonusLeft > 1 ? "s" : ""}` : "Quêtes secondaires faites"}<span>${ico(ui.hqBonus ? "up" : "down")}</span></button>
-      ${ui.hqBonus ? lists.bonus.map((q) => hqRow(q, done, lists.P, nowId)).join("") : ""}` : ""}
-    ${lists.P ? `<p class="hq-rule">${dayValidated(today()) ? `${ico("check")} Journée validée · +${DAY_BONUS} XP` : `◆ ${lists.P.length} missions marquées = journée validée`}</p>` : ""}`;
+  const nowId = nowQ && nowQ.id, P = lists.P, count = (L) => L.filter((q) => done.includes(q.id)).length;
+  const first = hqSort(P ? lists.main.filter((q) => P.includes(q.id)) : lists.main), rest = P ? hqSort(lists.main.filter((q) => !P.includes(q.id))) : [];
+  const rows = (L) => L.map((q) => hqRow(q, done, P, nowId)).join(""), bonusLeft = lists.bonus.filter((q) => !done.includes(q.id)).length, valid = dayValidated(today());
+  return `<div class="hq-sec"><span>${P ? "MISSIONS PRIORITAIRES" : "TES MISSIONS"} · ${count(first)}/${first.length}</span><button class="link" data-action="planedit">${ico("plus")} Ajouter</button></div>
+    <p class="hq-rule">${valid ? `${ico("check")} Journée validée · +${DAY_BONUS} XP` : `Chacune retire 1 PV au boss. Journée réussie : +${DAY_BONUS} XP.`}</p>
+    <div class="hq-list">${rows(first)}</div>
+    ${rest.length ? `<div class="hq-sec"><span>LE RESTE DE TA JOURNÉE · ${count(rest)}/${rest.length}</span></div><div class="hq-list">${rows(rest)}</div>` : ""}
+    ${lists.bonus.length ? `<button class="hq-bonus" data-action="hqbonus" aria-expanded="${!!ui.hqBonus}">${bonusLeft ? `${bonusLeft} quête${bonusLeft > 1 ? "s" : ""} secondaire${bonusLeft > 1 ? "s" : ""}` : "Quêtes secondaires faites"}<span>${ico(ui.hqBonus ? "up" : "down")}</span></button>
+      ${ui.hqBonus ? `<div class="hq-list">${rows(hqSort(lists.bonus))}</div>` : ""}` : ""}`;
 }
 
 const viewQuestsFull = viewQuests;
@@ -110,6 +128,7 @@ viewQuests = function () {
     ${ui.planEdit ? planCard() : ""}
     ${hqNowCard(nowQ)}
     ${hqDay(lists, done, nowQ)}
+    ${typeof orgCap === "function" ? orgCap() : ""}
     ${typeof askCard === "function" ? askCard() : ""}
     ${ui.hqLater ? hqLaterSheet() : ""}`;
 };
@@ -169,32 +188,11 @@ actions.hqlaterset = async (el) => {
   const [hh, mm] = t.split(":").map(Number), at = new Date(); at.setHours(hh, mm, 0, 0);
   if (at <= new Date()) return;
   await N.requestPermissions().catch(() => {});
-  await N.schedule({ notifications: [{ id: 340 + (Object.keys(state.later.items).indexOf(id) % 20), title: q.prayer ? "[SYSTÈME] Un moment pour ta prière" : say("[SYSTÈME] C'est l'heure", "[ORDRE] Exécution"), body: q.prayer ? `${q.title} : prends quelques minutes, au calme.` : hqParse(q).title, sound: "default", schedule: { at, allowWhileIdle: true } }] }).catch(() => {});
+  await N.schedule({ notifications: [{ id: 340 + (Object.keys(state.later.items).indexOf(id) % 20), title: q.prayer ? "[SYSTÈME] Un moment pour ta prière" : say("[SYSTÈME] C'est l'heure", "[ORDRE] Exécution", true), body: q.prayer ? `${q.title} : prends quelques minutes, au calme.` : hqParse(q).title, sound: "default", schedule: { at, allowWhileIdle: true } }] }).catch(() => {});
 };
 
 // Rangs (carte du Parcours) : toucher une étape dit où elle en est.
 actions.rankinfo = (el) => {
   const r = RANKS[Number(el.dataset.v)], L = levelInfo(totalXp());
   toast(L.lvl >= r.min ? `Rang ${r.letter} · ${r.name} : atteint` : `Rang ${r.letter} · ${r.name} : au niveau ${r.min}. Sa forme reste secrète jusque-là.`);
-};
-
-// ---------- L'aventure du jour, déplacée dans Parcours ----------
-function hqSecret() {
-  const m = dailySecret(), found = secretDone();
-  return `<h3 class="m-tag secret">MISSION SECRÈTE</h3>
-    <div class="secret-card ${found ? "found" : ""}"><b>${found ? esc(m.title) : "? ? ?"}</b><small>${found ? "Accomplie · +40 XP" : esc(m.hint)}</small>
-      ${found ? "" : `<em>L'action à faire est cachée derrière cet indice. Fais-la dans l'appli et elle se révèle : +40 XP.</em>`}</div>`;
-}
-const viewPathHq = viewPath;
-viewPath = function () {
-  const html = viewPathHq(), quote = QUOTES[dayNumber() % QUOTES.length];
-  const adv = `<section class="hq-adv"><h3 class="home-sec">L'AVENTURE DU JOUR</h3>
-    ${typeof chapterCard === "function" ? chapterCard(true) : ""}${mentorCard()}
-    <div class="home-adv">${dayProgress()}${chapterBossCard()}</div>
-    ${ritualCard()}${hqSecret()}
-    ${state.answers.mainGoal ? `<div class="goal-pin">${ico("target")}<span><small>TON OBJECTIF</small>${esc(state.answers.mainGoal)}</span></div>` : ""}
-    ${eventCard()}<blockquote>« ${esc(quote)} »</blockquote></section>`;
-  // Juste sous le titre du Parcours, avant les programmes et la grille des 100 jours.
-  const mark = "Ton parcours</h1>", cut = html.indexOf(mark);
-  return cut > -1 ? html.slice(0, cut + mark.length) + adv + html.slice(cut + mark.length) : adv + html;
 };

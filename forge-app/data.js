@@ -321,10 +321,11 @@ const QUIZ = [
     id: "tone",
     type: "single",
     q: "Comment veux-tu que le Système te parle ?",
-    sub: "Tu peux changer quand tu veux dans les réglages. Pour la foi, il reste toujours doux.",
+    sub: "Un peu des deux : doux d'abord, ferme si tu traînes. Pour la foi, il reste toujours doux. Tu peux changer dans les réglages.",
     showIf: (a) => a.life !== "crisis",
     options: [
       { v: "soft", label: "Bienveillant", hint: "il t'encourage, pas à pas" },
+      { v: "mix", label: "Un peu des deux", hint: "doux d'abord, ferme si tu traînes" },
       { v: "army", label: "Militaire", hint: "ordres secs, relances, zéro excuse" },
     ],
   },
@@ -533,7 +534,7 @@ const CATALOG = [
   { id: "top3", focus: "work", stat: "DIS", xp: 15, t: () => "Définir tes 3 priorités", sub: "Avant d'ouvrir tes mails", amt: [] },
   { id: "inbox", focus: "work", stat: "DIS", xp: 15, t: () => "Boîte de réception à zéro", sub: "Traiter, archiver, déléguer", amt: [] },
   // Discipline
-  { id: "bed", proof: "photo", focus: "discipline", stat: "DIS", xp: 15, t: () => "Faire ton lit", sub: "Prends-le en photo pour valider", amt: [] },
+  { id: "bed", proof: "photo", focus: "discipline", stat: "DIS", xp: 15, t: () => "Faire ton lit", sub: "Photo facultative, pour toi seul", amt: [] },
   { id: "coldshower", focus: "discipline", stat: "DIS", xp: 25, t: (n) => `Douche froide ${n} s`, sub: "À la fin de ta douche", amt: [15, 30, 60, 90] },
   { id: "plan", focus: "discipline", stat: "DIS", xp: 15, t: () => "Préparer demain ce soir", sub: "Tenue, sac, planning", amt: [] },
   // Social
@@ -714,20 +715,20 @@ const BOOKS = [
   ] },
 ];
 
-// Badges débloquables.
+// Badges débloquables : [mesure de metrics(), objectif] donne la condition et la progression.
 const BADGES = [
-  { id: "s3", icon: "🔥", ico: "flame", label: "3 jours", test: (m) => m.best >= 3 },
-  { id: "s7", icon: "🔥", ico: "flame", label: "7 jours", test: (m) => m.best >= 7 },
-  { id: "s14", icon: "⚔️", ico: "swords", label: "14 jours", test: (m) => m.best >= 14 },
-  { id: "s30", icon: "🛡️", ico: "shield", label: "30 jours", test: (m) => m.best >= 30 },
-  { id: "s50", icon: "👑", ico: "crown", label: "50 jours", test: (m) => m.best >= 50 },
-  { id: "s100", icon: "🏆", ico: "trophy", label: "100 jours", test: (m) => m.best >= 100 },
-  { id: "q50", icon: "✅", ico: "check", label: "50 quêtes", test: (m) => m.quests >= 50 },
-  { id: "q250", icon: "💎", ico: "gem", label: "250 quêtes", test: (m) => m.quests >= 250 },
-  { id: "f60", icon: "⏱️", ico: "timer", label: "1 h de focus", test: (m) => m.focus >= 60 },
-  { id: "f600", icon: "🧘", ico: "wind", label: "10 h de focus", test: (m) => m.focus >= 600 },
-  { id: "j7", icon: "📓", ico: "pen", label: "7 journaux", test: (m) => m.journal >= 7 },
-  { id: "b4", icon: "📚", ico: "books", label: "4 livres", test: (m) => m.books >= 4 },
+  { id: "s3", icon: "🔥", ico: "flame", label: "3 jours", key: "best", goal: 3 },
+  { id: "s7", icon: "🔥", ico: "flame", label: "7 jours", key: "best", goal: 7 },
+  { id: "s14", icon: "⚔️", ico: "swords", label: "14 jours", key: "best", goal: 14 },
+  { id: "s30", icon: "🛡️", ico: "shield", label: "30 jours", key: "best", goal: 30 },
+  { id: "s50", icon: "👑", ico: "crown", label: "50 jours", key: "best", goal: 50 },
+  { id: "s100", icon: "🏆", ico: "trophy", label: "100 jours", key: "best", goal: 100 },
+  { id: "q50", icon: "✅", ico: "check", label: "50 quêtes", key: "quests", goal: 50 },
+  { id: "q250", icon: "💎", ico: "gem", label: "250 quêtes", key: "quests", goal: 250 },
+  { id: "f60", icon: "⏱️", ico: "timer", label: "1 h de focus", key: "focus", goal: 60 },
+  { id: "f600", icon: "🧘", ico: "wind", label: "10 h de focus", key: "focus", goal: 600 },
+  { id: "j7", icon: "📓", ico: "pen", label: "7 journaux", key: "journal", goal: 7 },
+  { id: "b4", icon: "📚", ico: "books", label: "4 livres", key: "books", goal: 4 },
 ];
 
 const JOURNAL_PROMPTS = [

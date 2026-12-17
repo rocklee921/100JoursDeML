@@ -97,6 +97,7 @@ Fournir un compte de test déjà ami avec un autre compte, sinon la Guilde est v
 ## Avant d'appuyer sur « Envoyer pour vérification »
 
 - [ ] Avis du juriste sur le nom
+- [ ] Mode admin coupé : `ADMIN_CFG.enabled = false` dans `forge-app/admin.js`, puis un build (Apple refuse les fonctions cachées, règle 2.3.1). `tests/niveaux.html` vérifie l'entrée par 7 touches : l'adapter en même temps
 - [x] Lancer `forge-app/supabase/conformite.sql` dans Supabase (signaler, bloquer, pseudos, effacement des images)
 - [x] Lancer `forge-app/supabase/cercle.sql` dans Supabase (souhaits, goûts, guildes, défis)
 - [x] Republier la page de confidentialité (Cercle et Guildes ajoutés le 14 décembre)

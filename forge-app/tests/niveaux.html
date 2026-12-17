@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Soul Leveling · test des niveaux</title></head>
+<body>
+<!-- Tous les niveaux, rangs et jours clés, par le mode admin : chaque onglet et chaque outil ouvert est affiché et contrôlé.
+     Lancé par tests/run.sh dans Chrome sans fenêtre (SMOKE OK ou SMOKE FAIL). -->
+<pre id="out">SMOKE RUNNING</pre>
+<iframe id="app" style="width:375px;height:667px;border:0"></iframe>
+<script src="drive.js"></script>
+<script>
+const out = document.getElementById("out"), results = [];
+const check = (name, ok, info = "") => results.push(`${ok ? "ok  " : "FAIL"} ${name}${info ? " · " + info : ""}`);
+(async () => {
+  try {
+    let w = await boot(true);
+    await signup(w, { name: "Kai", gender: "man", focus: ["body", "discipline", "learn"] });
+    w.eval("clearTimeout(pushTimer); save()");
+    const real = localStorage.getItem(STORAGE);
+    // Entrée : 7 touches sur le bas des réglages, puis confirmation.
+    w.eval(`admClear(); ui.tab = "profile"; render(); document.querySelector(".foot") || document.getElementById("app").insertAdjacentHTML("beforeend", viewSettings())`);
+    for (let k = 0; k < 7; k++) w.document.querySelector(".foot").click();
+    check("7 touches ouvrent la question", /mode admin/.test(w.document.querySelector(".modal")?.textContent || ""));
+    localStorage.setItem("soul.admin", "1"); localStorage.setItem(STORAGE + ".admin", real);
+    w = await boot(false);
+    const E = (c) => w.eval(c), clean = () => E("admClear()");
+    check("bouton ADMIN affiché", !!w.document.getElementById("admBtn"));
+    check("rien en ligne ni dans la mesure", E("!cloud.enabled && !mesOn()"));
+    E("openAdmin()"); check("panneau ouvert", w.document.querySelectorAll("#adm [data-adm]").length > 30); E("closeAdmin()");
+    // Le contrôle doit savoir trouver une panne, sinon un résultat vide ne prouve rien.
+    E(`state.unlockMode = "all"; window.__focus = viewFocus`);
+    for (const [n, code, want] of [["écran cassé", `throw new Error("essai")`, "écran cassé"], ["débordement", `return '<div style="width:900px;height:9px">a</div>'`, "dépasse"], ["texte cassé", `return "<p>undefined</p>"`, "texte cassé"]]) {
+      E(`viewFocus = () => { ${code}; }`); check("le contrôle voit : " + n, (await E("admScan()")).bad.some((b) => b.includes(want)));
+    }
+    E(`viewFocus = window.__focus`); clean();
+    // 1. Chaque niveau de 1 à 45, lieux ouverts par niveau : bon niveau, bon rang, annonces, tous les écrans.
+    const RK = (l) => (l >= 40 ? "S" : l >= 28 ? "A" : l >= 18 ? "B" : l >= 10 ? "C" : l >= 5 ? "D" : "E");
+    let screens = 0; const open = [];
+    E(`state.unlockMode = "progressive"; state.unlockByLevel = 1; admDay(1)`);
+    for (let l = 1; l <= 45; l++) {
+      clean(); E(`admLevel(${l}); ui.tab = "quests"; ui.tool = null; render(); checkLevelUp()`);
+      const got = E(`levelInfo(totalXp()).lvl + rankFor(levelInfo(totalXp()).lvl).letter`);
+      if (got !== l + RK(l)) check(`niveau ${l}`, false, got);
+      if (l > 1 && +w.document.querySelector(".levelup .lu-lvl")?.textContent !== l) check(`annonce du niveau ${l}`, false, w.document.querySelector(".levelup .lu-lvl")?.textContent);
+      const up = [5, 10, 18, 28, 40].includes(l); if (l > 1 && up !== !!w.document.querySelector(".levelup .lu-rank")) check(`annonce du rang au niveau ${l}`, false);
+      clean();
+      if (l > 1 && l <= 8) { E(`state.unlockSeen = ${l - 1}; discoAnnounce()`); open.push(`${l}: ${(w.document.querySelector(".levelup")?.innerText || "rien").replace(/\s+/g, " ").slice(0, 400)}`); clean(); }
+      const r = await E("admScan()"); screens += r.seen.length; r.bad.forEach((b) => check(`niveau ${l}, ${b}`, false)); clean();
+    }
+    check("niveaux 1 à 45", true, `${screens} écrans affichés`);
+    open.forEach((o) => check("ouverture au niveau " + o, !/: rien$/.test(o)));
+    // L'image du héros ne recouvre jamais son texte, à aucun rang, pour lui comme pour elle.
+    for (const g of ["man", "woman"]) for (const l of [1, 5, 10, 18, 28, 40]) {
+      clean(); E(`state.answers.gender = "${g}"; admLevel(${l}, false); ui.tab = "profile"; ui.tool = null; render()`); clean();
+      const i = w.document.querySelector(".hero-card .hc-stage img"), t = w.document.querySelector(".hero-card .hc-info");
+      for (let k = 0; k < 40 && !i.naturalWidth; k++) await wait(50);
+      const a = i.getBoundingClientRect(), b = t.getBoundingClientRect();
+      check(`héros rang ${RK(l)} (${g}) à côté du texte`, i.naturalWidth > 0 && a.width > 60 && a.right <= b.left + 1, `${Math.round(a.right)} / ${Math.round(b.left)}`);
+    }
+    E(`state.answers.gender = "man"`);
+    // 2. Jours clés × trois façons de jouer, tout ouvert.
+    for (const rate of [1, 0.6, 0]) {
+      const line = [];
+      for (const d of [1, 2, 7, 19, 20, 21, 30, 40, 60, 80, 99, 100, 101, 150, 201]) {
+        clean(); E(`state.unlockMode = "all"; admDay(${d}, ${rate}); ui.tab = "path"; ui.tool = null; render()`);
+        const L = E("levelInfo(totalXp()).lvl"); line.push(`j${d}=${L}${RK(L)}`);
+        if (E("dayNumber()") !== d) check(`jour ${d}`, false, String(E("dayNumber()")));
+        const boss = !!w.document.querySelector(".chboss"), want = [20, 40, 60, 80, 100].includes(d);
+        if (boss !== want) check(`boss de chapitre au jour ${d} (${rate})`, false, boss ? "présent" : "absent");
+        const r = await E("admScan()"); r.bad.forEach((b) => check(`jour ${d} (${rate}), ${b}`, false)); clean();
+      }
+      check(`jours 1 à 201, ${rate * 100} % réussis`, true, line.join(" "));
+    }
+    // 3. Boss : la dernière mission le fait tomber, le coffre s'ouvre, le boss de chapitre aussi.
+    for (const d of [1, 20, 100]) {
+      clean(); E(`admDay(${d}); ADM.almost()`); check(`jour ${d} : il reste une mission`, !E("dayValidated(today())"));
+      E(`(() => { const d = today(), P = typeof prioOf === "function" && prioOf(d); const q = questsFor(d).find((x) => !doneOn(d).includes(x.id)); completeQuest(null, q); })()`); await wait(600);
+      const down = w.document.querySelector(".bossdown"); check(`jour ${d} : boss vaincu`, !!down);
+      if (down) { const x = E("totalXp()"); down.querySelector(".loot-btn").click(); await wait(50); check(`jour ${d} : coffre ouvert`, E("totalXp()") > x); }
+      clean();
+      if (d > 1) { E(`ui.tab = "path"; render()`); const b = w.document.querySelector('.chboss [data-v="1"]'); if (b) b.click(); await wait(50); check(`jour ${d} : boss de chapitre vaincu`, !!b && E("pendingChapter()") === -1 && /est vaincu/.test(w.document.querySelector(".levelup")?.textContent || "")); clean(); }
+    }
+    // 4. Chaque bouton du panneau.
+    for (const s of ["boss", "loot", "week", "cycle", "pro"]) { E(`ADM.scene("${s}")`); await wait(80); check("scène " + s, !!w.document.querySelector(".levelup, .paywall, .se-reward")); clean(); }
+    E(`ADM.scene("titles")`); check("tous les titres", w.document.querySelectorAll(".tt.got").length === E("TITLES.length")); clean();
+    E(`ADM.undo()`); check("tout décocher", E("doneOn(today()).length") === 0);
+    E(`ADM.mode("progressive"); ADM.lvl(2)`); clean(); check("lieux fermés au niveau 2", !E(`tabOpen("tools")`) && E(`tabOpen("path")`));
+    // 5. Sortie : la vraie partie est identique, au caractère près.
+    check("vraie partie intacte", localStorage.getItem(STORAGE) === real);
+    localStorage.removeItem("soul.admin"); w = await boot(false);
+    check("retour à la vraie partie", !w.document.getElementById("admBtn") && w.eval("dayNumber() === 1 && !(state.extra || []).some((e) => e.kind === 'admin')"));
+  } catch (e) { errors.push("scénario : " + (e && e.stack || e)); }
+  errors.filter((e) => !/vibrate|ResizeObserver/.test(e)).forEach((e) => check("erreur JavaScript", false, e));
+  out.textContent = `${results.every((r) => r.startsWith("ok")) ? "SMOKE OK" : "SMOKE FAIL"}\n${results.join("\n")}`;
+})();
+</script>
+</body></html>

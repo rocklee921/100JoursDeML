@@ -61,3 +61,22 @@ test("Accents et chiffres : les deux listes de remplacement SQL ont la même lon
   const [, a, b] = fs.readFileSync(root + "supabase/conformite.sql", "utf8").match(/translate\(lower\(coalesce\(n, ''\)\), '(.*?)', '(.*?)'\)/);
   assert.equal([...a].length, [...b].length);
 });
+
+test("Hors ligne : chaque script et style chargé par la page est gardé dans le cache", () => {
+  const html = fs.readFileSync(root + "index.html", "utf8"), sw = fs.readFileSync(root + "sw.js", "utf8"), list = [...sw.match(/FILES = \[(.*)\]/)[1].matchAll(/"(.*?)"/g)].map((m) => m[1]);
+  const used = [...html.matchAll(/<script[^>]*src="([^"?]+)|<link[^>]*rel="stylesheet"[^>]*href="([^"?]+)/g)].map((m) => m[1] || m[2]).filter((f) => !/^https?:/.test(f));
+  assert.ok(used.length > 30);
+  assert.deepEqual(used.filter((f) => !list.includes(f)), []);
+  for (const f of list.filter((f) => f !== "./")) assert.ok(fs.existsSync(root + f), f);
+});
+
+test("Dates : 200 jours de suite dans chaque fuseau, même aux changements d'heure", () => {
+  const src = fs.readFileSync(root + "app.js", "utf8"), cut = src.slice(src.indexOf("const ymd ="), src.indexOf("const today ="));
+  const was = process.env.TZ;
+  for (const tz of ["Europe/Paris", "America/Los_Angeles", "Pacific/Auckland", "Asia/Kolkata", "America/Sao_Paulo", "Africa/Casablanca", "Pacific/Kiritimati"]) {
+    process.env.TZ = tz;
+    const { addDays, diffDays } = new Function("pad", cut + "; return { addDays, diffDays };")((n) => String(n).padStart(2, "0"));
+    for (const start of ["2026-01-15", "2026-09-20"]) { const seen = new Set(); for (let k = 0; k < 200; k++) { const d = addDays(start, k); seen.add(d); assert.equal(diffDays(start, d), k, tz + " " + d); } assert.equal(seen.size, 200, tz); }
+  }
+  if (was === undefined) delete process.env.TZ; else process.env.TZ = was;
+});

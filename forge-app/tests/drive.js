@@ -11,6 +11,8 @@ function boot(clear) {
       w.navigator.vibrate = () => true;
       // ui, state et actions sont des variables du script de l'appli, pas des propriétés de window : on les expose.
       w.eval("window.__t = () => ({ ui, state, actions })");
+      // L'accueil change la nuit (« Cette nuit », quêtes du soir) : l'horloge des tests est calée à 14 h, quelle que soit l'heure réelle.
+      w.eval(`{ const R = Date, n = new R(), gap = new R(n.getFullYear(), n.getMonth(), n.getDate(), 14) - n; window.Date = class extends R { constructor(...a) { a.length ? super(...a) : super(R.now() + gap); } static now() { return R.now() + gap; } }; }`);
       setTimeout(() => res(w), 900);
     };
     frame.src = "../index.html?t=" + Date.now();

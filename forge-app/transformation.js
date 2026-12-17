@@ -168,12 +168,7 @@ function tfReminder() {
 }
 const mentorFlat = mentorCard;
 mentorCard = function () { return mentorFlat() + tfReminder(); };
-// Profil : accès au journal ; Réglages : suppression totale.
-const heroCardTf = heroCard;
-heroCard = function (compact = false) {
-  const html = heroCardTf(compact);
-  return compact ? html : html + `<button class="program" data-action="tfopen"><span class="pg-ico">${ico("camera")}</span><b>Journal de transformation</b><small>${state.tf && state.tf.count ? `${state.tf.count} photo${state.tf.count > 1 ? "s" : ""}, privées, sur ce téléphone` : "Ton point de départ en photos, facultatif et privé"}</small></button>`;
-};
+// L'accès au journal est dans Profil > Journal (titres.js) ; Réglages : suppression totale.
 const viewSettingsTf = viewSettings;
 viewSettings = function () {
   const html = viewSettingsTf();

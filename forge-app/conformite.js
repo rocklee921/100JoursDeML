@@ -32,7 +32,7 @@ document.addEventListener("click", (e) => {
 // ---------- Accord avant l'IA : un seul, demandé au premier usage, retirable dans les réglages ----------
 const aiOk = () => !!(state && state.aiOk);
 const AI_TEXT = `<p class="sub">Le coach, l'Écoute, le scanner d'assiette et le dessin de ton chasseur utilisent <b>OpenAI</b>, une société américaine. Quand tu t'en sers, on lui envoie :</p>
-  <ul class="conf-list"><li><b>Coach</b> : tes messages, ton prénom, ton âge, tes objectifs, tes quêtes et tes statistiques.</li><li><b>Écoute</b> : seulement tes messages.</li><li><b>Assiette</b> : la photo du plat.</li><li><b>Chasseur</b> : tes choix de physique, et ton selfie si tu en ajoutes un.</li></ul>
+  <ul class="conf-list"><li><b>Coach</b> : tes messages, ton prénom, ton âge, tes objectifs, ce que tu as à faire cette semaine, tes quêtes et tes statistiques.</li><li><b>Écoute</b> : seulement tes messages.</li><li><b>Assiette</b> : la photo du plat.</li><li><b>Chasseur</b> : tes choix de physique, et ton selfie si tu en ajoutes un.</li></ul>
   <p class="sub small">Tes réponses sur la religion et tes quêtes de foi ne sont pas ajoutées. Sans accord, rien ne part et tout le reste de l'appli marche. Tu peux changer d'avis dans les réglages. <a href="privacy.html">Confidentialité</a></p>`;
 function aiAccept() { state.aiOk = new Date().toISOString(); save(); }
 function askAi(then) {
@@ -63,6 +63,9 @@ if (cloud.api) for (const k of ["coach", "generateHero"]) {
 
 // ---------- Foi : donnée sensible, jamais sauvegardée en ligne sans accord explicite ----------
 const isFaithId = (id) => /^(f-|pr-)/.test(id);
+// Textes libres du joueur (journée, semaine, mois, année) qui parlent de foi : gardés sur le téléphone, comme le reste.
+const FAITH_TXT = /pri[eè]re|\bprier\b|mosqu|salat|[ée]glise|\bmesse\b|coran|bible|dhikr|invocation|\bfoi\b|ramadan|je[uû]ne[rs]?\b|allah|\bdieu\b|islam|musulman|chr[ée]tien|catho|\bjuif|juive|synagogue|\bfajr\b|dhuhr|\basr\b|maghrib|\bisha\b|hajj|omra|\bimam\b/i;
+const noFaithItems = (L) => (L || []).filter((x) => !FAITH_TXT.test(x.t || ""));
 const FAITH_KEYS = ["faith", "faithOther", "faithGoal", "faithGoalOther", "prayerCity"];
 const hasFaithData = (s = state) => !!(s && (s.prayerCal || s.faith || s.quests.some((q) => q.stat === "FOI" || isFaithId(q.id)) || (s.answers.focus || []).includes("faith") || (s.answers.faith && s.answers.faith !== "skip")));
 // Copie sans la foi : les réponses, les quêtes et la ville partent ; l'XP gagnée reste, sous un nom neutre.
@@ -79,6 +82,12 @@ function withoutFaith(src) {
   for (const k of ["faith", "prayerCal", "prayerErr"]) delete s[k];
   for (const k of FAITH_KEYS) delete s.answers[k];
   if (Array.isArray(s.answers.focus)) s.answers.focus = s.answers.focus.filter((f) => f !== "faith");
+  if (s.plan) s.plan = Object.fromEntries(Object.entries(s.plan).map(([d, P]) => [d, { ...P, items: noFaithItems(P.items) }]));
+  if (s.orga) {
+    s.orga = { ...s.orga };
+    if (s.orga.week) s.orga.week = { ...s.orga.week, tasks: noFaithItems(s.orga.week.tasks) };
+    for (const k of ["month", "year"]) if (s.orga[k] && FAITH_TXT.test(JSON.stringify(s.orga[k]))) delete s.orga[k];
+  }
   if (s.asked) s.asked = Object.fromEntries(Object.entries(s.asked).filter(([k]) => !FAITH_KEYS.includes(k)));
   if (s.extra) s.extra = s.extra.map((e) => (/^(faith-|dhikr)/.test(e.kind) || e.stat === "FOI" ? { ...e, kind: "perso", stat: "DIS" } : e));
   s.log = Object.fromEntries(Object.entries(s.log || {}).map(([d, day]) => [d, Object.fromEntries(Object.entries(day).map(([id, x]) => [id, x && x.stat === "FOI" ? { ...x, stat: "DIS" } : x]))]));

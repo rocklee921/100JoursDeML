@@ -87,6 +87,7 @@ function askRefresh(id) {
 function askAnswer(s, v) {
   state.answers[s.id] = v;
   if (s.id === "wake") { delete state.answers.wakeGoal; if (typeof setWake === "function") setWake(v); }
+  if (s.id === "tone") scheduleReminders(); // les rappels déjà prévus changent de ton tout de suite
   state.asked = state.asked || {}; state.asked[s.id] = 1;
   state.askLog = state.askLog || {}; state.askLog[today()] = askedToday() + 1;
   ui.askTmp = null;

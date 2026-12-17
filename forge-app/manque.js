@@ -155,7 +155,7 @@ scheduleReminders = async function () {
   // 300 à 319 : anciens numéros, partagés par erreur avec « Ta journée », qui repose donc les siens.
   if (typeof planRemind === "function") await planRemind();
   const list = Object.entries(R || {}).map(([id, t]) => [missQuest(id), t]).filter(([q]) => q).slice(0, 20)
-    .map(([q, t], k) => { const [hour, minute] = hm(t, "18:00"); return { id: 360 + k, title: say("[SYSTÈME] Rappel", "[ORDRE] Mission oubliée"), body: q.title, sound: "default", schedule: { on: { hour, minute }, allowWhileIdle: true } }; });
+    .map(([q, t], k) => { const [hour, minute] = hm(t, "18:00"); return { id: 360 + k, title: say("[SYSTÈME] Rappel", "[ORDRE] Mission oubliée", true), body: q.title, sound: "default", schedule: { on: { hour, minute }, allowWhileIdle: true } }; });
   if (!list.length) return;
   await N.requestPermissions().catch(() => {});
   await N.schedule({ notifications: list }).catch(() => {});

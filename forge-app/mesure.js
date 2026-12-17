@@ -4,7 +4,7 @@
 // Réglages > « Mesure anonyme » coupe tout : rien n'est plus enregistré ni envoyé.
 const MES_KEY = "soul.mesure", MES_Q = "soul.mesure.q";
 const MES_EVENTS = ["install", "open", "day_end", "onboarding_done", "level", "tab", "tool", "plan_add", "ask_answer", "paywall_view", "unlock_all"];
-const mesOn = () => { try { return localStorage.getItem(MES_KEY + ".off") !== "1"; } catch (e) { return false; } };
+const mesOn = () => { if (ADMIN) return false; try { return localStorage.getItem(MES_KEY + ".off") !== "1"; } catch (e) { return false; } };
 function mesId() {
   try {
     let id = localStorage.getItem(MES_KEY + ".id");

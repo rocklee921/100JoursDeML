@@ -13,6 +13,7 @@ const cloud = {
 };
 
 function cloudInit() {
+  if (ADMIN) return; // partie d'essai : rien en ligne
   const cfg = window.SOUL_CONFIG || {};
   if (window.__SOUL_TEST_API) cloud.api = window.__SOUL_TEST_API; // faux serveur (tests)
   if (cloud.api) { cloud.enabled = true; return; }

@@ -1,7 +1,10 @@
 // SOUL LEVELING — logique de l'application (vanilla JS, aucune dépendance).
 "use strict";
 
-const STORAGE_KEY = "forge.v1";
+// Mode admin (admin.js) : une partie d'essai avec sa propre sauvegarde, la vraie n'est jamais touchée.
+const REAL_KEY = "forge.v1", ADMIN_KEY = "forge.v1.admin";
+const ADMIN = (() => { try { return localStorage.getItem("soul.admin") === "1"; } catch { return false; } })();
+const STORAGE_KEY = ADMIN ? ADMIN_KEY : REAL_KEY;
 const VALIDATE_RATIO = 0.7; // part des quêtes à valider pour qu'une journée compte
 const DAY_BONUS = 50;
 
@@ -26,7 +29,8 @@ const diffDays = (a, b) => Math.round((parseYmd(b) - parseYmd(a)) / 86400000);
 const today = () => ymd(new Date());
 // ---------- Fonctions natives (appli iPhone via Capacitor) ----------
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-const plugin = (n) => (NATIVE && window.Capacitor.Plugins ? window.Capacitor.Plugins[n] : null);
+// En mode admin, la partie d'essai ne touche pas aux vrais rappels du joueur.
+const plugin = (n) => (NATIVE && !(ADMIN && n === "LocalNotifications") && window.Capacitor.Plugins ? window.Capacitor.Plugins[n] : null);
 const vibrate = (p) => {
   const H = plugin("Haptics");
   if (H) {
@@ -39,7 +43,10 @@ const vibrate = (p) => {
 const REMINDER_IDS = [1, 2, 10, 11, 12, 13, 20, 21, 22, 23, 24];
 // Ton choisi par le joueur : « bienveillant » par défaut, ou « militaire ». Jamais militaire dans un moment très dur.
 const armyTone = () => !!(state && state.answers.tone === "army" && state.answers.life !== "crisis");
-const say = (soft, army) => (armyTone() ? army : soft);
+// « Un peu des deux » : doux d'abord, ferme seulement sur les relances (`late`), quand le joueur traîne.
+const mixTone = () => !!(state && state.answers.tone === "mix" && state.answers.life !== "crisis");
+const firmTone = () => armyTone() || mixTone();
+const say = (soft, army, late = false) => (armyTone() || (late && mixTone()) ? army : soft);
 const hm = (t, fallback) => (t || fallback).split(":").map(Number);
 const shiftTime = (t, min) => { const [h, m] = hm(t, "07:00"), x = (((h * 60 + m + min) % 1440) + 1440) % 1440; return `${pad(Math.floor(x / 60))}:${pad(x % 60)}`; };
 const bedTime = () => shiftTime(state.answers.wake || "07:00", -8 * 60);
@@ -60,17 +67,17 @@ async function scheduleReminders() {
   if (!off.wake && !R.realAlarm) {
     at(10, wake, say("[SYSTÈME] Réveil", "[ORDRE] Debout !"), say("Debout au premier réveil : +20 XP de Discipline. Tes quêtes du jour sont prêtes.", "Pieds au sol. Maintenant. La journée n'attend personne."));
     at(11, shiftTime(wake, 3), say("[SYSTÈME] Toujours au lit ?", "[ORDRE] Encore couché ?"), say("Pose les pieds par terre. La quête du lever expire bientôt.", "Trois minutes de retard. Le lit, c'est fini. Debout."));
-    at(12, shiftTime(wake, 7), say("[SYSTÈME] Dernier appel", "[ORDRE] Dernière sommation"), say("Lève-toi maintenant, chasseur. Chaque minute compte.", "Tu as donné ta parole. Tiens-la. Debout, exécution."));
-    if (armyTone()) at(13, shiftTime(wake, 12), "[ORDRE] Au rapport", "Si tu lis ça au lit, tu sais ce qu'il te reste à faire.");
+    at(12, shiftTime(wake, 7), say("[SYSTÈME] Dernier appel", "[ORDRE] Dernière sommation", true), say("Lève-toi maintenant, chasseur. Chaque minute compte.", "Tu as donné ta parole. Tiens-la. Debout, exécution.", true));
+    if (firmTone()) at(13, shiftTime(wake, 12), "[ORDRE] Au rapport", "Si tu lis ça au lit, tu sais ce qu'il te reste à faire.");
   }
   if (!off.art) at(21, R.art || "12:30", say("[SYSTÈME] Défi de ta Voie", "[ORDRE] Défi du jour"), say("Ton défi du jour t'attend. Deux minutes pour le lire, la journée pour le réussir.", "Ton défi est affiché. Lis-le, puis fais-le. Pas demain."));
   if (!off.sport) {
     at(20, R.sport || "18:00", say("[SYSTÈME] Séance", "[ORDRE] Séance"), say("C'est l'heure de ta séance. Ouvre ton programme et lance le chrono.", "En tenue. Chrono lancé dans deux minutes. Pas de négociation."));
-    if (armyTone()) at(23, shiftTime(R.sport || "18:00", 15), "[ORDRE] Séance : contrôle", "Séance commencée ? Bien, continue. Sinon, lève-toi et vas-y.");
+    if (firmTone()) at(23, shiftTime(R.sport || "18:00", 15), "[ORDRE] Séance : contrôle", "Séance commencée ? Bien, continue. Sinon, lève-toi et vas-y.");
   }
   if (!off.evening) {
     at(2, R.evening || "20:30", say("[SYSTÈME] Bilan du soir", "[ORDRE] Au rapport"), say("Valide tes quêtes avant minuit pour garder ta série.", "Ce qui est fait est fait. Ce qui reste, tu le finis avant minuit."));
-    if (armyTone()) at(24, shiftTime(R.evening || "20:30", 45), "[ORDRE] Dernier contrôle", "Une mission en attente ? Termine-la. Tout est fait ? Repos, tu l'as mérité.");
+    if (firmTone()) at(24, shiftTime(R.evening || "20:30", 45), "[ORDRE] Dernier contrôle", "Une mission en attente ? Termine-la. Tout est fait ? Repos, tu l'as mérité.");
   }
   if (!off.bed) at(22, shiftTime(bedTime(), -30), say("[SYSTÈME] Coucher dans 30 minutes", "[ORDRE] Extinction des feux dans 30 minutes"), `Écrans éteints. Au lit à ${bedTime().replace(":", "h")} pour tenir ton réveil. Lance le Souffle si le sommeil tarde.`);
   if (list.length) await N.schedule({ notifications: list }).catch(() => {});
@@ -466,7 +473,8 @@ function checkTrophy(ev) {
     setTimeout(() => toast(`${ico("trophy")} Trophée gagné : ${ev.name}`), 600);
   }
 }
-const dayNumber = () => diffDays(state.startDate, today()) + 1;
+// Jamais sous 1 : en partant vers l'ouest le premier jour, la date locale peut repasser avant celle du départ.
+const dayNumber = () => Math.max(1, diffDays(state.startDate, today()) + 1);
 
 function totalXp() {
   let xp = 0;
@@ -1758,70 +1766,6 @@ function tickTimer() {
   }
 }
 
-function viewPath() {
-  const day = dayNumber();
-  const xp = totalXp();
-  const L = levelInfo(xp);
-  const pts = statPoints();
-  const maxPts = Math.max(100, ...Object.values(pts));
-  let validatedDays = 0, questsDone = 0;
-  for (const d in state.log) {
-    questsDone += Object.keys(state.log[d]).length;
-    if (dayValidated(d)) validatedDays++;
-  }
-
-  const offset = (cycleOf(day) - 1) * CHALLENGE_DAYS;
-  const cells = Array.from({ length: CHALLENGE_DAYS }, (_, k) => {
-    const d = addDays(state.startDate, offset + k);
-    const n = offset + k + 1;
-    let cls = "future";
-    if (n < day) cls = dayValidated(d) ? "win" : doneOn(d).length ? "partial" : "miss";
-    if (n === day) cls = "today " + (dayValidated(d) ? "win" : doneOn(d).length ? "partial" : "");
-    return `<div class="cell ${cls}" title="Jour ${n}">${n - offset}</div>`;
-  }).join("");
-
-  return `${hud()}
-    <h1 class="page-title">Ton parcours</h1>
-    ${programsHub()}
-    <div class="stats-row">
-      <div class="stat-box"><b>${validatedDays}</b><small>jours validés</small></div>
-      <div class="stat-box"><b>${bestStreak()}</b><small>meilleure série</small></div>
-      <div class="stat-box"><b>${questsDone}</b><small>quêtes</small></div>
-    </div>
-    <section class="card">
-      <h3>${cycleOf(day) > 1 ? `Cycle ${ROMAN[cycleOf(day)] || cycleOf(day)} · ` : ""}Les ${CHALLENGE_DAYS} jours</h3>
-      <div class="grid-days">${cells}</div>
-      <div class="legend"><span><i class="win"></i>Validé</span><span><i class="partial"></i>Partiel</span><span><i class="miss"></i>Manqué</span></div>
-    </section>
-    <section class="card">
-      <h3>Attributs</h3>
-      ${Object.entries(STATS)
-        .map(([k, s]) => `<div class="attr"><span>${ico(s.ico)} ${s.label}</span><div class="attr-bar"><div style="width:${(pts[k] / maxPts) * 100}%;background:${s.color}"></div></div><b>${Math.floor(pts[k] / 10)}</b></div>`)
-        .join("")}
-    </section>
-    ${cycleOf(day) === 1 ? mangaCard({ kicker: `Débloqué au jour ${CHALLENGE_DAYS}`, title: "Le Mode Système.", text: `Tes quêtes deviennent ton quotidien, en cycles avec étoiles de prestige. Encore ${CHALLENGE_DAYS - day + 1} jours.`, hero: "hero-soul" }) : ""}
-    ${false ? `<section class="card unlock-teaser frame">
-      <h3>Débloqué au jour ${CHALLENGE_DAYS}</h3>
-      <div class="ut-row">${ico("lock")}<div><b>Mode Système</b><small>Tes quêtes deviennent ton quotidien, sans fin. Cycles de ${CHALLENGE_DAYS} jours avec étoiles de prestige.</small></div></div>
-      <div class="ut-row">${ico("crown")}<div><b>Prestige</b><small>Chaque cycle terminé ajoute une étoile à ton emblème.</small></div></div>
-      <p class="ut-left">Encore ${CHALLENGE_DAYS - day + 1} jours.</p>
-    </section>` : ""}
-    <section class="card">
-      <h3>Trophées de saison</h3>
-      ${Object.keys(state.trophies || {}).length
-        ? `<div class="badges">${Object.values(state.trophies).map((t) => `<div class="badge got"><span>${ico(t.ico)}</span><small>${esc(t.name)} ${t.year}</small></div>`).join("")}</div>`
-        : `<p class="sub small">Une épreuve de saison a lieu du 1er au ${EVENT_DAYS} de chaque mois, pour tous les joueurs. Termine ${EVENT_GOAL} journées complètes pour gagner son trophée.</p>`}
-    </section>
-    <section class="card">
-      <h3>Badges</h3>
-      <div class="badges">${(() => { const m = metrics(); return BADGES.map((b) => {
-        const got = b.test(m);
-        return `<div class="badge ${got ? "got" : ""}"><span>${ico(got ? b.ico : "lock")}</span><small>${b.label}</small></div>`;
-      }).join(""); })()}</div>
-    </section>
-    ${rankCard(L)}`;
-}
-
 // Rangs : la forme actuelle du héros en grand, la distance jusqu'au prochain rang, puis le chemin E → S en silhouettes.
 function rankCard(L) {
   const cur = rankFor(L.lvl), k = RANKS.indexOf(cur), next = RANKS[k + 1];
@@ -1841,6 +1785,10 @@ function rankCard(L) {
 
 function viewProfile() {
   if (ui.creator) return viewCreator();
+  const seg = segBar("profseg", ui.profSeg || "hero", PROF_SEGS);
+  return seg + { hero: viewHero, titles: viewCollection, journal: viewMyJournal, set: () => viewMyQuests() + viewSettings() }[ui.profSeg || "hero"]();
+}
+function viewHero() {
   const L = levelInfo(totalXp());
   const r = rankFor(L.lvl);
   return `<div class="profile-head">
@@ -1849,14 +1797,21 @@ function viewProfile() {
       <h1>${esc(state.name)}</h1>
       <p>${r.name} · Niveau ${L.lvl}${mbtiOf(state.answers) ? ` · ${mbtiOf(state.answers)}` : ""}</p>
     </div>
-    ${heroCard()}
-    <section class="card">
-      <h3>Personnalité MBTI</h3>
+    ${heroCard()}`;
+}
+// Personnalité : facultative, une piste de réflexion et jamais un diagnostic.
+function mbtiSection() {
+  return `<section class="card">
+      <h3>Personnalité MBTI · facultatif</h3>
       ${mbtiCard(state.answers) || `<p class="sub small">Pas encore renseignée.</p>`}
       <label class="mbti-set"><span>${mbtiOf(state.answers) ? "Changer mon type" : "Choisir mon type"}</span>
         <select id="mbti-set"><option value="">—</option>${Object.keys(MBTI_TYPES).map((t) => `<option value="${t}" ${mbtiOf(state.answers) === t ? "selected" : ""}>${t} · ${MBTI_TYPES[t]}</option>`).join("")}</select></label>
-    </section>
-    <section class="card">
+      <p class="sub small">Une piste pour te connaître, pas un diagnostic. Elle ne change ni ton XP ni ton rang.</p>
+    </section>`;
+}
+// Réglages du profil : les quêtes d'abord, puis thèmes, rappels, aide et données.
+function viewMyQuests() {
+  return `<section class="card">
       <h3>Mes quêtes quotidiennes</h3>
       <div class="my-quests">${state.quests.filter((q) => !q.until)
         .map((q) => `<div class="mq"><span class="mq-ico" style="color:${STATS[q.stat].color}">${sIco(q.stat)}</span><div><b>${esc(q.title)}</b><small>+${q.xp} XP</small></div>
@@ -1870,8 +1825,7 @@ function viewProfile() {
           <button class="btn small" type="submit">Ajouter</button>
         </div>
       </form>
-    </section>
-    ${viewSettings()}`;
+    </section>`;
 }
 
 // ---------- Modales & effets ----------
@@ -1961,7 +1915,7 @@ function checkLevelUp() {
       <div class="lu-title">NIVEAU SUPÉRIEUR</div>
       <div class="lu-lvl">${L.lvl}</div>
       <div class="lu-emblem">${emblem(r, 120)}</div>
-      ${r !== oldRank ? `<div class="lu-rank">Nouveau rang : <b>${r.name}</b></div>` : ""}
+      ${r !== oldRank ? `<img class="lu-form" src="assets/art/hero-${r.letter.toLowerCase()}.png" alt=""><div class="lu-rank">Nouveau rang : <b>${r.name}</b></div>` : ""}
       <small>Touche pour continuer</small></div>`;
     el.addEventListener("click", () => el.remove());
     document.body.appendChild(el);
@@ -1984,7 +1938,8 @@ function completeQuest(el, q, photo) {
     sfx(el);
   }
   const wasPerfect = bossState(d).perfect;
-  if (!q.event && !wasValidated) bossHit(q.xp);
+  if (!q.event && !wasValidated) bossHit(q);
+  if (typeof undoBar === "function") undoBar(q);
   setTimeout(() => {
     render();
     if (!wasValidated && dayValidated(d)) bossDown();
@@ -2167,11 +2122,13 @@ photoInput.setAttribute("capture", "environment");
 document.body.appendChild(photoInput);
 photoInput.addEventListener("change", async () => {
   const file = photoInput.files && photoInput.files[0];
-  const q = state && state.quests.find((x) => x.id === ui.photoFor);
+  const q = state && questsFor(today()).find((x) => x.id === ui.photoFor);
   if (!file || !q) return;
   try {
-    const photo = await shrinkPhoto(file);
-    completeQuest(null, q, photo);
+    const photo = await shrinkPhoto(file), L = state.log[today()] || {};
+    // La photo est facultative : le plus souvent la quête est déjà validée, on l'ajoute seulement.
+    if (L[q.id]) { L[q.id].photo = photo; save(); render(); toast("Photo ajoutée. Elle reste sur ton téléphone."); }
+    else completeQuest(null, q, photo);
   } catch {
     toast("Impossible de lire cette photo. Réessaie.");
   }
@@ -2476,6 +2433,9 @@ const actions = {
   },
   quest(el) {
     const id = el.dataset.id;
+    // Deux touches rapprochées comptent pour une : sans cela, la seconde annulait la quête.
+    if (ui.tapId === id && Date.now() - ui.tapAt < 600) return;
+    ui.tapId = id; ui.tapAt = Date.now();
     const q = state.quests.find((x) => x.id === id) || questsFor(today()).find((x) => x.id === id) || eventAt().quests.find((x) => x.id === id);
     const d = today();
     const wasValidated = dayValidated(d);
@@ -2490,13 +2450,6 @@ const actions = {
       };
       if (state.log[d][id].photo) ask("Annuler cette quête et supprimer sa photo ?", "Annuler la quête", undo);
       else undo();
-      return;
-    }
-    if (q.proof === "photo") {
-      ui.photoFor = id;
-      const inp = document.getElementById("photo-in");
-      inp.value = "";
-      inp.click();
       return;
     }
     completeQuest(el, q, null);

@@ -17,9 +17,12 @@ S(('127.0.0.1', $PORT), functools.partial(http.server.SimpleHTTPRequestHandler, 
 PROFILE=$(mktemp -d)
 trap 'kill $SRV 2>/dev/null; rm -rf "$PROFILE" 2>/dev/null; true' EXIT
 sleep 1
-OUT=$("$CHROME" --headless=new --disable-gpu --user-data-dir="$PROFILE" --virtual-time-budget=30000 --dump-dom "http://127.0.0.1:$PORT/tests/smoke.html" 2>/dev/null | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g')
-echo "$OUT"
-echo "$OUT" | grep -q "SMOKE OK" || { echo "PARCOURS EN ÉCHEC"; exit 1; }
+# smoke : parcours d'une joueuse. niveaux : niveaux 1 à 45, rangs et jours clés par le mode admin.
+for PAGE in smoke niveaux; do
+  OUT=$("$CHROME" --headless=new --disable-gpu --user-data-dir="$PROFILE/$PAGE" --virtual-time-budget=300000 --dump-dom "http://127.0.0.1:$PORT/tests/$PAGE.html" 2>/dev/null | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g')
+  echo "$OUT"
+  echo "$OUT" | grep -q "SMOKE OK" || { echo "PARCOURS EN ÉCHEC : $PAGE"; exit 1; }
+done
 # Arrêt explicite du serveur : sans ça, sa fin (« Terminated ») faisait sortir le script en erreur.
 trap - EXIT
 kill $SRV 2>/dev/null || true

@@ -95,19 +95,24 @@ function planPrio(d) {
   const P = planOf(d), base = prioPick(d), L = questsFor(d).map((q) => q.id), done = doneOn(d);
   const plans = planQuests(d).filter((q) => q.plan !== "rest");
   const ids = [], why = [], slots = [];
-  const add = (id, w, s) => { if (id && L.includes(id) && !ids.includes(id) && ids.length < 3) { ids.push(id); why.push(w); slots.push(s); } };
+  // « À plat » dans le point du jour (organisation.js) : 2 missions suffisent.
+  const E = (state.orga || {}).day, room = E && E.on === d && E.energy === "low" ? 2 : 3;
+  const add = (id, w, s) => { if (id && L.includes(id) && !ids.includes(id) && ids.length < room) { ids.push(id); why.push(w); slots.push(s); } };
   const old = state.prio && state.prio[d];
-  if (old && old.ids[0] && done.includes(old.ids[0])) add(old.ids[0], old.why[0], (old.slots || PRIO_SLOTS)[0]);
-  else add(base.ids[0], base.why[0], PRIO_SLOTS[0]);
+  // Toute mission déjà faite reste comptée : réorganiser sa journée n'efface jamais un coup porté au boss.
+  if (old) old.ids.forEach((id, k) => { if (done.includes(id)) add(id, old.why[k], (old.slots || PRIO_SLOTS)[k]); });
+  if (P && P.top) add("pl-" + P.top, "La plus importante pour toi aujourd'hui.", "TA PRIORITÉ");
+  if (!(old && old.ids[0] && done.includes(old.ids[0]))) add(base.ids[0], base.why[0], PRIO_SLOTS[0]);
   plans.forEach((q) => add(q.id, "Tu l'as prévu aujourd'hui : le Système le compte comme une vraie mission.", "TON PLAN"));
   base.ids.forEach((id, k) => add(id, base.why[k], PRIO_SLOTS[k]));
-  if (P && P.rest && ids.length < 3) add("pl-rest", "Jour de repos : on récupère sans casser la série.", "REPOS");
+  if (P && P.rest && ids.length < room) add("pl-rest", "Jour de repos : on récupère sans casser la série.", "REPOS");
   state.prio = state.prio || {};
   state.prio[d] = { ids, why, slots, swapped: [] };
 }
 function planChanged() {
   const d = today();
-  if (state.prioFrom && d >= state.prioFrom) planPrio(d);
+  // Une journée déjà réussie le reste : un ajout ne change plus les missions qui la valident.
+  if (state.prioFrom && d >= state.prioFrom && !dayValidated(d)) planPrio(d);
   save(); planRemind(); if (typeof syncWidget === "function") syncWidget(); render();
 }
 

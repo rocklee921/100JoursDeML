@@ -188,14 +188,14 @@ missSheet = function () {
 
 // Réglages : le ton du Système et les relances de prière.
 actions.tone = () => {
-  state.answers.tone = armyTone() ? "soft" : "army";
+  state.answers.tone = { soft: "mix", mix: "army", army: "soft" }[state.answers.tone] || "mix";
   state.asked = state.asked || {}; state.asked.tone = 1;
   save(); vibrate(armyTone() ? [60, 40, 60] : 10); scheduleReminders(); render();
-  toast(armyTone() ? "Ton militaire. À partir de maintenant, pas d'excuse." : "Ton bienveillant. On avance pas à pas.");
+  toast(armyTone() ? "Ton militaire. À partir de maintenant, pas d'excuse." : mixTone() ? "Un peu des deux. Doux d'abord, ferme si tu traînes." : "Ton bienveillant. On avance pas à pas.");
 };
 const settingsTone = viewSettings;
 viewSettings = function () {
-  const row = state.answers.life === "crisis" ? "" : setRow(ico("chat"), "Ton du Système", `${armyTone() ? "Militaire : ordres secs et relances" : "Bienveillant : encouragements, pas à pas"} · touche pour changer`, chevron, 'data-action="tone"');
+  const row = state.answers.life === "crisis" ? "" : setRow(ico("chat"), "Ton du Système", `${armyTone() ? "Militaire : ordres secs et relances" : mixTone() ? "Un peu des deux : doux d'abord, ferme si tu traînes" : "Bienveillant : encouragements, pas à pas"} · touche pour changer`, chevron, 'data-action="tone"');
   return settingsTone().replace('<h3 class="set-title">Son et rappels</h3>\n    <div class="set-group">', (m) => m + row);
 };
 
@@ -230,7 +230,7 @@ actions.wakealarm = async () => {
   R.off = R.off || {};
   delete R.off.wake;
   save();
-  const r = window.Capacitor && window.Capacitor.nativePromise
+  const r = !ADMIN && window.Capacitor && window.Capacitor.nativePromise
     ? await window.Capacitor.nativePromise("SystemAlarm", "set", { hour, minute, title: "Réveil du Système" }).catch(() => ({ ok: false }))
     : { ok: false, reason: "web" };
   R.realAlarm = !!(r && r.ok);

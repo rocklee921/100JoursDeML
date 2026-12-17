@@ -54,6 +54,12 @@ const TITLES = [
 ];
 const okDays = () => Object.keys(state.log || {}).filter((d) => dayValidated(d)).length;
 const chapDoneN = (k) => Object.keys(state.chapDone || {}).some((x) => x.endsWith("-" + k));
+// Où en est le joueur vers chaque titre : [fait, objectif].
+const TITLE_GOAL = {
+  initie: () => [okDays(), 7], constant: () => [weekQuests(), WEEK_BOSS_GOAL, "quêtes cette semaine"], chasseur: () => [okDays(), 20],
+  forgeron: () => [metrics().focus, 1000, "min"], lie: () => [Object.keys((state.lien || {}).chapters || {}).length, 6], stratege: () => [0, 1],
+};
+["eveille", "discipline", "resistant", "ascendant", "transforme"].forEach((id, k) => (TITLE_GOAL[id] = () => [Math.min((k + 1) * 20, cycleOf() > 1 ? CHALLENGE_DAYS : dayInCycle()), (k + 1) * 20, "jours"]));
 const titleOf = (id) => TITLES.find((t) => t[0] === id);
 let titleBusy = 0;
 function titlesCheck() {
@@ -78,7 +84,7 @@ function titlesCheck() {
 // Les titres déjà mérités avant cette mise à jour sont accordés en silence, sans pluie de fenêtres.
 if (state && !state.titlesInit) { state.titles = state.titles || {}; for (const [id, , , , test] of TITLES) if (test()) state.titles[id] = state.titles[id] || today(); state.titlesInit = true; save(); }
 const renderTitles = window.render;
-window.render = function (...a) { const r = renderTitles.apply(this, a); setTimeout(titlesCheck, 600); return r; };
+window.render = function (...a) { const r = renderTitles.apply(this, a); setTimeout(() => { badgesCheck(); titlesCheck(); }, 600); return r; };
 
 actions.title = (el) => { state.title = el.dataset.v; save(); vibrate(10); render(); };
 actions.aura = (el) => { state.aura = el.dataset.v || null; save(); vibrate(10); render(); };
@@ -89,9 +95,39 @@ heroCard = function (compact = false) {
   if (state.aura) html = html.replace(/style="--rc:[^"]+"/, `style="--rc:${state.aura}"`);
   const t = state.title && titleOf(state.title);
   if (compact) return t ? html.replace("<small>TON HÉROS", `<small>${esc(t[1]).toUpperCase()} · TON HÉROS`) : html;
-  const got = TITLES.filter(([id]) => (state.titles || {})[id]), auras = got.filter((x) => x[3]);
-  const extra = `<section class="card titles"><h3>Titres · ${got.length}/${TITLES.length}</h3>
-    <div class="tt-list">${TITLES.map(([id, name, how]) => { const has = (state.titles || {})[id]; return `<button class="tt ${has ? "got" : ""} ${state.title === id ? "on" : ""}" ${has ? `data-action="title" data-v="${id}"` : "disabled"}><b>${esc(name)}</b><small>${esc(how)}</small></button>`; }).join("")}</div>
-    ${auras.length ? `<h3 class="tt-aura-h">Aura du héros</h3><div class="tt-auras"><button class="${state.aura ? "" : "on"}" data-action="aura" data-v="" style="--a:#8a9bbf">Rang</button>${auras.map(([, name, , c]) => `<button class="${state.aura === c ? "on" : ""}" data-action="aura" data-v="${c}" style="--a:${c}">${esc(name.replace(/^(L'|Le |La )/, ""))}</button>`).join("")}</div>` : ""}</section>`;
-  return html + extra;
+  return html;
 };
+const frDate = (d) => parseYmd(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+const progLine = ([n, max, unit]) => `<i class="pg-bar"><em style="width:${Math.min(100, Math.round((n / max) * 100))}%"></em></i><small>${Math.min(n, max).toLocaleString("fr-FR")} / ${max.toLocaleString("fr-FR")}${unit ? " " + unit : ""}</small>`;
+function titlesCard() {
+  const mine = state.titles || {}, got = TITLES.filter(([id]) => mine[id]), auras = got.filter((x) => x[3]), list = [...got, ...TITLES.filter(([id]) => !mine[id])];
+  return `<section class="card titles"><h3>Titres · ${got.length}/${TITLES.length}</h3>
+    <div class="tt-list">${list.map(([id, name, how, aura]) => { const has = mine[id], on = state.title === id; return `<button class="tt ${has ? "got" : ""} ${on ? "on" : ""}" ${has ? `data-action="title" data-v="${id}" aria-pressed="${on}"` : "disabled"}><b>${has ? "" : ico("lock")}${esc(name)}${on ? "<u>AFFICHÉ</u>" : ""}</b><span>${esc(how)}</span>
+      ${has ? `<small class="tt-ok">${ico("check")} Obtenu le ${frDate(has)}</small>` : progLine(TITLE_GOAL[id]())}${aura ? `<small class="tt-gift" style="--a:${aura}">Récompense : une aura</small>` : ""}</button>`; }).join("")}</div>
+    ${auras.length ? `<h3 class="tt-aura-h">Aura du héros</h3><div class="tt-auras"><button class="${state.aura ? "" : "on"}" data-action="aura" data-v="" style="--a:#8a9bbf">Rang</button>${auras.map(([, name, , c]) => `<button class="${state.aura === c ? "on" : ""}" data-action="aura" data-v="${c}" style="--a:${c}">${esc(name.replace(/^(L'|Le |La )/, ""))}</button>`).join("")}</div>` : ""}</section>`;
+}
+
+// ---------- Badges et trophées : condition, progression, date ----------
+const BADGE_HOW = { best: ["jours validés d'affilée", "jours"], quests: ["quêtes faites", ""], focus: ["minutes de focus", "min"], journal: ["pages de journal", ""], books: ["livres lus", ""] };
+// Première fois : les badges déjà gagnés n'ont pas de date connue, on ne l'invente pas.
+function badgesCheck() {
+  if (!state || ui.screen !== "app") return;
+  const first = !state.badges, m = metrics(), mine = (state.badges = state.badges || {}), fresh = BADGES.filter((b) => !(b.id in mine) && m[b.key] >= b.goal);
+  fresh.forEach((b) => (mine[b.id] = first ? "" : today()));
+  if (first || fresh.length) save();
+  if (!first && fresh.length) toast(`Badge obtenu : ${esc(fresh[0].label)}`);
+}
+function badgesCard() {
+  const m = metrics(), mine = state.badges || {}, T = Object.values(state.trophies || {}), has = (b) => b.id in mine || m[b.key] >= b.goal;
+  return `<section class="card"><h3>Badges · ${BADGES.filter(has).length}/${BADGES.length}</h3><div class="bd-list">${BADGES.map((b) => { const got = has(b), [how, unit] = BADGE_HOW[b.key]; return `<div class="bd-row ${got ? "got" : ""}"><span>${ico(got ? b.ico : "lock")}</span><div><b>${esc(b.label)}</b><em>${b.goal} ${how}</em>${got ? `<small>${mine[b.id] ? `Obtenu le ${frDate(mine[b.id])}` : "Obtenu"}</small>` : progLine([m[b.key], b.goal, unit])}</div></div>`; }).join("")}</div></section>
+    <section class="card"><h3>Trophées de saison</h3>${T.length ? `<div class="bd-list">${T.map((t) => `<div class="bd-row got"><span>${ico(t.ico)}</span><div><b>${esc(t.name)} ${esc(String(t.year))}</b><em>${EVENT_GOAL} journées complètes pendant l'épreuve</em></div></div>`).join("")}</div>`
+      : `<p class="sub small">Une épreuve de saison a lieu du 1er au ${EVENT_DAYS} de chaque mois, pour tous les joueurs. Termine ${EVENT_GOAL} journées complètes pour gagner son trophée.</p>`}</section>`;
+}
+// ---------- Profil en quatre parties : héros, titres, journal, réglages ----------
+const PROF_SEGS = [["hero", "Héros"], ["titles", "Titres"], ["journal", "Journal"], ["set", "Réglages"]];
+const viewCollection = () => `<p class="sub small prof-note">Chaque récompense vient de ce que tu as vraiment fait. Rien ne s'achète.</p>${titlesCard()}${badgesCard()}`;
+function viewMyJournal() {
+  const pages = metrics().journal, open = typeof toolOpen !== "function" || toolOpen("journal"), n = state.tf && state.tf.count;
+  return `<div class="prof-links">${open ? `<button class="program" data-action="program" data-v="journal"><span class="pg-ico">${ico("pen")}</span><b>Mon journal</b><small>${pages ? `${pages} page${pages > 1 ? "s" : ""} écrite${pages > 1 ? "s" : ""}` : "Écris ta première page"}</small></button>` : ""}
+    <button class="program" data-action="tfopen"><span class="pg-ico">${ico("camera")}</span><b>Journal de transformation</b><small>${n ? `${n} photo${n > 1 ? "s" : ""}, privées, sur ce téléphone` : "Ton point de départ en photos, facultatif et privé"}</small></button></div>${mbtiSection()}`;
+}
